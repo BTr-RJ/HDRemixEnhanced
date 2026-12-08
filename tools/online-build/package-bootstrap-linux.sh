@@ -52,8 +52,13 @@ install -m755 "$appimagetool" "$source/tools/appimage/appimagetool.AppImage"
 
 if [[ -n "$eos_runtime" ]]; then
   mkdir -p "$source/eos"
-  install -m755 "$eos_runtime/ssf2t_eos_bridge" "$source/eos/"
-  install -m644 "$eos_runtime/libEOSSDK-Linux-Shipping.so" "$source/eos/"
+  eos_bridge="$eos_runtime/ssf2t_eos_bridge"
+  eos_sdk="$eos_runtime/libEOSSDK-Linux-Shipping.so"
+  for native in "$eos_bridge" "$eos_sdk"; do
+    check_elf_glibc "$native" "$(readelf -V -W "$native" | elf_glibc_text)"
+  done
+  install -m755 "$eos_bridge" "$source/eos/"
+  install -m644 "$eos_sdk" "$source/eos/"
 fi
 if [[ -n "$live_client" ]]; then
   [[ -n "$eos_runtime" ]] || fail 'Live requires the Linux EOS bridge.'
