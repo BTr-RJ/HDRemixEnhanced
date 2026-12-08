@@ -47,7 +47,8 @@ jobs:
               "HDRemixEnhanced-v$version-windows-x64.zip"|"HDRemixEnhanced-v$version-windows-x64-bootstrap.zip"|\
               "HDRemixEnhanced-v$version-linux-x64.AppImage"|"HDRemixEnhanced-v$version-linux-x64-bootstrap.AppImage"|\
               "HDRemixEnhanced-v$version-linux-x64-toolchain.tar.gz"|\
-              "HDRemixEnhanced-v$version-android-arm64.apk") ;;
+              "HDRemixEnhanced-v$version-android-arm64.apk"|\
+              "HDRemixEnhanced-v$version-release.json"|"HDRemixEnhanced-v$version-release.json.sig") ;;
               *.sha256) rm "$f" ;;
               *) echo "unexpected asset $name"; exit 1 ;;
             esac
@@ -71,6 +72,10 @@ jobs:
           key="$(sed -nE 's/^set\(SSF2T_UPDATE_PUBLIC_KEY "([0-9a-f]{64})".*/\1/p' CMakeLists.txt)"
           [ -n "$key" ] || { echo "no public key in CMakeLists.txt"; exit 1; }
           python3 tools/release/sign_release.py verify "$key" dist/SHA256SUMS.txt
+          metadata="dist/HDRemixEnhanced-$TAG-release.json"
+          if [ -f "$metadata" ] || [ -f "$metadata.sig" ]; then
+            python3 tools/release/sign_release.py verify "$key" "$metadata"
+          fi
           cat dist/SHA256SUMS.txt
       - name: Upload the manifest to the draft (still not published)
         run: gh release upload "$TAG" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig --clobber
