@@ -459,38 +459,41 @@ public final class MarqueeActivity extends Activity {
         io.execute(() -> {
             File base = null, patch = null;
             String result;
+            AndroidLauncherFiles.InstallListener listener = new AndroidLauncherFiles.InstallListener() {
+                private int percent = -1;
+                @Override public void phase(String phase) {
+                    runOnUiThread(() -> {
+                        task = phase;
+                        if (taskView != null) taskView.setText(phase);
+                        if (installProgress != null) installProgress.setIndeterminate(true);
+                    });
+                }
+                @Override public boolean progress(long done, long total) {
+                    if (total > 0) {
+                        int value = (int) (done * 100 / total);
+                        if (value != percent) {
+                            percent = value;
+                            runOnUiThread(() -> {
+                                if (installProgress != null) {
+                                    installProgress.setIndeterminate(false);
+                                    installProgress.setProgress(value);
+                                }
+                            });
+                        }
+                    }
+                    return !Thread.currentThread().isInterrupted();
+                }
+            };
             try {
                 base = AndroidLauncherFiles.stage(getContentResolver(), original, getCacheDir());
                 patch = AndroidLauncherFiles.stage(getContentResolver(), update, getCacheDir());
                 String error = AndroidLauncherFiles.install(gameDir().getPath(), base == null ? "" : base.getPath(),
-                    patch == null ? "" : patch.getPath(), new AndroidLauncherFiles.InstallListener() {
-                        private int percent = -1;
-                        @Override public void phase(String phase) {
-                            runOnUiThread(() -> {
-                                task = phase;
-                                if (taskView != null) taskView.setText(phase);
-                                if (installProgress != null) installProgress.setIndeterminate(true);
-                            });
-                        }
-                        @Override public boolean progress(long done, long total) {
-                            if (total > 0) {
-                                int value = (int) (done * 100 / total);
-                                if (value != percent) {
-                                    percent = value;
-                                    runOnUiThread(() -> {
-                                        if (installProgress != null) {
-                                            installProgress.setIndeterminate(false);
-                                            installProgress.setProgress(value);
-                                        }
-                                    });
-                                }
-                            }
-                            return !Thread.currentThread().isInterrupted();
-                        }
-                    });
+                    patch == null ? "" : patch.getPath(), listener);
                 result = error == null ? tr("Installation verified") : error;
             } catch (IOException | SecurityException e) {
-                result = tr("The selected document could not be opened.");
+                // A document permission can expire while the installed files are still intact.
+                String error = AndroidLauncherFiles.install(gameDir().getPath(), "", "", listener);
+                result = tr(error == null ? "Installation verified" : "The selected document could not be opened.");
             } finally {
                 if (base != null) base.delete();
                 if (patch != null) patch.delete();
