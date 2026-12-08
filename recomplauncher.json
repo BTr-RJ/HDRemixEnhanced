@@ -1,0 +1,164 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "BTr-RJ/HDRemixEnhanced",
+  "name": "HD Remix Enhanced",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Original Game Package",
+      "help": "Choose your own Xbox Live Arcade package for title 584108A4.",
+      "role": "game",
+      "formats": [
+        {
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "label": "Title Update",
+      "help": "Supply your own Title Update #1 (0.0.2.3). The game requires it for offline and online play.",
+      "role": "update",
+      "formats": [
+        {
+          "type": "file"
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "ssf2t-setup.exe",
+      "usr/bin/ssf2t-setup"
+    ],
+    "args": [
+      "--game={input:game}",
+      "--title-update={input:update}",
+      "--install",
+      "{data}"
+    ],
+    "label": "Installing your game files",
+    "done": [
+      "{data}/game/default.xex",
+      "{data}/game/flog_x360.fpg",
+      "{data}/game/default.xexp"
+    ]
+  },
+  "start": {
+    "program": [
+      "ssf2t_hd_remix.exe",
+      "AppRun"
+    ],
+    "args": [
+      "--game_data_root={data}/game",
+      "--user_data_root={data}/user"
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [
+        {
+          "path": "{data}/user/settings.toml"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "launcher_language",
+      "label": "Launcher Language",
+      "help": "The language of the HD Remix Enhanced launcher. Applied at once.",
+      "in": "main",
+      "group": "Language",
+      "choices": [
+        {
+          "label": "English",
+          "set": {
+            "ssf2t_launcher_language": "\"en-US\""
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "ssf2t_launcher_language": "\"fr-FR\""
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "ssf2t_launcher_language": "\"de-DE\""
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "ssf2t_launcher_language": "\"it-IT\""
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "ssf2t_launcher_language": "\"es-ES\""
+          }
+        },
+        {
+          "label": "Português (Brasil)",
+          "set": {
+            "ssf2t_launcher_language": "\"pt-BR\""
+          }
+        }
+      ],
+      "defaults": {
+        "ssf2t_launcher_language": "\"en-US\""
+      }
+    },
+    {
+      "id": "game_language",
+      "label": "Game Language",
+      "help": "One of the five original Title Update #1 languages. Applied when the game starts.",
+      "in": "main",
+      "group": "Language",
+      "choices": [
+        {
+          "label": "English",
+          "set": {
+            "ssf2t_language": "\"en-US\""
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "ssf2t_language": "\"fr-FR\""
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "ssf2t_language": "\"de-DE\""
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "ssf2t_language": "\"it-IT\""
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "ssf2t_language": "\"es-ES\""
+          }
+        }
+      ],
+      "defaults": {
+        "ssf2t_language": "\"en-US\""
+      }
+    }
+  ],
+  "saves": [
+    "{data}/user"
+  ]
+}

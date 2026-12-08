@@ -1,0 +1,46 @@
+DESSINCRONIZACAO DO RASTRO (afterimage) - causa e correcao, 05/12/2026
+
+Causa
+  Os objetos 8F/0E (arena 065E0/066A0/069A0 e 06760/06820/068E0) sao o rastro de um lutador.
+  A cada passo, 823546C8 (via 82354960 -> 823548E0) desloca um historico de 12 entradas {x, y, ponteiro de
+  animacao} por jogador em 0x83C19DA0 (192 bytes) e os objetos copiam dele. O historico fica FORA do snapshot:
+  o rollback restaurava os objetos, mas nao o historico, e o replay o deslocava outra vez.
+  Escritores encontrados com breakpoint de hardware (diagnostico-desync/vigiar.py).
+  8225D700 e 821DB8A0 NAO escreveram nos objetos nem foram a causa.
+
+Reproducao (um PC, dois jogos, ponte falsa, 70 ms): diagnostico-desync/reproduzir.py
+  Antes: 5 de 5 rodadas em que o super saiu terminaram com estados diferentes (repro-3,4,5,6,8), apenas nos
+  bytes dos objetos do rastro e na lista de sprites derivada (088Ex), com entradas definitivas iguais.
+  Depois: regressao-1, 44 quadros refeitos com o rastro ativo, 4924 estados identicos byte a byte.
+
+Correcao
+  src/netplay/guest_netplay.h     kTrailHistory = 0x83C19DA0 (TU023), kTrailHistoryBytes = 192
+  src/netplay/guest_simulation.h  salva/restaura o bloco no snapshot de rollback
+  Checksum, perfis e gameplay inalterados. Imagem base 1.3: endereco nao verificado, fica desligado.
+  Junto: log "netplay connection" deixa de repetir a cada quadro (src/netplay_hook.cpp).
+  Originais: orig-trail/
+
+Teste de regressao (cerca de 2 min; saida 0 passou, 1 desync, 2 sem super):
+  <pacote>\python\python.exe -I diagnostico-desync\reproduzir.py <pacote> <pasta nova> 100
+
+Pacotes
+  Windows: Desktop\SSF2T-online-rastro-windows-x86_64, revisao 38ec33bf9a2fb8d836c87edd4512214fec5556c1fc4684a2e0b50ea43edaaddd
+  Linux:   ssf2t-rastro-linux.tar.gz (compilar com atualizar-linux.sh) - AINDA NAO COMPILADO
+
+Limites
+  Comprovado em Windows x Windows, num PC. As capturas Windows x Linux antigas tem o mesmo tipo de byte
+  divergente, mas a de 12180 nao tem entradas por quadro para confirmar. Nao foi testado entre os dois sistemas.
+  O desync de 26/11 (quadro 962) nao foi comparado e pode ter outra causa.
+
+Arquivos preservados: correcao-rastro.patch; diagnostico-desync/ (reproduzir.py, vigiar.py, comparar.py,
+cobertura.py); evidencias-rastro/ (comparacoes, escritores, quadros 4318-4362 da repro-3 e traces);
+logs das pastas repro-* e regressao-1. Os traces completos ranked-fight-1.bin (20 GB) foram apagados.
+
+Validacao real Windows x Linux (05/12, 22h, Balanced, Ryu x Ken, P2P direto) - APROVADA pelo criterio combinado
+  Logs: pacote Windows online\logs\20261205-220820 e online\logs\Linux\20261205-220620.
+  Luta 1: 10843 quadros; rollbacks/refeitos Windows 970/2316, Linux 983/2775; 360 checksums, 0 divergencias.
+  Luta 2: 11049 quadros; rollbacks/refeitos Windows 1173/4201, Linux 1068/1848; 367 checksums, 0 divergencias.
+  cobertura.py (lado Windows): 25 e 61 passos refeitos com o rastro ativo.
+  Limite: o Linux nao gravou estados, entao nao houve comparacao byte a byte entre os sistemas.
+  Commit: pendente (commitar.ps1, como administrador).
+  Os dois ranked-fight-*.bin dessa validacao (5,2 GB) foram apagados com autorizacao; .txt e logs preservados.

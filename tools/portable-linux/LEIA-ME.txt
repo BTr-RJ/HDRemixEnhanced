@@ -1,0 +1,45 @@
+SSF2T HD Remix - partida online casual (EOS), pacote de TESTE para Linux x86_64
+
+Nao precisa de SSH, tunel, Dev Auth Tool, codigo de pareamento, IP nem de abrir portas. O EOS acha a partida e liga os
+dois PCs direto quando a rede permite, ou pelo Relay quando nao permite. Funciona contra o pacote Windows da MESMA
+versao (veja VERSAO.txt); versoes diferentes simplesmente nao se encontram.
+
+O pacote NAO contem arquivos do jogo nem credenciais. Evil Ryu e Violent Ken ficam indisponiveis neste pacote.
+
+Precisa de:
+- Linux x86_64 com glibc 2.31 ou mais nova (Ubuntu 20.04 em diante) e CPU x86-64.
+- Placa de video com driver Vulkan e sessao grafica X11 ou Wayland.
+- Um dispositivo de som funcionando (PipeWire, PulseAudio ou ALSA). Sem nenhum, o jogo trava logo ao abrir.
+- python3 3.8 ou mais novo.
+- O seu proprio jogo: pacote base (XBLA 584108A4) e o Title Update (TU).
+- O arquivo JSON do EOS (ProductId, SandboxId, DeploymentId, ClientId, ClientSecret), recebido de quem organiza o teste.
+Se o jogo nao abrir, rode no terminal e guarde a mensagem.
+
+Uma vez so:
+1) Extraia o pacote para uma pasta sua:  tar -xzf SSF2T-online-...-linux-x86_64.tar.gz
+2) ./instalar-jogo.sh
+   Instale o jogo e depois o Title Update; quando aparecer 0.0.2.3, feche o launcher sem jogar.
+   Em seguida roda ./verificar.sh sozinho; ele precisa terminar com "PRONTO".
+3) Guarde o JSON do EOS FORA da pasta do pacote. Ele contem o ClientSecret: nao o publique.
+   O caminho e pedido na primeira partida e lembrado depois (para trocar, apague online/eos-config-path.txt).
+   Na primeira partida o EOS cria um jogador para este PC (Device ID). O deployment precisa permitir esse login
+   (o deployment Dev recusa: "EOS Connect login code=5"; use o Live).
+
+Para jogar:
+4) Nos dois PCs: Linux = ./jogar-online.sh   Windows = JOGAR-ONLINE.cmd
+5) Nos dois jogos: Multiplayer > Online. Um escolhe Create Match; o outro, Find Match.
+6) Se algo travar, feche o jogo nos dois PCs e abra de novo.
+
+Atraso de entrada: 1 quadro. SSF2T_INPUT_DELAY=0 ./jogar-online.sh responde antes, mas faz mais correcoes.
+Perfis experimentais (vale o de quem escolhe Create Match): SSF2T_NET_PROFILE=balanced ./jogar-online.sh
+(atraso 2) ou SSF2T_NET_PROFILE=high-latency (atraso 3, rollback 12). Sem a variavel: o padrao acima.
+Teste de Relay (so para comparar): ./jogar-online.sh --route relay nos dois lados; a tela deve mostrar
+"ponte: route=relay". Se mostrar route=direct, o teste nao vale.
+
+Quem usar o mesmo deployment EOS aparece na busca (a busca pega a primeira sala).
+
+O que o pacote grava (em online/, ou na pasta indicada por SSF2T_HOME):
+- online/logs/<data-hora>/ registros e medidas de cada partida;
+- online/wifi-events.log eventos do Wi-Fi (se o comando "iw" existir). PODE conter o NOME e o endereco de redes Wi-Fi.
+Antes de enviar registros a alguem, saiba que eles podem identificar sua rede e seu jogador EOS.
+SSF2T_STATS=0 desliga as medidas de ritmo da partida.

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+system_cxx="$( (ldconfig -p || /sbin/ldconfig -p) 2>/dev/null | awk '/libstdc\+\+\.so\.6 .*x86-64/ {print $NF; exit}')"
+if [ -z "$system_cxx" ] || ! grep -q GLIBCXX_3.4.32 "$system_cxx" 2>/dev/null; then
+  export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+data="${XDG_DATA_HOME:-$HOME/.local/share}/btr-rj/hdremixenhanced"
+case "${1:-}" in
+  --prepare) shift; exec /bin/bash "$here/build-local-linux.sh" "$@" ;;
+  --play)
+    shift
+    case "${1:-}" in --install=/*) data="${1#*=}"; shift ;; esac
+    active="$data/runtime/HDRemixEnhanced.AppImage"
+    if [ ! -x "$active" ]; then printf 'Install or resume the game first.\n' >&2; exit 1; fi
+    unset APPIMAGE APPDIR OWD LD_LIBRARY_PATH
+    exec "$active" "$@"
+    ;;
+  '') exec "$here/usr/bin/hdremix-setup-ui" "$here/AppRun" "$data" ;;
+  *) printf 'Unknown setup action: %s\n' "$1" >&2; exit 2 ;;
+esac

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HD Remix Enhanced
+Comment=Super Street Fighter II Turbo HD Remix with rollback online play, native on PC
+Exec=ssf2t_hd_remix
+Icon=ssf2t_hd_remix
+Categories=Game;
+Terminal=false
+StartupWMClass=io.github.btr_rj.HDRemixEnhanced

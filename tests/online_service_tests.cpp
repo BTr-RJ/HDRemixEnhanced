@@ -1,0 +1,444 @@
+// The online service state machine over a scripted channel: what the game sends the EOS bridge, how it reads the
+// answers, Online Match advertisements and searches, the match and its peer, the secret characters, the loss of the link
+// and the rule that nothing is attempted without a bridge. Headless: no sockets, no threads, no window.
+// Run: ssf2t_online_service_tests
+
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "online/online_service.h"
+
+using namespace ssf2t::online;
+
+namespace {
+
+int g_failures = 0;
+int g_checks = 0;
+
+#define CHECK(cond)                                                 \
+  do {                                                              \
+    ++g_checks;                                                     \
+    if (!(cond)) {                                                  \
+      ++g_failures;                                                 \
+      std::printf("  FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+    }                                                               \
+  } while (0)
+
+bool Contains(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+constexpr char kFriend[] = "ABCD-2345";
+constexpr char kSession[] = "00112233445566aa";
+
+struct ChannelState {
+  std::deque<ChannelEvent> in;
+  std::vector<std::string> sent;
+  bool closed = false;
+};
+
+class FakeChannel final : public LobbyChannel {
+ public:
+  explicit FakeChannel(std::shared_ptr<ChannelState> state) : state_(std::move(state)) {}
+  bool Poll(ChannelEvent& out) override {
+    if (state_->in.empty()) return false;
+    out = state_->in.front();
+    state_->in.pop_front();
+    return true;
+  }
+  void Send(const std::string& text) override { state_->sent.push_back(text); }
+  void Close() override { state_->closed = true; }
+
+ private:
+  std::shared_ptr<ChannelState> state_;
+};
+
+int SeqOf(const std::string& request) {
+  const size_t at = request.find("\"seq\":");
+  return at == std::string::npos ? 0 : std::atoi(request.c_str() + at + 6);
+}
+
+struct Rig {
+  std::vector<std::shared_ptr<ChannelState>> channels;
+  std::vector<std::string> logs;
+  std::unique_ptr<OnlineService> service;
+  SecretCapabilities secret;
+  double now = 1.0;
+
+  explicit Rig(bool with_bridge = true, const char* guest = kGuestBase013) {
+    ServiceConfig config;
+    config.guest = guest;
+    config.build = 1;
+    config.version = "0.4.0";
+    config.platform = "Windows";
+    config.lan = {"127.0.0.1"};
+    config.secret = [this] { return secret; };
+    config.log = [this](const std::string& line) { logs.push_back(line); };
+    if (with_bridge) {
+      config.url = "eos-menu";
+      config.open_channel = [this](const std::string&) {
+        auto state = std::make_shared<ChannelState>();
+        channels.push_back(state);
+        return std::unique_ptr<LobbyChannel>(new FakeChannel(state));
+      };
+    }
+    service = std::make_unique<OnlineService>(config);
+  }
+
+  ChannelState& Last() { return *channels.back(); }
+  void Tick(double seconds = 0.1) {
+    now += seconds;
+    service->Update(now);
+  }
+  void Feed(const std::string& text) {
+    Last().in.push_back({ChannelEvent::Kind::kText, text});
+    Tick(0.01);
+  }
+  std::string LastRequest(const std::string& op) {
+    for (auto it = Last().sent.rbegin(); it != Last().sent.rend(); ++it) {
+      if (Contains(*it, "\"op\":\"" + op + "\"")) return *it;
+    }
+    return {};
+  }
+  int Count(const std::string& op) {
+    int n = 0;
+    for (const std::string& s : Last().sent) n += Contains(s, "\"op\":\"" + op + "\"") ? 1 : 0;
+    return n;
+  }
+  int CountLogs(const std::string& part) const {
+    int n = 0;
+    for (const std::string& line : logs) n += Contains(line, part) ? 1 : 0;
+    return n;
+  }
+  void Reply(const std::string& op, const std::string& body = {}, const char* code = "ok") {
+    const std::string request = LastRequest(op);
+    CHECK(!request.empty());
+    Feed("{\"re\":" + std::to_string(SeqOf(request)) + ",\"code\":\"" + code + "\"" + (body.empty() ? "" : "," + body) + "}");
+  }
+  void SignIn(bool secret_capable = true) {
+    service->Apply({true});
+    Tick();
+    Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+    Tick(0.01);
+    Reply("hello", std::string("\"friend_code\":\"") + kFriend + "\",\"capabilities\":{\"protocol_version\":3," +
+                       "\"secret_characters\":" + (secret_capable ? "true" : "false") + "}");
+  }
+  void Created(const char* role, const char* guest = kGuestBase013) {
+    Feed(std::string("{\"ev\":\"match.created\",\"session\":\"") + kSession + "\",\"match\":\"m1\",\"role\":\"" + role +
+         "\",\"guest\":\"" + guest + "\",\"build\":1,\"peer\":{\"player\":\"EFGH-6789\",\"name\":\"Rival\"}}");
+  }
+  void Peer(const char* role, const char* ip = "203.0.113.9") {
+    Feed(std::string("{\"ev\":\"match.peer\",\"match\":\"m1\",\"player\":\"EFGH-6789\",\"name\":\"Rival\",\"role\":\"") + role +
+         "\",\"ip\":\"" + ip + "\",\"port\":7002,\"lan\":[\"127.0.0.1\"],\"same_network\":false}");
+  }
+};
+
+void TestNothingIsAttemptedWithoutTheBridge() {
+  Rig rig(false);
+  rig.service->Apply({true});
+  for (int i = 0; i < 20; ++i) rig.Tick(1.0);
+  CHECK(rig.channels.empty());
+  CHECK(!rig.service->SignedIn() && !rig.service->Profile().signed_in);
+  CHECK(rig.service->url().empty());
+}
+
+void TestDisabledNeverConnects() {
+  Rig rig;
+  for (int i = 0; i < 5; ++i) rig.Tick(1.0);
+  CHECK(rig.channels.empty());
+  rig.service->Apply({true});
+  rig.Tick();
+  CHECK(rig.channels.size() == 1);
+}
+
+void TestTheHelloCarriesNoIdentityOnlyTheSecretCharacters() {
+  Rig rig;
+  rig.secret.supports = {true, true, true};
+  rig.secret.enabled = {true, false, true};
+  rig.service->Apply({true});
+  rig.Tick();
+  rig.Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+  rig.Tick(0.01);
+  const std::string hello = rig.LastRequest("hello");
+  CHECK(!hello.empty() && Contains(hello, "\"guest\":\"base013\"") && Contains(hello, "\"version\":\"0.4.0\""));
+  CHECK(Contains(hello, "\"secret\":{\"supports\":{\"akuma\":true,\"evil_ryu\":true,\"violent_ken\":true},\"enabled\":{\"akuma\":true,"
+                        "\"evil_ryu\":false,\"violent_ken\":true}}"));
+  CHECK(!Contains(hello, "\"token\"") && !Contains(hello, "\"player\"") && !Contains(hello, "\"name\""));
+  CHECK(!rig.service->SignedIn());
+  rig.Reply("hello", std::string("\"friend_code\":\"") + kFriend + "\"");
+  CHECK(rig.service->SignedIn() && rig.service->Profile().signed_in && rig.service->Profile().friend_code == kFriend);
+  CHECK(rig.service->Profile().name == kFriend);
+}
+
+void TestARefusedHelloIsNotSignedIn() {
+  Rig rig;
+  rig.service->Apply({true});
+  rig.Tick();
+  rig.Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+  rig.Tick(0.01);
+  rig.Reply("hello", {}, "bad_game");
+  CHECK(!rig.service->SignedIn() && rig.Last().closed);
+}
+
+void TestHostingAnAdvertisementAndCancellingIt() {
+  Rig rig;
+  rig.SignIn();
+  rig.service->HostPlayerMatch({{"rounds", 2}, {"timer", 1}});
+  CHECK(Contains(rig.LastRequest("pm.host"), "\"rules\":{\"rounds\":2,\"timer\":1}"));
+  rig.Reply("pm.host", std::string("\"session\":\"") + kSession + "\"");
+  CHECK(rig.CountLogs("player_match create session_id=") == 1);
+  rig.service->SetPlayerMatchQos({0xAB, 0x01});
+  CHECK(Contains(rig.LastRequest("pm.host"), "\"qos\":\"ab01\""));
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+}
+
+void TestAdvertisingBeforeTheBridgeAnswersWaitsForIt() {
+  Rig rig;
+  rig.service->HostPlayerMatch({{"rounds", 2}});
+  rig.service->Apply({true});
+  rig.Tick();
+  rig.Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+  rig.Tick(0.01);
+  CHECK(rig.Count("pm.host") == 0);
+  rig.Reply("hello", std::string("\"friend_code\":\"") + kFriend + "\"");
+  CHECK(rig.Count("pm.host") == 1);
+}
+
+void TestSearchJoinAndTheMatchThatFollows() {
+  Rig rig;
+  rig.SignIn();
+  const auto wait = rig.service->AskPlayerMatchSearch();
+  CHECK(wait.pending && rig.Count("pm.search") == 1);
+  CHECK(!rig.service->JoinPlayerMatch(kSession));  // not among the results yet
+  rig.Reply("pm.search", std::string("\"sessions\":[{\"session\":\"") + kSession +
+                             "\",\"player\":\"EFGH-6789\",\"name\":\"Rival\",\"guest\":\"base013\",\"build\":1,\"slots\":2}]");
+  CHECK(rig.service->PlayerMatchResults(wait.epoch).size() == 1 && !rig.service->PlayerMatchSearchPending(wait.epoch));
+  CHECK(rig.service->JoinPlayerMatch(kSession));
+  CHECK(rig.Count("pm.join") == 1);
+  rig.Reply("pm.join", std::string("\"session\":\"") + kSession +
+                           "\",\"match\":\"m1\",\"role\":\"join\",\"guest\":\"base013\",\"build\":1,\"peer\":{\"player\":\"EFGH-6789\",\"name\":\"Rival\"}");
+  const auto peer = rig.service->Peer();
+  CHECK(peer && peer->match == "m1" && peer->peer_player == "EFGH-6789" && !peer->host);
+  CHECK(rig.Count("match.endpoint") == 1 && Contains(rig.LastRequest("match.endpoint"), "\"port\":7002"));
+  CHECK(!rig.service->Assignment());
+  rig.Peer("host");
+  const auto assignment = rig.service->Assignment();
+  CHECK(assignment && !assignment->host && assignment->peer_ip == "203.0.113.9" && assignment->peer_port == 7002 &&
+        assignment->guest == kGuestBase013 && assignment->generation == 1);
+  // The search ended with the join, and the old answers are not offered again.
+  CHECK(rig.service->PlayerMatchResults(wait.epoch).empty());
+}
+
+void TestTheHostIsPairedByTheBridge() {
+  Rig rig;
+  rig.SignIn();
+  rig.service->HostPlayerMatch({{"rounds", 2}});
+  rig.Created("host");
+  CHECK(rig.service->Peer() && rig.service->Peer()->host);
+  CHECK(Contains(rig.LastRequest("match.endpoint"), "\"port\":7001"));
+  rig.Peer("join", "198.51.100.4");
+  const auto assignment = rig.service->Assignment();
+  CHECK(assignment && assignment->host && assignment->peer_ip == "198.51.100.4");
+  // Hosting stops once the match exists.
+  const int hosts = rig.Count("pm.host");
+  for (int i = 0; i < 20; ++i) rig.Tick(5.0);
+  CHECK(rig.Count("pm.host") == hosts);
+}
+
+void TestAMatchOfAnotherBuildIsRefused() {
+  Rig rig(true, kGuestBase013);
+  rig.SignIn();
+  rig.Created("host", kGuestTu023);
+  CHECK(!rig.service->Peer());
+  CHECK(rig.Count("match.leave") == 1);
+  CHECK(!rig.service->TakeNotices().empty());
+}
+
+void TestTheOwnGuestWaitIsNeverReplaced() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("join");
+  CHECK(rig.service->GuestWaitState() == GuestWait::kUnmanaged);
+  CHECK(WaitTimerExpired(kWaitForPlayerListOp, rig.service->GuestWaitState(), true));
+  CHECK(!WaitTimerExpired(kWaitForPlayerListOp, rig.service->GuestWaitState(), false));
+  CHECK(WaitTimerExpired(3, GuestWait::kProgressing, true) && !WaitTimerExpired(3, GuestWait::kProgressing, false));
+  CHECK(!WaitTimerExpired(kWaitForPlayerListOp, GuestWait::kProgressing, true));
+  CHECK(WaitTimerExpired(kWaitForPlayerListOp, GuestWait::kFailed, false));
+}
+
+void TestAMatchThatEndsBeforeTheFightLeavesAFailedPeer() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("join");
+  rig.Feed("{\"ev\":\"match.ended\",\"match\":\"m1\",\"reason\":\"left\"}");
+  CHECK(!rig.service->Peer());
+  const auto failed = rig.service->FailedPeer();
+  CHECK(failed && failed->match == "m1" && failed->peer_player == "EFGH-6789");
+  rig.Tick(60.0);
+  CHECK(!rig.service->FailedPeer());
+}
+
+void TestAMatchEndingDuringTheFightWaitsForTheLink() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("host");
+  rig.Peer("join");
+  rig.service->SetNetplayLink(NetplayLink::kConnected, 40);
+  CHECK(Contains(rig.LastRequest("match.ready"), "\"ready\":true"));
+  rig.Feed("{\"ev\":\"match.ended\",\"match\":\"m1\",\"reason\":\"left\"}");
+  CHECK(rig.service->Peer());  // the fight goes on over its own UDP session
+  rig.service->SetNetplayLink(NetplayLink::kNone, std::nullopt);
+  CHECK(!rig.service->Peer());
+  CHECK(Contains(rig.LastRequest("match.ready"), "\"ready\":false"));
+  const auto info = rig.service->netplay_info();
+  CHECK(info.first == NetplayLink::kNone && !info.second);
+}
+
+void TestTheLinkIsLostAndTheMatchIsResumed() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("host");
+  const size_t channels = rig.channels.size();
+  rig.Last().in.push_back({ChannelEvent::Kind::kClosed, "closed"});
+  rig.Tick(0.01);
+  CHECK(!rig.service->SignedIn());
+  CHECK(rig.service->Peer());  // the match survives the link
+  rig.Tick(2.0);
+  CHECK(rig.channels.size() == channels + 1);
+  rig.Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+  rig.Tick(0.01);
+  rig.Reply("hello", std::string("\"friend_code\":\"") + kFriend + "\"");
+  CHECK(rig.Count("match.resume") == 1 && Contains(rig.LastRequest("match.resume"), "\"match\":\"m1\""));
+  rig.Reply("match.resume");
+  CHECK(rig.Count("match.endpoint") == 1);
+}
+
+void TestTurningOnlineOffLeavesTheMatch() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("host");
+  auto channel = rig.channels.back();
+  rig.service->Apply({false});
+  CHECK(!rig.service->SignedIn() && !rig.service->Peer());
+  CHECK(!channel->sent.empty() && Contains(channel->sent.back(), "match.leave"));
+}
+
+void TestSecretCharactersAreVerifiedAgainstTheLocalChoice() {
+  Rig rig;
+  rig.secret.supports = {true, true, true};
+  rig.secret.enabled = {true, true, false};
+  rig.SignIn();
+  CHECK(rig.service->Capabilities().secret_characters);
+  rig.Created("host");
+  CHECK(rig.service->SecretEffective().Bits() == 0);
+  // The bridge says what the opponent has; the game never trusts a set it did not turn on itself.
+  rig.Feed("{\"ev\":\"match.secret\",\"match\":\"m1\",\"secret\":{\"peer\":{\"supports\":{\"akuma\":true,\"evil_ryu\":true},"
+           "\"enabled\":{\"akuma\":true,\"evil_ryu\":true}},\"effective\":{\"akuma\":true,\"evil_ryu\":true,\"violent_ken\":true}}}");
+  CHECK(rig.service->SecretEffective().akuma && rig.service->SecretEffective().evil_ryu && !rig.service->SecretEffective().violent_ken);
+  CHECK(rig.CountLogs("service answer overridden") == 1);
+  // A change made while signed in goes to the bridge once.
+  rig.secret.enabled = {true, false, false};
+  rig.Tick();
+  CHECK(rig.Count("secret.update") == 1);
+  rig.Reply("secret.update");
+  rig.Tick(10.0);
+  CHECK(rig.Count("secret.update") == 1);
+  CHECK(!rig.service->SecretEffective().evil_ryu && rig.service->SecretEffective().akuma);
+  // A peer that dropped out leaves the room's secrets off until it is back.
+  rig.Feed("{\"ev\":\"match.peer_lost\",\"match\":\"m1\"}");
+  CHECK(rig.service->SecretEffective().Bits() == 0);
+  rig.Feed("{\"ev\":\"match.peer_back\",\"match\":\"m1\"}");
+  CHECK(rig.service->SecretEffective().akuma);
+  rig.Feed("{\"ev\":\"match.ended\",\"match\":\"m1\",\"reason\":\"left\"}");
+  CHECK(rig.service->SecretEffective().Bits() == 0);
+}
+
+void TestABridgeWithoutSecretCharactersIsNotAskedForThem() {
+  Rig rig;
+  rig.secret.supports = {true, true, true};
+  rig.secret.enabled = {true, false, false};
+  rig.SignIn(false);
+  rig.secret.enabled = {true, true, false};
+  rig.Tick();
+  CHECK(rig.Count("secret.update") == 0);
+}
+
+void TestFightTelemetryIsNotSent() {
+  Rig rig;
+  rig.SignIn();
+  rig.Created("host");
+  FightReport report;
+  CHECK(!rig.service->ReportFight(report));
+  CHECK(rig.Count("telemetry.fight") == 0);
+}
+
+}  // namespace
+
+void TestTheEpicDisplayNameIsTheGamertagAndTheOpponentsNameTravels() {
+  Rig rig;
+  rig.SignIn();  // a bridge that does not say a name: the account code is the gamertag
+  CHECK(rig.service->Profile().name == std::string(kFriend).substr(0, 15));
+  Rig named;
+  named.service->Apply({true});
+  named.Tick();
+  named.Last().in.push_back({ChannelEvent::Kind::kOpen, {}});
+  named.Tick(0.01);
+  named.Reply("hello", std::string("\"friend_code\":\"") + kFriend + "\",\"name\":\"AVeryLongDisplayName\"");
+  CHECK(named.service->Profile().name == std::string("AVeryLongDisplayName").substr(0, 15) && named.service->Profile().friend_code == kFriend);
+  named.service->HostPlayerMatch({{"rounds", 2}});
+  named.Created("host");
+  const auto peer = named.service->Peer();
+  CHECK(peer && peer->peer_name == "Rival" && peer->peer_player == "EFGH-6789");
+}
+
+void TestARoomFromTheSocialLayerCanBeJoinedLikeASearchResult() {
+  Rig rig;
+  rig.SignIn();
+  PlayerMatchAd ad;
+  ad.session = kSession;
+  ad.player = "EFGH-6789";
+  ad.name = "Rival";
+  ad.guest = "base013";
+  ad.build = 1;
+  ad.slots = 2;
+  CHECK(!rig.service->JoinPlayerMatch(kSession));  // unknown until the social layer says so
+  const uint32_t before = rig.service->AcceptedInviteGeneration();
+  rig.service->AddKnownRoom(ad);
+  CHECK(rig.service->AcceptedInviteGeneration() == before + 1);
+  CHECK(rig.service->JoinPlayerMatch(kSession) && rig.Count("pm.join") == 1);
+  rig.Reply("pm.join", std::string("\"session\":\"") + kSession +
+                           "\",\"match\":\"m1\",\"role\":\"join\",\"guest\":\"base013\",\"build\":1,\"peer\":{\"player\":\"EFGH-6789\",\"name\":\"Rival\"}");
+  CHECK(rig.service->Peer() && rig.service->Peer()->peer_name == "Rival");
+  rig.service->AddKnownRoom(ad);  // never while a match exists
+  CHECK(rig.service->AcceptedInviteGeneration() == before + 1);
+}
+
+int main() {
+  std::printf("online service tests\n");
+  TestNothingIsAttemptedWithoutTheBridge();
+  TestDisabledNeverConnects();
+  TestTheHelloCarriesNoIdentityOnlyTheSecretCharacters();
+  TestARefusedHelloIsNotSignedIn();
+  TestHostingAnAdvertisementAndCancellingIt();
+  TestAdvertisingBeforeTheBridgeAnswersWaitsForIt();
+  TestSearchJoinAndTheMatchThatFollows();
+  TestTheHostIsPairedByTheBridge();
+  TestAMatchOfAnotherBuildIsRefused();
+  TestTheOwnGuestWaitIsNeverReplaced();
+  TestAMatchThatEndsBeforeTheFightLeavesAFailedPeer();
+  TestAMatchEndingDuringTheFightWaitsForTheLink();
+  TestTheLinkIsLostAndTheMatchIsResumed();
+  TestTurningOnlineOffLeavesTheMatch();
+  TestSecretCharactersAreVerifiedAgainstTheLocalChoice();
+  TestABridgeWithoutSecretCharactersIsNotAskedForThem();
+  TestFightTelemetryIsNotSent();
+  TestTheEpicDisplayNameIsTheGamertagAndTheOpponentsNameTravels();
+  TestARoomFromTheSocialLayerCanBeJoinedLikeASearchResult();
+  std::printf("%d checks, %d failures\n", g_checks, g_failures);
+  return g_failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,41 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+
+# The bundled C++ runtime is used only when the system's is older than the one ReXGlue needs
+# (GLIBCXX_3.4.32, GCC 13): a newer system copy must win, the graphics drivers may need it.
+SYS_CXX="$( (ldconfig -p || /sbin/ldconfig -p) 2>/dev/null | awk '/libstdc\+\+\.so\.6 .*x86-64/ {print $NF; exit}')"
+if [ -z "$SYS_CXX" ]; then
+  for lib in /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /usr/lib64/libstdc++.so.6 /usr/lib/libstdc++.so.6; do
+    [ -e "$lib" ] && SYS_CXX="$lib" && break
+  done
+fi
+if [ -z "$SYS_CXX" ] || ! grep -q GLIBCXX_3.4.32 "$SYS_CXX" 2>/dev/null; then
+  export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+# Gaming Mode may launch a read-only or relocated AppImage. Keep new standalone Deck
+# installations in XDG data, while honouring older portable data and explicit launcher arguments.
+data=
+if [ -f "$HERE/hdremix-local-build" ] && [ -n "${APPIMAGE:-}" ] && [ "$(basename "$(dirname "$APPIMAGE")")" = runtime ]; then
+  data="$(dirname "$(dirname "$APPIMAGE")")"
+elif [ "${RECOMPLAUNCHER:-}" != 1 ] && [ "${SteamDeck:-}" = 1 ] && [ "${XDG_CURRENT_DESKTOP:-}" = gamescope ]; then
+  portable="$HERE"
+  [ -z "${APPIMAGE:-}" ] || portable="$(dirname "$APPIMAGE")"
+  if [ ! -e "$portable/game/default.xex" ] && [ ! -d "$portable/user_data" ] && [ -n "${HOME:-}" ]; then
+    data="${XDG_DATA_HOME:-$HOME/.local/share}/btr-rj/hdremixenhanced"
+  fi
+fi
+if [ -n "$data" ]; then
+  has_game=0
+  has_user=0
+  for argument in "$@"; do
+    case "$argument" in
+      --game_data_root|--game_data_root=*) has_game=1 ;;
+      --user_data_root|--user_data_root=*) has_user=1 ;;
+    esac
+  done
+  [ "$has_game" = 1 ] || set -- "$@" "--game_data_root=$data/game"
+  [ "$has_user" = 1 ] || set -- "$@" "--user_data_root=$data/user"
+fi
+
+exec "$HERE/usr/bin/ssf2t_hd_remix" "$@"

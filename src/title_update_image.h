@@ -1,0 +1,18 @@
+#pragma once
+
+// 0 in a development build that was generated without default.xexp and so holds only the 0.0.1.3 image.
+#ifndef SSF2T_TITLE_UPDATE_IMAGE
+#define SSF2T_TITLE_UPDATE_IMAGE 1
+#endif
+
+// 1 in HD Remix Enhanced (CMake SSF2T_REQUIRE_TITLE_UPDATE): it plays only with Title Update #1 (0.0.2.3) installed.
+#ifndef SSF2T_REQUIRE_TITLE_UPDATE
+#define SSF2T_REQUIRE_TITLE_UPDATE 0
+#endif
+
+namespace ssf2t {
+
+inline constexpr bool kTitleUpdateImageBuilt = SSF2T_TITLE_UPDATE_IMAGE != 0;
+inline constexpr bool kTitleUpdateRequired = SSF2T_REQUIRE_TITLE_UPDATE != 0;
+
+}  // namespace ssf2t

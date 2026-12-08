@@ -1,0 +1,40 @@
+diff --git a/src/lib/ggpo/network/udp_proto.cpp b/src/lib/ggpo/network/udp_proto.cpp
+index 7557741..bb2148c 100644
+--- a/src/lib/ggpo/network/udp_proto.cpp
++++ b/src/lib/ggpo/network/udp_proto.cpp
+@@ -400,6 +400,7 @@ UdpProtocol::Synchronize()
+    if (_udp) {
+       _current_state = Syncing;
+       _state.sync.roundtrips_remaining = NUM_SYNC_PACKETS;
++      _sync_resent = false;
+       SendSyncRequest();
+    }
+ }
+@@ -487,6 +488,15 @@ UdpProtocol::OnSyncRequest(UdpMsg *msg, int len)
+    UdpMsg *reply = new UdpMsg(UdpMsg::SyncReply);
+    reply->u.sync_reply.random_reply = msg->u.sync_request.random_request;
+    SendMsg(reply);
++   /* The peer is listening now. If our first request was lost because it was not yet, ask again at once: the retry
++    * timer is pushed back by every reply sent here, so it only fires after the peer has finished synchronizing.
++    * Same random number, so the reply to the first request still counts if that one was only slow. */
++   if (_current_state == Syncing && _state.sync.roundtrips_remaining == NUM_SYNC_PACKETS && !_sync_resent) {
++      _sync_resent = true;
++      UdpMsg *again = new UdpMsg(UdpMsg::SyncRequest);
++      again->u.sync_request.random_request = _state.sync.random;
++      SendMsg(again);
++   }
+    return true;
+ }
+ 
+diff --git a/src/lib/ggpo/network/udp_proto.h b/src/lib/ggpo/network/udp_proto.h
+index d7a2c98..86086eb 100644
+--- a/src/lib/ggpo/network/udp_proto.h
++++ b/src/lib/ggpo/network/udp_proto.h
+@@ -157,6 +157,7 @@ protected:
+    UdpMsg::connect_status _peer_connect_status[UDP_MSG_MAX_PLAYERS];
+ 
+    State          _current_state;
++   bool _sync_resent = false;
+    union {
+       struct {
+          uint32   roundtrips_remaining;

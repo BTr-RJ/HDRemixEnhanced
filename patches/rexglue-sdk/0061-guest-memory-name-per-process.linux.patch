@@ -1,0 +1,21 @@
+--- a/src/system/xmemory.cpp	2026-11-28 00:48:10.259200791 -0300
++++ b/src/system/xmemory.cpp	2026-11-28 00:48:10.273061993 -0300
+@@ -16,6 +16,7 @@
+ #if REX_PLATFORM_MAC
+ #include <sys/mman.h>
+ #endif
++#include <unistd.h>
+ 
+ #include <fmt/format.h>
+ 
+@@ -132,7 +133,9 @@
+ }
+ 
+ bool Memory::Initialize() {
+-  file_name_ = fmt::format("xenia_memory_{}", chrono::Clock::QueryHostTickCount());
++  // The process id keeps two instances apart: with a coarse clock both can read the same tick, open the same
++  // shared memory and overwrite each other's guest memory (call to guest address 0 at startup).
++  file_name_ = fmt::format("xenia_memory_{}_{}", getpid(), chrono::Clock::QueryHostTickCount());
+ 
+   // Create main page file-backed mapping. This is all reserved but
+   // uncommitted (so it shouldn't expand page file).

@@ -1,0 +1,44 @@
+SSF2T HD Remix - partida online casual (EOS), pacote de TESTE para Windows x64
+
+Nao precisa de SSH, tunel, Dev Auth Tool, codigo de pareamento, IP nem de abrir portas. O EOS acha a partida e liga os
+dois PCs direto quando a rede permite, ou pelo Relay quando nao permite. Funciona contra o pacote Linux da MESMA
+versao (veja VERSAO.txt); versoes diferentes simplesmente nao se encontram.
+
+O pacote NAO contem arquivos do jogo nem credenciais. Evil Ryu e Violent Ken ficam indisponiveis neste pacote.
+
+Precisa de:
+- Windows 10/11 x64 com DirectX 12.
+- Um dispositivo de som ativo.
+- O seu proprio jogo: pacote base (XBLA 584108A4) e o Title Update (TU).
+- O arquivo JSON do EOS (ProductId, SandboxId, DeploymentId, ClientId, ClientSecret), recebido de quem organiza o teste.
+
+Copie a pasta para um caminho curto e sem acentos (ex.: C:\ssf2t). Nao coloque credenciais dentro dela.
+Os programas nao sao assinados: no aviso do SmartScreen use "Mais informacoes > Executar assim mesmo".
+Se o firewall do Windows perguntar, permitir a rede privada basta; nenhuma regra manual e necessaria.
+
+Uma vez so:
+1) 1-instalar-jogo.cmd
+   Instale o jogo e depois o Title Update; quando aparecer a versao 0.0.2.3, feche o launcher sem jogar.
+   Em seguida roda 2-verificar.cmd sozinho; ele precisa terminar com "PRONTO".
+2) Guarde o JSON do EOS FORA desta pasta. Ele contem o ClientSecret: nao o publique.
+   O caminho e pedido na primeira partida e lembrado depois (para trocar, apague online\eos-config-path.txt).
+   Na primeira partida o EOS cria um jogador para este PC (Device ID). O deployment precisa permitir esse login
+   (o deployment Dev recusa: "EOS Connect login code=5"; use o Live).
+
+Para jogar:
+3) Nos dois PCs: Windows = JOGAR-ONLINE.cmd   Linux = ./jogar-online.sh
+4) Nos dois jogos: Multiplayer > Online. Um escolhe Create Match; o outro, Find Match.
+5) Se algo travar, feche o jogo nos dois PCs e abra de novo.
+
+Atraso de entrada: 1 quadro (JOGAR-ONLINE.cmd). JOGAR-ONLINE-0-QUADROS.cmd responde antes, mas faz mais correcoes
+(os lutadores "pulam" quadros mais vezes). Cada PC escolhe o seu.
+Perfis experimentais (vale o de quem escolhe Create Match): num Prompt, "set SSF2T_NET_PROFILE=balanced"
+(atraso 2) ou "=high-latency" (atraso 3, rollback 12) e, na mesma janela, JOGAR-ONLINE.cmd.
+Teste de Relay (so para comparar): JOGAR-ONLINE-RELAY.cmd no Windows e ./jogar-online.sh --route relay no Linux.
+A janela deve mostrar "ponte: route=relay"; se mostrar route=direct, o teste nao vale.
+TESTE-TEMPO-PONTE.cmd mede o intervalo interno da ponte neste PC (6 s, sem conectar a nada).
+
+Quem usar o mesmo deployment EOS aparece na busca (a busca pega a primeira sala).
+
+Registros de cada partida: online\logs\<data-hora>. Eles podem identificar sua rede e seu jogador EOS: leve isso em
+conta antes de enviar a alguem.

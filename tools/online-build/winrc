@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+# CMake preprocesses .rc with clang (CMAKE_RC_FLAGS carries the SDK paths there), then calls this to compile the
+# result: drop the clang-only flags, which llvm-rc does not know.
+import os
+import sys
+
+keep, skip = [], False
+for argument in sys.argv[1:]:
+    if skip:
+        skip = False
+    elif argument in ('-Xmicrosoft-visualc-tools-root', '-Xmicrosoft-windows-sdk-root',
+                      '-Xmicrosoft-windows-sdk-version', '-ivfsoverlay'):
+        skip = True
+    else:
+        keep.append(argument)
+rc = os.path.join(os.environ['LLVM_BIN'], 'llvm-rc')
+os.execv(rc, ['llvm-rc', '/no-preprocess', '/C', '65001', *keep[:-1], '--', keep[-1]])

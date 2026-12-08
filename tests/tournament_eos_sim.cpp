@@ -1,0 +1,280 @@
+// This test substitutes the small Lobby API surface the coordinator uses. It never contacts Epic.
+#include "eos_tournament.h"
+
+#include <cstring>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace ssf2t::tournament;
+
+#define CHECK(value) do { if (!(value)) { std::cerr << __LINE__ << ": " << #value << '\n'; std::exit(1); } } while (false)
+
+using Attributes = std::map<std::string, std::string>;
+struct EOS_ProductUserIdDetails { std::string text; };
+struct EOS_LobbyHandle {
+  std::string id = "simulation";
+  std::string bucket;
+  EOS_ProductUserId owner = nullptr;
+  uint32_t capacity = 0;
+  Attributes attrs;
+  std::map<EOS_ProductUserId, Attributes> members;
+  std::vector<std::function<void()>> work;
+
+  void Tick() {
+    auto pending = std::exchange(work, {});
+    for (auto& run : pending) run();
+  }
+};
+struct EOS_LobbyDetailsHandle { EOS_LobbyHandle copy; };
+struct EOS_LobbyModificationHandle {
+  EOS_HLobby service;
+  EOS_ProductUserId member;
+  Attributes lobby;
+  Attributes player;
+};
+
+EOS_EResult EOS_CALL EOS_ProductUserId_ToString(EOS_ProductUserId user, char* out, int32_t* len) {
+  const auto size = int32_t(user->text.size() + 1);
+  if (*len < size) return EOS_LimitExceeded;
+  std::memcpy(out, user->text.c_str(), size);
+  *len = size;
+  return EOS_Success;
+}
+
+void EOS_CALL EOS_Lobby_CreateLobby(EOS_HLobby service, const EOS_Lobby_CreateLobbyOptions* o, void* ctx,
+                                   EOS_Lobby_OnCreateLobbyCallback callback) {
+  CHECK(o->PermissionLevel == EOS_LPL_INVITEONLY && o->bDisableHostMigration);
+  service->bucket = o->BucketId;
+  service->capacity = o->MaxLobbyMembers;
+  service->owner = o->LocalUserId;
+  service->members[o->LocalUserId] = {};
+  service->work.emplace_back([=] {
+    const EOS_Lobby_CreateLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    callback(&out);
+  });
+}
+
+void EOS_CALL EOS_Lobby_JoinLobby(EOS_HLobby service, const EOS_Lobby_JoinLobbyOptions* o, void* ctx,
+                                 EOS_Lobby_OnJoinLobbyCallback callback) {
+  CHECK(service->members.size() < service->capacity);
+  service->members[o->LocalUserId] = {};
+  service->work.emplace_back([=] {
+    const EOS_Lobby_JoinLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    callback(&out);
+  });
+}
+
+void EOS_CALL EOS_Lobby_DestroyLobby(EOS_HLobby service, const EOS_Lobby_DestroyLobbyOptions*, void* ctx,
+                                    EOS_Lobby_OnDestroyLobbyCallback callback) {
+  service->members.clear();
+  service->work.emplace_back([=] {
+    const EOS_Lobby_DestroyLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    callback(&out);
+  });
+}
+
+void EOS_CALL EOS_Lobby_LeaveLobby(EOS_HLobby service, const EOS_Lobby_LeaveLobbyOptions* o, void* ctx,
+                                  EOS_Lobby_OnLeaveLobbyCallback callback) {
+  service->members.erase(o->LocalUserId);
+  service->work.emplace_back([=] {
+    const EOS_Lobby_LeaveLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    callback(&out);
+  });
+}
+
+EOS_EResult EOS_CALL EOS_Lobby_CopyLobbyDetailsHandle(EOS_HLobby service, const EOS_Lobby_CopyLobbyDetailsHandleOptions* o,
+                                                     EOS_HLobbyDetails* out) {
+  if (!service->members.contains(o->LocalUserId)) return EOS_NotFound;
+  *out = new EOS_LobbyDetailsHandle{*service};
+  (*out)->copy.work.clear();
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbyDetails_CopyInfo(EOS_HLobbyDetails h, const EOS_LobbyDetails_CopyInfoOptions*,
+                                              EOS_LobbyDetails_Info** out) {
+  auto& copy = h->copy;
+  auto* info = new EOS_LobbyDetails_Info{};
+  info->LobbyId = copy.id.c_str();
+  info->BucketId = copy.bucket.c_str();
+  info->LobbyOwnerUserId = copy.owner;
+  info->MaxMembers = copy.capacity;
+  info->PermissionLevel = EOS_LPL_INVITEONLY;
+  *out = info;
+  return EOS_Success;
+}
+
+void EOS_CALL EOS_LobbyDetails_Info_Release(EOS_LobbyDetails_Info* info) { delete info; }
+void EOS_CALL EOS_LobbyDetails_Release(EOS_HLobbyDetails h) { delete h; }
+uint32_t EOS_CALL EOS_LobbyDetails_GetMemberCount(EOS_HLobbyDetails h, const EOS_LobbyDetails_GetMemberCountOptions*) {
+  return uint32_t(h->copy.members.size());
+}
+
+EOS_ProductUserId EOS_CALL EOS_LobbyDetails_GetMemberByIndex(EOS_HLobbyDetails h,
+                                                            const EOS_LobbyDetails_GetMemberByIndexOptions* o) {
+  const auto& entries = h->copy.members;
+  return o->MemberIndex < entries.size() ? std::next(entries.begin(), o->MemberIndex)->first : nullptr;
+}
+
+EOS_EResult ReadAttribute(const Attributes& attrs, const char* key, EOS_Lobby_Attribute** out) {
+  const auto it = attrs.find(key);
+  if (it == attrs.end()) return EOS_NotFound;
+  auto* data = new EOS_Lobby_AttributeData{};
+  data->ValueType = EOS_AT_STRING;
+  data->Value.AsUtf8 = it->second.c_str();
+  *out = new EOS_Lobby_Attribute{EOS_LOBBY_ATTRIBUTE_API_LATEST, data, EOS_LAT_PUBLIC};
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbyDetails_CopyAttributeByKey(EOS_HLobbyDetails h,
+                                                       const EOS_LobbyDetails_CopyAttributeByKeyOptions* o,
+                                                       EOS_Lobby_Attribute** out) {
+  return ReadAttribute(h->copy.attrs, o->AttrKey, out);
+}
+
+EOS_EResult EOS_CALL EOS_LobbyDetails_CopyMemberAttributeByKey(EOS_HLobbyDetails h,
+                                                             const EOS_LobbyDetails_CopyMemberAttributeByKeyOptions* o,
+                                                             EOS_Lobby_Attribute** out) {
+  return ReadAttribute(h->copy.members.at(o->TargetUserId), o->AttrKey, out);
+}
+
+void EOS_CALL EOS_Lobby_Attribute_Release(EOS_Lobby_Attribute* a) {
+  delete a->Data;
+  delete a;
+}
+
+EOS_EResult EOS_CALL EOS_Lobby_UpdateLobbyModification(EOS_HLobby h,
+                                                     const EOS_Lobby_UpdateLobbyModificationOptions* o,
+                                                     EOS_HLobbyModification* out) {
+  *out = new EOS_LobbyModificationHandle{h, o->LocalUserId, {}, {}};
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbyModification_AddAttribute(EOS_HLobbyModification h,
+                                                      const EOS_LobbyModification_AddAttributeOptions* o) {
+  CHECK(o->Attribute->ValueType == EOS_AT_STRING && std::strlen(o->Attribute->Value.AsUtf8) <= 1000);
+  h->lobby[o->Attribute->Key] = o->Attribute->Value.AsUtf8;
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbyModification_AddMemberAttribute(EOS_HLobbyModification h,
+                                                            const EOS_LobbyModification_AddMemberAttributeOptions* o) {
+  CHECK(o->Attribute->ValueType == EOS_AT_STRING);
+  h->player[o->Attribute->Key] = o->Attribute->Value.AsUtf8;
+  return EOS_Success;
+}
+
+void EOS_CALL EOS_Lobby_UpdateLobby(EOS_HLobby service, const EOS_Lobby_UpdateLobbyOptions* o, void* ctx,
+                                   EOS_Lobby_OnUpdateLobbyCallback callback) {
+  service->work.emplace_back([=, changes = *o->LobbyModificationHandle] {
+    CHECK(changes.lobby.empty() || changes.member == service->owner);
+    for (const auto& [key, value] : changes.lobby) service->attrs[key] = value;
+    for (const auto& [key, value] : changes.player) service->members.at(changes.member)[key] = value;
+    const EOS_Lobby_UpdateLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    callback(&out);
+  });
+}
+
+void EOS_CALL EOS_LobbyModification_Release(EOS_HLobbyModification h) { delete h; }
+
+void Simulate(int size, const std::filesystem::path& folder) {
+  EOS_LobbyHandle sdk;
+  std::vector<EOS_ProductUserIdDetails> ids;
+  std::vector<Lobby> entries(size);
+  using ssf2t::online::EosMenuMailbox;
+  std::vector<EosMenuMailbox> mailboxes;
+  for (int seat = 0; seat < size; ++seat) {
+    ids.push_back({std::string(31, '0') + std::to_string(seat + 1)});
+    const auto p = folder / std::to_string(seat);
+    std::filesystem::create_directories(p);
+    mailboxes.emplace_back(p);
+  }
+  for (int seat = 0; seat < size; ++seat) entries[seat].Configure(&sdk, &ids[seat], "mock", true);
+  entries[0].Command("create " + std::to_string(size), false);
+  CHECK(entries[0].id().empty());
+  sdk.Tick();
+  CHECK(entries[0].CanInvite());
+  for (int seat = 1; seat < size; ++seat) {
+    CHECK(entries[seat].Join(Details(new EOS_LobbyDetailsHandle{sdk})));
+    sdk.Tick();
+  }
+  auto now = Lobby::Clock::now();
+  const auto tick = [&](int n = 1) {
+    for (int i = 0; i < n; ++i) {
+      now += std::chrono::seconds(1);
+      for (int seat = 0; seat < size; ++seat)
+        entries[seat].Pump(mailboxes[seat], false, false, "Player " + std::to_string(seat + 1), now);
+      sdk.Tick();
+    }
+  };
+  tick(3);
+  entries[0].Command("start", false);
+  tick(3);
+  for (int id = 0; id < size - 1; ++id) {
+    const auto bracket = Bracket::Decode(sdk.attrs.at("tour_bracket"));
+    CHECK(bracket && bracket->matches()[id].phase == Phase::kReady);
+    const auto seats = bracket->matches()[id].seats;
+    const int a = seats[0], b = seats[1];
+    entries[a].Command("ready", false);
+    entries[b].Command("ready", false);
+    tick(3);
+    auto first = entries[a].Opponent();
+    auto second = entries[b].Opponent();
+    CHECK(first && second && first->both_ready && second->both_ready && first->token == second->token);
+    CHECK(first->first && !second->first && first->peer == &ids[b] && second->peer == &ids[a]);
+    if (id == 0) {
+      entries[a].ReportOutcome(*first, 0, Verdict::kFirst);
+      entries[b].ReportOutcome(*second, 0, Verdict::kSecond);
+      tick(4);
+      CHECK(Bracket::Decode(sdk.attrs.at("tour_bracket"))->matches()[0].phase == Phase::kDisputed);
+      entries[0].Command("retry 0", false);
+      tick(3);
+      CHECK(!entries[a].Opponent()->both_ready);
+      entries[a].Command("ready", false);
+      entries[b].Command("ready", false);
+      tick(3);
+      first = entries[a].Opponent();
+      second = entries[b].Opponent();
+      CHECK(first && second && first->attempt == 2 && second->attempt == 2 && first->both_ready && second->both_ready);
+      const auto disconnected = sdk.members.extract(&ids[b]);
+      tick(3);
+      CHECK(Bracket::Decode(sdk.attrs.at("tour_bracket"))->matches()[0].phase == Phase::kInterrupted);
+      CHECK(entries[0].CanInvite(&ids[b]));
+      sdk.members[disconnected.key()] = disconnected.mapped();
+      entries[0].Command("retry 0", false);
+      tick(2);
+      entries[a].Command("ready", false);
+      entries[b].Command("ready", false);
+      tick(3);
+      first = entries[a].Opponent();
+      second = entries[b].Opponent();
+      CHECK(first && second && first->attempt == 3 && second->attempt == 3 && first->both_ready && second->both_ready);
+    }
+    for (int game = 0; game < 2; ++game) {
+      entries[a].ReportOutcome(*first, game, Verdict::kFirst);
+      tick(2);
+      CHECK(Bracket::Decode(sdk.attrs.at("tour_bracket"))->matches()[id].score[0] == game);
+      entries[b].ReportOutcome(*second, game, Verdict::kFirst);
+      tick(4);
+      CHECK(Bracket::Decode(sdk.attrs.at("tour_bracket"))->matches()[id].score[0] == game + 1);
+    }
+    CHECK(entries[a].SeriesClosed(*first) && entries[b].SeriesClosed(*second));
+  }
+  CHECK(Bracket::Decode(sdk.attrs.at("tour_bracket"))->champion() == 0);
+  entries[0].Close();
+  sdk.Tick();
+  tick(6);
+  for (const auto& player : entries) CHECK(player.id().empty());
+}
+
+int main(int argc, char** argv) {
+  if (argc != 2) return 2;
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto directory = std::filesystem::path(argv[1]) / std::to_string(stamp);
+  CHECK(!std::filesystem::exists(directory));
+  Simulate(4, directory / "four");
+  Simulate(8, directory / "eight");
+  std::cout << "EOS coordinator simulation: full 4 and 8 seat tournaments, FT2, disagreement, retry and shutdown passed\n";
+}

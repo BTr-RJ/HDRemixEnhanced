@@ -1,0 +1,241 @@
+param(
+    [Parameter(Mandatory)][string]$DataRoot,
+    [string]$GamePackage,
+    [string]$TitleUpdate,
+    [string]$StageDirectory,
+    [string]$ExpectedVersion,
+    [switch]$AllowToolInstall
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+. (Join-Path $PSScriptRoot 'bootstrap-tools.ps1')
+
+function Get-LocalBuildPath([string]$Root, [string]$Relative) {
+    if ($Relative -notmatch '^[a-zA-Z0-9_+./ ()-]+$' -or $Relative.StartsWith('/') -or
+        $Relative -match '(^|/)\.{1,2}(/|$)|//|[. ](/|$)') { throw "Invalid kit path: $Relative" }
+    $candidate = $Root
+    foreach ($part in $Relative.Split('/')) {
+        $candidate = Join-Path $candidate $part
+        $entry = Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+        if ($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Link in the build cache or kit: $Relative"
+        }
+    }
+    return $candidate
+}
+
+function Write-AtomicText([string]$Path, [string]$Text) {
+    $temp = "$Path.new"
+    [IO.File]::WriteAllText($temp, $Text, [Text.UTF8Encoding]::new($false))
+    if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, [NullString]::Value) }
+    else { [IO.File]::Move($temp, $Path) }
+}
+
+function Sync-LocalBuildSource([string]$Kit, [string]$Work, $Catalog) {
+    $list = Join-Path $Work 'files.json'
+    $previous = if ([IO.File]::Exists($list)) { [IO.File]::ReadAllText($list) | ConvertFrom-Json }
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($row in $Catalog.files) {
+        if ($row.sha256 -notmatch '^[a-f0-9]{64}$' -or -not $names.Add($row.path)) { throw 'Invalid kit inventory.' }
+        [void](Get-LocalBuildPath (Join-Path $Kit 'source') $row.path)
+    }
+    # Record paths before writing them. A later kit can remove abandoned files even after a mid-sync interruption.
+    $pending = @(@($previous) + @($names) | Where-Object { $_ } | Sort-Object -Unique)
+    Write-AtomicText $list (ConvertTo-Json -InputObject $pending -Compress)
+    foreach ($row in $Catalog.files) {
+        $from = Get-LocalBuildPath (Join-Path $Kit 'source') $row.path
+        $to = Get-LocalBuildPath (Join-Path $Work 'source') $row.path
+        if (-not [IO.File]::Exists($from) -or (Get-FileHash -LiteralPath $from).Hash -ne $row.sha256) {
+            throw "Source kit checksum mismatch: $($row.path)"
+        }
+        if ([IO.File]::Exists($to) -and (Get-FileHash -LiteralPath $to).Hash -eq $row.sha256) { continue }
+        New-Item -ItemType Directory -Force (Split-Path -Parent $to) | Out-Null
+        $temp = "$to.sync"
+        [IO.File]::Copy($from, $temp, $true)
+        if ([IO.File]::Exists($to)) { [IO.File]::Replace($temp, $to, [NullString]::Value) }
+        else { [IO.File]::Move($temp, $to) }
+    }
+    foreach ($old in $previous) {
+        if ($names.Contains($old)) { continue }
+        $obsolete = Get-LocalBuildPath (Join-Path $Work 'source') $old
+        if ([IO.File]::Exists($obsolete)) { [IO.File]::Delete($obsolete) }
+    }
+    $inventory = ConvertTo-Json -InputObject @($names | Sort-Object) -Compress
+    Write-AtomicText $list $inventory
+}
+
+function Invoke-LocalBuildCommand([string]$Program, [string[]]$Arguments, [string]$ProgressKind = 'None') {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Program @Arguments 2>&1 | ForEach-Object {
+            $line = "$_"
+            if ($ProgressKind -eq 'Game' -and $line -match '^progress ([\d.]+) (.+)$') {
+                $value = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+                Write-BuildProgress (0.04 + 0.065 * $value) $Matches[2]
+                return
+            }
+            if ($ProgressKind -eq 'Compile' -and $line -match '^\[(\d+)/(\d+)\]' -and [int]$Matches[2] -gt 0) {
+                $percent = [int]$Matches[1] / [int]$Matches[2]
+                Write-BuildProgress (0.48 + 0.43 * $percent) 'Compiling HD Remix Enhanced'
+            }
+            Write-Host $line
+        }
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $old }
+    if ($code) { throw "$([IO.Path]::GetFileName($Program)) exited with code $code." }
+}
+
+function Test-LocalBuild([string]$Executable, [string]$GameDir, [string]$Version) {
+    $identity = (Get-Item -LiteralPath $Executable).VersionInfo
+    if ($identity.ProductName -ne 'HD Remix Enhanced' -or $identity.ProductVersion -ne $Version) {
+        throw 'The locally built executable has an unexpected identity.'
+    }
+    $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+    $start.Arguments = Quote-BuildArgument "--game_data_root=$GameDir"
+    $start.WorkingDirectory = Split-Path -Parent $Executable
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.EnvironmentVariables['HDREMIX_VERIFY_LOCAL_BUILD'] = '1'
+    $start.EnvironmentVariables['Path'] = "$env:SystemRoot\System32;$env:SystemRoot"
+    $probe = [Diagnostics.Process]::Start($start)
+    try {
+        if (-not $probe.WaitForExit(20000)) {
+            $probe.Kill()
+            throw 'The executable validation did not respond.'
+        }
+        if ($probe.ExitCode) { throw "The executable could not load the validated TU023 installation ($($probe.ExitCode))." }
+    } finally { $probe.Dispose() }
+}
+
+$kit = $PSScriptRoot
+$DataRoot = [IO.Path]::GetFullPath($DataRoot).TrimEnd('\', '/')
+if ($DataRoot.Length -le [IO.Path]::GetPathRoot($DataRoot).Length) { throw 'Choose an installation directory.' }
+$catalog = Get-Content -LiteralPath (Join-Path $kit 'build-kit.json') -Raw | ConvertFrom-Json
+if ($catalog.format -ne 1 -or
+    $catalog.version -notmatch '^(?<core>\d+\.\d+\.\d+)(?:-(?<channel>beta|rc|dev)(?:[0-9]+|\.[0-9]+(?:\.[0-9]+)*)?)?$' -or
+    -not $catalog.files -or
+    ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
+$coreVersion = $Matches.core
+$updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
+$work = Get-LocalBuildPath $DataRoot 'build-cache'
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+$lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+try {
+    Write-BuildProgress 0.04 'Validating your original game and Title Update'
+    $setupArgs = @("--install=$DataRoot")
+    if ($GamePackage) { $setupArgs += "--game=$GamePackage" }
+    if (-not $TitleUpdate -and $catalog.title_update) {
+        $installed = Join-Path $DataRoot 'game/default.xexp'
+        $tu023 = 'a2e8e66b482c5d3a0d3a5d3f67a3cecb7a12ce1f6189196694fd3e765910606c'
+        $installedMatches = (Test-Path -LiteralPath $installed -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $installed).Hash -eq $tu023
+        if (-not $installedMatches) {
+            $provider = $catalog.title_update
+            $uri = [Uri]::new([string]$provider.url, [UriKind]::Absolute)
+            if ($uri.Scheme -ne 'https' -or $uri.UserInfo -or $provider.sha256 -notmatch '^[a-f0-9]{64}$') {
+                throw 'The authorized Title Update entry is invalid.'
+            }
+            $TitleUpdate = Get-PinnedArchive $work 'authorized-tu023.stfs' $uri.AbsoluteUri $provider.sha256
+        }
+    }
+    if ($TitleUpdate) { $setupArgs += "--title-update=$TitleUpdate" }
+    Invoke-LocalBuildCommand (Join-Path $kit 'ssf2t-setup.exe') $setupArgs 'Game'
+
+    Write-BuildProgress 0.11 'Verifying port sources and build dependencies'
+    Sync-LocalBuildSource $kit $work $catalog
+    $source = Join-Path $work 'source'
+    $game = Join-Path $DataRoot 'game'
+    $cmakeBuild = Join-Path $work 'cmake'
+    $tools = Get-LocalBuildTools (Join-Path $work 'tools') -AllowInstall:$AllowToolInstall
+    $ps = Join-Path $PSHOME 'powershell.exe'
+    $sdk = Join-Path $source 'tools/rexglue/win-amd64'
+    $generator = (Get-FileHash -LiteralPath (Join-Path $sdk 'bin/rexglue.exe')).Hash
+    $generatorStamp = Join-Path $work 'generator.sha256'
+    $codegenArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        (Join-Path $source 'tools/codegen.ps1'), '-GameDirectory', $game, '-RequireTitleUpdate')
+    if (-not [IO.File]::Exists($generatorStamp) -or [IO.File]::ReadAllText($generatorStamp) -ne $generator) {
+        $codegenArgs += '-Force'
+    }
+    Write-BuildProgress 0.32 'Generating recompiled code from your game'
+    Invoke-LocalBuildCommand $ps $codegenArgs
+    Write-AtomicText $generatorStamp $generator
+    Write-BuildProgress 0.46 'Configuring the incremental build'
+    $ggpo = Join-Path $source 'dependencies/ggpo/lib/cmake/GGPO'
+    $buildSuffix = "$($env:VCToolsVersion.Trim())-$($env:WindowsSDKVersion.TrimEnd('\'))"
+    $cmakeBuild = "$cmakeBuild-$buildSuffix"
+    $eos = Join-Path $source 'eos'
+    $liveClient = Join-Path $eos 'eos-live-client.json'
+    $eosChannel = if ([IO.File]::Exists($liveClient)) { 'live' } else { 'dev' }
+    $eosConfig = if ($eosChannel -eq 'live') { $liveClient } else { '' }
+    Invoke-LocalBuildCommand $tools.CMake @('-S', $source, '-B', $cmakeBuild, '-G', 'Ninja',
+        "-DCMAKE_C_COMPILER=$((Join-Path (Split-Path -Parent $tools.Clang) 'clang.exe'))",
+        "-DCMAKE_CXX_COMPILER=$($tools.Clang)", "-DCMAKE_MAKE_PROGRAM=$($tools.Ninja)",
+        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG', '-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG',
+        '-DSSF2T_TITLE_UPDATE_IMAGE=ON', '-DSSF2T_REQUIRE_TITLE_UPDATE=ON', '-DSSF2T_GGPO_SYNCTEST=ON',
+        "-DGGPO_DIR=$ggpo", '-DSSF2T_USE_RECORDED_RUNTIME_COMPILER=ON', "-DSSF2T_WINDOWS_POWERSHELL=$ps",
+        "-DSSF2T_UPDATE_CHANNEL=$updateChannel", "-DSSF2T_EOS_CHANNEL=$eosChannel", "-DSSF2T_EOS_CONFIG_LIVE=$eosConfig")
+    $jobs = [Math]::Max(1, [Math]::Min(8, [Environment]::ProcessorCount))
+    Invoke-LocalBuildCommand $tools.CMake @('--build', $cmakeBuild, '--parallel', "$jobs", '--target', 'ssf2t_hd_remix') 'Compile'
+
+    Write-BuildProgress 0.93 'Validating and staging the new executable'
+    $id = [guid]::NewGuid().ToString('N')
+    $runtime = Get-LocalBuildPath $DataRoot 'runtime'
+    $install = -not $StageDirectory
+    if ($install) { $StageDirectory = Join-Path $runtime "$id-preparing" }
+    if (Test-Path -LiteralPath $StageDirectory) { throw 'The new runtime staging folder already exists.' }
+    New-Item -ItemType Directory -Force (Join-Path $StageDirectory 'assets/launcher'), (Join-Path $StageDirectory 'licenses') | Out-Null
+    foreach ($file in 'ssf2t_hd_remix.exe','ssf2t_hd_remix.toml','trg-updater.exe','rexruntime.dll','rexgpu-xenos.dll') {
+        Copy-Item -LiteralPath (Join-Path $cmakeBuild $file) -Destination $StageDirectory
+    }
+    foreach ($file in 'rexruntime.dll','rexgpu-xenos.dll') {
+        if ((Get-FileHash -LiteralPath (Join-Path $StageDirectory $file)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $sdk "bin/$file")).Hash) {
+            throw "The build staged an unexpected $file."
+        }
+    }
+    # Use the redistributable from the player's installed toolset. The source kit carries no MSVC binaries.
+    $redist = Get-ChildItem -LiteralPath (Join-Path $env:VCToolsRedistDir 'x64') -Directory -Filter 'Microsoft.VC*.CRT' |
+        Select-Object -First 1
+    if (-not $redist) { throw 'The x64 Visual C++ runtime is missing from Build Tools.' }
+    foreach ($file in 'msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll','msvcp140_atomic_wait.dll',
+                      'msvcp140_codecvt_ids.dll','vcruntime140.dll','vcruntime140_1.dll','concrt140.dll') {
+        Copy-Item -LiteralPath (Join-Path $redist.FullName $file) -Destination $StageDirectory
+    }
+    if ([IO.File]::Exists((Join-Path $eos 'ssf2t-eos-bridge.dll'))) {
+        $bridge = New-Item -ItemType Directory -Path (Join-Path $StageDirectory 'eos')
+        foreach ($file in 'ssf2t-eos-bridge.dll','EOSSDK-Win64-Shipping.dll') {
+            Copy-Item -LiteralPath (Join-Path $eos $file) -Destination $bridge.FullName
+        }
+        foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini') {
+            $item = Join-Path $eos $file
+            if ([IO.File]::Exists($item)) { Copy-Item -LiteralPath $item -Destination $StageDirectory }
+        }
+    }
+    if ($eosChannel -eq 'live' -and $install) {
+        $client = Get-Content -LiteralPath $liveClient -Raw | ConvertFrom-Json
+        $stamp = Join-Path $DataRoot "eos-redist-$($client.ProductId).ready"
+        if (![IO.File]::Exists($stamp)) {
+            Write-BuildProgress 0.95 'Installing Epic Online Services for Windows'
+            Invoke-LocalBuildCommand $ps @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                (Join-Path $source 'tools/prepare-eos-runtime.ps1'), '-EosConfig', $liveClient, '-Destination', $eos)
+            Write-AtomicText $stamp "ready`n"
+        }
+    }
+    Copy-Item -LiteralPath (Join-Path $cmakeBuild 'assets/launcher/header-art.png') -Destination (Join-Path $StageDirectory 'assets/launcher')
+    Copy-Item -LiteralPath (Join-Path $source 'LICENSE'),(Join-Path $source 'CREDITS.md') -Destination $StageDirectory
+    Copy-Item -LiteralPath (Join-Path $source 'packaging/licenses/ReXGlue-LICENSE.txt'),
+        (Join-Path $source 'packaging/licenses/THIRD-PARTY-LICENSES.txt') -Destination (Join-Path $StageDirectory 'licenses')
+    Write-AtomicText (Join-Path $StageDirectory 'hdremix-local-build') "$($catalog.version)`n"
+    Test-LocalBuild (Join-Path $StageDirectory 'ssf2t_hd_remix.exe') $game $coreVersion
+    $canonicalStage = (Get-Item -LiteralPath $StageDirectory).FullName
+    $sums = Get-ChildItem -LiteralPath $StageDirectory -Recurse -File | Sort-Object FullName | ForEach-Object {
+        "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.FullName.Substring($canonicalStage.Length + 1).Replace('\','/'))"
+    }
+    Write-AtomicText (Join-Path $StageDirectory 'install-manifest.sha256') (($sums -join "`n") + "`n")
+    if ($install) {
+        [IO.Directory]::Move($StageDirectory, (Join-Path $runtime $id))
+        Write-AtomicText (Join-Path $runtime 'active') $id
+        Write-AtomicText (Join-Path $runtime "$($catalog.version).ready") $id
+    }
+    Write-BuildProgress 1.0 'Build ready'
+} finally { $lock.Dispose() }

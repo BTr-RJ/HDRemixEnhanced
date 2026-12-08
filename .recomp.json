@@ -1,0 +1,39 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Super Street Fighter II Turbo HD Remix",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "original": {
+    "revision": "0.0.2.3"
+  },
+  "project": "HD Remix Enhanced",
+  "status": "released",
+  "targets": [
+    "Windows",
+    "Linux",
+    "Steam Deck"
+  ],
+  "toolchain": "Rexglue",
+  "approach": "Static recompilation of the Xbox 360 XBLA version to native PC code using ReXGlue",
+  "maintainers": [
+    {
+      "name": "BTr-RJ",
+      "link": "https://github.com/BTr-RJ"
+    }
+  ],
+  "links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/BTr-RJ/HDRemixEnhanced"
+    }
+  ],
+  "tags": [
+    "XBLA",
+    "launcher",
+    "online",
+    "rollback",
+    "GGPO-Next",
+    "Epic Online Services"
+  ],
+  "notes": "HD Remix Enhanced: native Windows and Linux/Steam Deck builds of the Title Update #1 game, with GGPO-Next rollback online play over Epic Online Services, ranked matches, a built-in launcher, installer and signed automatic updates."
+}

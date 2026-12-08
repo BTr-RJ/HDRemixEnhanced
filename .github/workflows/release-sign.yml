@@ -1,0 +1,76 @@
+# Signs a draft release of HD Remix Enhanced. The game is built locally (it is recompiled from the player's own game
+# files, which never go to CI), so the maintainer uploads the packages to a DRAFT release first; this workflow then
+# checks their names, writes SHA256SUMS.txt, signs it with the release key and uploads the manifest and signature.
+#
+# Manual only. It never publishes: it refuses a release that is not a draft, and making the release public stays a
+# separate, manual step on GitHub. Needs the repository secret SSF2T_RELEASE_SIGNING_KEY (the private key in hex).
+name: Sign draft release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release (v<version>), e.g. v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-sign
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refuse anything but a draft
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)[0-9.]*)?$ ]] || { echo "bad tag $TAG"; exit 1; }
+          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+          [ "$draft" = "true" ] || { echo "$TAG is not a draft release: nothing is signed"; exit 1; }
+      - name: Download the packages
+        run: |
+          mkdir dist
+          gh release download "$TAG" --dir dist --pattern 'HDRemixEnhanced-v*'
+          version="${TAG#v}"
+          for f in dist/*; do
+            name="$(basename "$f")"
+            case "$name" in
+              "HDRemixEnhanced-v$version-windows-x64.zip"|"HDRemixEnhanced-v$version-windows-x64-bootstrap.zip"|\
+              "HDRemixEnhanced-v$version-linux-x64.AppImage"|"HDRemixEnhanced-v$version-linux-x64-bootstrap.AppImage"|\
+              "HDRemixEnhanced-v$version-linux-x64-toolchain.tar.gz"|\
+              "HDRemixEnhanced-v$version-android-arm64.apk") ;;
+              *.sha256) rm "$f" ;;
+              *) echo "unexpected asset $name"; exit 1 ;;
+            esac
+          done
+          ls dist/HDRemixEnhanced-v"$version"-* >/dev/null
+          if [[ "$version" =~ -(beta|rc) ]]; then
+            for asset in windows-x64-bootstrap.zip linux-x64-bootstrap.AppImage linux-x64-toolchain.tar.gz android-arm64.apk; do
+              test -f "dist/HDRemixEnhanced-v$version-$asset" || { echo "Missing beta asset: $asset"; exit 1; }
+            done
+          fi
+      - name: Write and sign SHA256SUMS.txt
+        env:
+          SSF2T_RELEASE_SIGNING_KEY: ${{ secrets.SSF2T_RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$SSF2T_RELEASE_SIGNING_KEY" ] || { echo "the SSF2T_RELEASE_SIGNING_KEY secret is not set"; exit 1; }
+          python3 tools/release/sign_release.py selftest
+          python3 tools/release/sign_release.py sums dist
+          python3 tools/release/sign_release.py sign - dist/SHA256SUMS.txt
+      - name: Check the signature against the key the updater carries
+        run: |
+          key="$(sed -nE 's/^set\(SSF2T_UPDATE_PUBLIC_KEY "([0-9a-f]{64})".*/\1/p' CMakeLists.txt)"
+          [ -n "$key" ] || { echo "no public key in CMakeLists.txt"; exit 1; }
+          python3 tools/release/sign_release.py verify "$key" dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+      - name: Upload the manifest to the draft (still not published)
+        run: gh release upload "$TAG" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig --clobber

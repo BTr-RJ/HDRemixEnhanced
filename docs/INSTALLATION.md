@@ -1,0 +1,32 @@
+# Install HD Remix Enhanced
+
+Bring your own original Xbox Live Arcade game package for Title ID `584108A4` and Title Update #1 for the same title (TU023, game version 0.0.2.3). Keep both packages available for repair. Play becomes available after the installer verifies the originals.
+
+| Platform | Requirements |
+| --- | --- |
+| Windows x64 | Windows 10 or 11, compatible DirectX 12 graphics, space for the local build and internet access for missing tools. The installer can ask for Windows administrator consent to install dependencies. |
+| Linux x64 | glibc 2.31 or newer, Vulkan graphics and space for the matching toolchain and local build. |
+| Android ARM64 | Android 11 or newer, ARM64 and Vulkan. Tested on the Moto Edge 50 Pro. |
+
+## Windows
+
+1. Extract the complete Windows bootstrap ZIP to a writable folder.
+2. Open **HDRemixEnhanced-bootstrap.exe**. Select your XBLA package, TU023 and an installation folder.
+3. Install and allow the Windows prerequisites the setup requests. When the local build finishes, use **Play**. The official Epic overlay uses the Epic Online Services redistributable and opens with **Shift+F3** after sign-in.
+
+## Linux
+
+1. Keep the matching toolchain archive next to the AppImage for a local package set. Enable execution for the AppImage in your file manager.
+2. Open the AppImage, select the two packages and a writable installation folder, then install. Open the built game from the bootstrap.
+3. Use the same installation folder for updates and repairs. See the [Linux guide](linux.md) for system-specific details.
+
+## Android
+
+1. Open the APK in your Android file manager and confirm installation. Android may require you to allow installation from the file manager.
+2. Open **Installation**. Pick the original package and TU023 using the system file picker.
+3. Select **Install game files**. After verification, press **Play**. Use **Verify and repair** to reuse your selected files.
+4. In **Controls**, set the floating stick layout, position, size, opacity and handedness. A connected gamepad can hide the touch overlay. Start with the Balanced graphics preset.
+
+## Update and repair
+
+Close the game before applying an update. Use **Updates** to check the release, see its notes and install it. Android asks for permission if needed and always presents the system install confirmation. Accept only an update for the same app and keep the same installation folder or Android app to retain settings, saves and Epic sign-in. Use **Installation** for missing original game files. When RecompLauncher manages a desktop copy, use its update flow.

@@ -1,0 +1,23 @@
+# ReXGlue runtime settings, read from <exe dir>/ssf2t_hd_remix.toml.
+# The launcher writes the player's choices to <user data>/settings.toml, which is loaded after this file.
+# Full (purchased) license for XamContentGetLicenseMask; the SDK default 0 means trial.
+license_mask = 1
+gpu_plugin = "xenos"
+
+# Keyboard emulates an Xbox 360 pad, with ReXGlue's default bindings.
+mnk_mode = true
+# The keyboard keeps player 1 and controllers start at player 2, so the keyboard and a pad can play Local Match together.
+input_keyboard_own_user = true
+# Empty skips the optional gamecontrollerdb.txt load; SDL's built-in mappings still apply.
+hid_mappings_file = ""
+
+# Default game window: 853x480 logical, centered on the primary display. Logical pixels are scaled by the display scale.
+fullscreen = false
+monitor = 1
+window_width = 853
+window_height = 480
+# true letterboxes the picture to its aspect ratio; false stretches it to fill the window.
+present_letterbox = true
+# Guest video mode for 16:9 Original, assumed 720p until the first log confirms it.
+video_mode_width = 1280
+video_mode_height = 720

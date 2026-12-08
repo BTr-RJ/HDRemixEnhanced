@@ -1,0 +1,118 @@
+#!/bin/bash
+set -euo pipefail
+
+kit="$(cd -- "$(dirname -- "$0")" && pwd)"
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+progress() { printf 'progress %s %s\n' "$1" "$2"; }
+
+data= game= update= output= expected=
+for option in "$@"; do
+  case "$option" in
+    --install=*) data="${option#*=}" ;;
+    --game=*) game="${option#*=}" ;;
+    --title-update=*) update="${option#*=}" ;;
+    --stage=*) output="${option#*=}" ;;
+    --expected-version=*) expected="${option#*=}" ;;
+    *) fail "Unknown setup option: $option" ;;
+  esac
+done
+version="$(<"$kit/version")"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)([0-9]+|\.[0-9]+(\.[0-9]+)*)?)?$ ]] || fail 'Invalid source kit version.'
+[[ ! "$expected" || "$expected" == "$version" ]] || fail 'The source kit does not match the requested version.'
+[[ "$data" = /* && "$data" != / ]] || fail 'Choose an absolute installation directory.'
+mkdir -p -- "$data"
+data="$(realpath -- "$data")"
+[[ "$data" != / && "$data$kit" != *:* && "$data$kit" != *$'\n'* ]] || fail 'The installation path contains an unsupported character.'
+
+work="$data/build-cache/linux"
+mkdir -p -- "$work" "$data/runtime"
+[[ "$(realpath -- "$work")" == "$work" && "$(realpath -- "$data/runtime")" == "$data/runtime" ]] ||
+  fail 'The build cache and runtime must be inside the installation directory.'
+exec 9>"$work/build.lock"
+flock -n 9 || fail 'A build is already running for this installation.'
+for abandoned in "$work"/stage.???????? "$work"/tools.????????; do
+  if [[ -d "$abandoned" && ! -L "$abandoned" ]]; then rm -rf -- "$abandoned"; fi
+done
+
+progress 0.04 'Validating your original game and Title Update'
+args=("--install=$data")
+[[ ! "$game" ]] || args+=("--game=$game")
+[[ ! "$update" ]] || args+=("--title-update=$update")
+"$kit/usr/bin/ssf2t-setup" "${args[@]}" | awk '
+  /^progress / { value=$2; $1=$2=""; sub(/^ +/, ""); printf "progress %.3f %s\n", 0.04+0.065*value, $0; fflush(); next }
+  { print; fflush() }
+'
+
+progress 0.12 'Preparing the pinned Linux toolchain'
+read -r digest url < "$kit/toolchain.lock"
+[[ "$digest" =~ ^[0-9a-f]{64}$ && "$url" = https://* ]] || fail 'Invalid toolchain lock.'
+archive="$work/focal-$digest.tar.gz"
+check() { printf '%s  %s\n' "$digest" "$1" | sha256sum -c --status; }
+tools="$work/focal-$digest"
+if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
+  if ! check "$archive" 2>/dev/null; then
+    companion="${HDREMIX_TOOLCHAIN_ARCHIVE:-}"
+    if [[ ! "$companion" && "${APPIMAGE:-}" ]]; then
+      neighbor="$(dirname -- "$APPIMAGE")/${url##*/}"
+      if [[ -f "$neighbor" ]]; then companion="$neighbor"; fi
+    fi
+    if [[ "$companion" ]]; then
+      cp -- "$companion" "$archive.partial"
+    elif command -v curl >/dev/null; then
+      curl -fL --retry 2 --proto '=https' --proto-redir '=https' -o "$archive.partial" "$url"
+    elif command -v wget >/dev/null; then
+      wget --https-only -O "$archive.partial" "$url"
+    else
+      fail 'No system HTTPS downloader is available.'
+    fi
+    check "$archive.partial" || fail 'The toolchain SHA-256 does not match.'
+    mv -f -- "$archive.partial" "$archive"
+  fi
+  progress 0.23 'Extracting the Linux toolchain'
+  temporary="$(mktemp -d "$work/tools.XXXXXXXX")"
+  trap 'rm -rf -- "$temporary"' EXIT
+  tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$temporary"
+  [[ -x "$temporary/usr/bin/clang-20" && -x "$temporary/opt/pwsh/pwsh" ]] || fail 'The Linux toolchain is incomplete.'
+  touch "$temporary/.ready"
+  if [[ -d "$tools" && ! -L "$tools" ]]; then rm -rf -- "$tools"; fi
+  mv -T -- "$temporary" "$tools"
+  trap - EXIT
+fi
+
+staging="$(mktemp -d "$work/stage.XXXXXXXX")"
+trap 'rm -rf -- "$staging"' EXIT
+export PROOT_TMP_DIR="$staging"
+build=(/usr/bin/env -i HOME=/work LANG=C.UTF-8 PATH=/opt/cmake/bin:/usr/local/bin:/usr/bin:/bin
+       /bin/bash /kit/build-linux-core.sh "$version")
+if command -v unshare >/dev/null && command -v curl >/dev/null &&
+    unshare --user --map-root-user --map-auto --mount true 2>/dev/null; then
+  mkdir -p "$tools/sys"
+  SSF2T_FOCAL="$work" /bin/bash "$kit/container-focal.sh" run "focal-$digest" \
+    --ro "$kit" /kit --bind "$work" /work --ro "$data/game" /game --bind "$staging" /stage -- "${build[@]}"
+else
+  PROOT_NO_SECCOMP=1 LD_LIBRARY_PATH="$kit/usr/lib/proot" "$kit/usr/bin/proot" -r "$tools" -w /work \
+    -b "$kit:/kit" -b "$work:/work" -b "$data/game:/game" -b "$staging:/stage" -b /dev -b /proc "${build[@]}"
+fi
+
+progress 0.96 'Validating the locally built AppImage'
+target="$staging/HDRemixEnhanced.AppImage"
+[[ -x "$target" ]] || fail 'The compilation worker did not produce a complete AppImage.'
+unset APPIMAGE APPDIR OWD LD_LIBRARY_PATH
+HDREMIX_VERIFY_LOCAL_BUILD=1 SDL_VIDEO_DRIVER=offscreen SDL_VIDEODRIVER=offscreen \
+  "$target" --appimage-extract-and-run "--game_data_root=$data/game" ||
+  fail 'The new executable could not load the validated TU023 installation.'
+
+if [[ "$output" ]]; then
+  [[ "$output" = /* && ! -e "$output" ]] || fail 'Invalid update staging path.'
+  mv -T -- "$target" "$output"
+else
+  active="$data/runtime/HDRemixEnhanced.AppImage"
+  if [[ -f "$active" ]]; then
+    ln -f -- "$active" "$data/runtime/.previous.AppImage.new"
+    mv -Tf -- "$data/runtime/.previous.AppImage.new" "$data/runtime/previous.AppImage"
+  fi
+  mv -Tf -- "$target" "$active"
+  printf '%s\n' "$version" > "$data/runtime/.ready.new"
+  mv -Tf -- "$data/runtime/.ready.new" "$data/runtime/$version.ready"
+fi
+progress 1.0 'Build ready'

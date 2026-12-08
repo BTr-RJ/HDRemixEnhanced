@@ -1,0 +1,11 @@
+{
+  "SdkDir": "",
+  "ProductId": "",
+  "SandboxId": "",
+  "DeploymentId": "",
+  "ClientId": "",
+  "ClientSecret": "",
+  "DevAuthAddress": "127.0.0.1:6547",
+  "DevAuthCredentials": ["", ""],
+  "ProvisionMissingUsers": false
+}

@@ -1,0 +1,62 @@
+# Release checks that need no game files: the release signing tool, the signed-manifest verification and the updater
+# logic. The game itself is built locally (it is recompiled from the player's own game files, which never go to CI).
+#
+# Manual only, and it publishes nothing: no release, no tag, no upload outside this run's artifacts.
+name: Release checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      public_key:
+        description: Ed25519 public key (64 hex digits) to check a signed SHA256SUMS.txt against (optional)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  signing:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Signing tool self-test (RFC 8032 vectors)
+        run: python -I tools/release/sign_release.py selftest
+      - name: Signed-manifest verification in C++
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Isrc -o release_signature_tests \
+            tests/release_signature_tests.cpp src/updater/ed25519.cpp src/updater/release_signature.cpp
+          ./release_signature_tests
+
+  updater:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Updater tests (versions, releases, channels, ZIP, staging, journal, lock, integrity)
+        run: |
+          gcc -O2 -w -c src/updater/third_party/miniz/miniz.c -o miniz.o
+          g++ -std=c++20 -O2 -Wall -Wextra -Isrc -DSSF2T_SOURCE_DIR="\"$PWD\"" -o update_tests \
+            tests/update_tests.cpp \
+            src/updater/github_release.cpp src/updater/install_integrity.cpp src/updater/install_transaction.cpp \
+            src/updater/json.cpp src/updater/sha256.cpp src/updater/update_job.cpp src/updater/update_lock.cpp \
+            src/updater/update_paths.cpp src/updater/update_platform.cpp src/updater/update_zip.cpp \
+            src/updater/version.cpp miniz.o
+          ./update_tests
+
+  # Checks a release prepared locally (tools/release/sign_release.py sums + sign) before anyone uploads it: put
+  # SHA256SUMS.txt and SHA256SUMS.txt.sig in dist/ on the branch being checked and give the public key.
+  verify-dist:
+    if: ${{ inputs.public_key != '' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify dist/SHA256SUMS.txt
+        env:
+          PUBLIC_KEY: ${{ inputs.public_key }}
+        run: python -I tools/release/sign_release.py verify "$PUBLIC_KEY" dist/SHA256SUMS.txt

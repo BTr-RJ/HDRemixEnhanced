@@ -1,0 +1,31 @@
+diff --git a/src/audio/sdl/sdl_audio_driver.cpp b/src/audio/sdl/sdl_audio_driver.cpp
+index 20a2cd8..28d7fd5 100644
+--- a/src/audio/sdl/sdl_audio_driver.cpp
++++ b/src/audio/sdl/sdl_audio_driver.cpp
+@@ -55,6 +55,17 @@ bool SDLAudioDriver::Initialize() {
+   desired_spec.format = SDL_AUDIO_F32LE;
+   desired_spec.channels = frame_channels_;
+   sdl_device_channels_ = frame_channels_;
++
++  // Ask for the endpoint's layout before opening it. SDL opens a playback device with at least the channels asked for,
++  // so once a 6ch stream is open a stereo endpoint answers 6, the fold below never runs and the sound server mixes
++  // 5.1 down at unity gain, which clips. A failed query leaves the open as it was.
++  SDL_AudioSpec endpoint_spec = {};
++  if (!SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &endpoint_spec, NULL)) {
++    REXAPU_WARN("SDL_GetAudioDeviceFormat() before opening failed: {}", SDL_GetError());
++  } else if (endpoint_spec.channels == 2) {
++    desired_spec.channels = 2;
++    sdl_device_channels_ = 2;
++  }
+   sdl_stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &desired_spec,
+                                           SDLCallback, this);
+   if (!sdl_stream_) {
+@@ -75,7 +86,7 @@ bool SDLAudioDriver::Initialize() {
+ 
+   // A 1-channel device gets the stereo fold too, then SDL collapses to mono.
+   // Handing it a 6ch stream instead would use SDL's own downmix.
+-  if (obtained_spec.channels <= 2) {
++  if (obtained_spec.channels <= 2 && sdl_device_channels_ != 2) {
+     SDL_DestroyAudioStream(sdl_stream_);
+     sdl_stream_ = nullptr;
+     desired_spec.channels = 2;
