@@ -1,0 +1,91 @@
+diff --git a/src/core/logging.cpp b/src/core/logging.cpp
+index 1645848..460f876 100644
+--- a/src/core/logging.cpp
++++ b/src/core/logging.cpp
+@@ -29,6 +29,8 @@
+ 
+ #if REX_PLATFORM_WIN32
+ #include <spdlog/sinks/msvc_sink.h>
++#elif REX_PLATFORM_ANDROID
++#include <spdlog/sinks/android_sink.h>
+ #else
+ #include <spdlog/sinks/stdout_sinks.h>
+ #endif
+@@ -150,6 +152,8 @@ void InitLoggingEarly() {
+ 
+ #if REX_PLATFORM_WIN32
+   auto sink = std::make_shared<spdlog::sinks::msvc_sink_mt>();
++#elif REX_PLATFORM_ANDROID
++  auto sink = std::make_shared<spdlog::sinks::android_sink_mt>("ReXGlue");
+ #else
+   auto sink = std::make_shared<spdlog::sinks::stdout_sink_mt>();
+ #endif
+@@ -208,6 +212,15 @@ void InitLogging(const LogConfig& config) {
+   }
+ #endif
+ 
++  // Android apps expose the live log through logcat.
++#if REX_PLATFORM_ANDROID
++  {
++    auto sink = std::make_shared<spdlog::sinks::android_sink_mt>("ReXGlue");
++    sink->set_level(spdlog::level::trace);
++    sink->set_pattern(config.console_pattern);
++    g_console_sink = sink;
++  }
++#else
+   // Console sink (stdout, colored). Intended for console-subsystem processes.
+   if (config.log_to_console) {
+     auto sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+@@ -215,6 +228,7 @@ void InitLogging(const LogConfig& config) {
+     sink->set_pattern(config.console_pattern);
+     g_console_sink = sink;
+   }
++#endif
+ 
+   // File sink (rotating) with sequential naming fallback
+   std::string resolved_path;
+diff --git a/src/system/gpu_plugin_loader.cpp b/src/system/gpu_plugin_loader.cpp
+index 754fa13..2742a80 100644
+--- a/src/system/gpu_plugin_loader.cpp
++++ b/src/system/gpu_plugin_loader.cpp
+@@ -55,6 +55,10 @@ std::vector<platform::DynamicLibrary>& LoadedPlugins() {
+ }  // namespace
+ 
+ std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::string_view backend) {
++#if REX_PLATFORM_ANDROID
++  // Resolve the packaged plugin through the app's native library namespace.
++  const std::filesystem::path path = PluginFileName(name);
++#else
+   auto path = rex::filesystem::GetExecutableFolder() / PluginFileName(name);
+   if (!std::filesystem::exists(path)) {
+     REXSYS_ERROR(
+@@ -63,6 +67,7 @@ std::unique_ptr<IGraphicsSystem> LoadGpuPlugin(std::string_view name, std::strin
+         name, path.string(), name);
+     return nullptr;
+   }
++#endif
+ 
+   platform::DynamicLibrary library;
+   if (!library.Load(path, platform::SymbolResolution::kImmediate)) {
+diff --git a/src/ui/windowed_app_main_sdl.cpp b/src/ui/windowed_app_main_sdl.cpp
+index 77bb1dc..71d2436 100644
+--- a/src/ui/windowed_app_main_sdl.cpp
++++ b/src/ui/windowed_app_main_sdl.cpp
+@@ -55,7 +55,16 @@ int RunWindowedApp(int argc, char** argv) {
+     }
+ #endif
+ 
+-    std::unique_ptr<rex::ui::WindowedApp> app = rex::ui::GetWindowedAppCreator()(app_context);
++#if REX_PLATFORM_ANDROID
++    auto creator = rex::ui::WindowedApp::GetCreator(REXGLUE_ANDROID_APP_ID);
++    if (!creator) {
++      REXLOG_ERROR("Android app '{}' is not registered", REXGLUE_ANDROID_APP_ID);
++      return EXIT_FAILURE;
++    }
++#else
++    auto creator = rex::ui::GetWindowedAppCreator();
++#endif
++    std::unique_ptr<rex::ui::WindowedApp> app = creator(app_context);
+ 
+     // Match remaining positional args to the app's expected options.
+     const auto& option_names = app->GetPositionalOptions();

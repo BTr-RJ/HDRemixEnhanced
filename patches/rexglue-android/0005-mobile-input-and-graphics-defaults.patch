@@ -1,0 +1,126 @@
+diff --git a/include/rex/input/device.h b/include/rex/input/device.h
+index 4166ee4..8c8ad37 100644
+--- a/include/rex/input/device.h
++++ b/include/rex/input/device.h
+@@ -27,8 +27,9 @@ struct DeviceInfo {
+   uint32_t ordinal = 0;  // connection order, assigned by InputSystem
+   std::string name;
+   std::string guid;
+-  bool synthetic = false;  // keyboard/mouse emulation or the NOP stand-in
++  bool synthetic = false;  // emulated input or the NOP stand-in
+   bool keyboard = false;   // the keyboard/mouse emulation device
++  bool virtual_gamepad = false;  // an interactive gamepad that shares guest user 0
+ };
+ 
+ }  // namespace rex::input
+diff --git a/include/rex/input/input_system.h b/include/rex/input/input_system.h
+index 3f4bf08..b6853df 100644
+--- a/include/rex/input/input_system.h
++++ b/include/rex/input/input_system.h
+@@ -10,6 +10,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <array>
+ #include <functional>
+ #include <memory>
+ #include <mutex>
+@@ -49,7 +50,7 @@ class InputSystem : public system::IInputSystem {
+   X_RESULT SetState(uint32_t user_index, X_INPUT_VIBRATION* vibration);
+   X_RESULT GetKeystroke(uint32_t user_index, uint32_t flags, X_INPUT_KEYSTROKE* out_keystroke);
+ 
+-  /// True when a pad or the keyboard is assigned to the guest user.
++  /// True when an interactive input device is assigned to the guest user.
+   bool IsUserConnected(uint32_t user_index);
+   /// Player number shown for a guest user; controllers count from 1 regardless of the keyboard user.
+   uint32_t PlayerNumber(uint32_t user_index);
+@@ -69,6 +70,7 @@ class InputSystem : public system::IInputSystem {
+ 
+   std::unique_ptr<DeviceAssignment> assignment_;
+   ActiveDeviceTracker active_devices_;
++  std::array<X_INPUT_STATE, kMaxGuestUsers> guest_states_{};
+ 
+   // Ordered by ordinal. Ordinals are never recycled, so unplugging pad one
+   // does not renumber pad two.
+diff --git a/src/graphics/pipeline/texture/cache.cpp b/src/graphics/pipeline/texture/cache.cpp
+index 55df42b..a5456d5 100644
+--- a/src/graphics/pipeline/texture/cache.cpp
++++ b/src/graphics/pipeline/texture/cache.cpp
+@@ -25,6 +25,7 @@
+ #include <rex/graphics/xenos.h>
+ #include <rex/logging.h>
+ #include <rex/math.h>
++#include <rex/platform.h>
+ 
+ REXCVAR_DEFINE_INT32(texture_cache_memory_limit_render_to_texture, 24, "GPU",
+                      "Texture cache memory limit for render-to-texture (MB)")
+@@ -49,7 +50,7 @@ REXCVAR_DEFINE_BOOL(gpu_3d_to_2d_texture, true, "GPU",
+                     "Sample problematic 3D textures through 2D-compatible wrappers")
+     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+ 
+-REXCVAR_DEFINE_INT32(anisotropic_override, 3, "GPU",
++REXCVAR_DEFINE_INT32(anisotropic_override, REX_PLATFORM_ANDROID ? 0 : 3, "GPU",
+                      "Forces anisotropic filtering for eligible textures.\n"
+                      "Higher values keep textures sharper at oblique angles, but increase texture "
+                      "sampling cost.\n"
+@@ -77,7 +78,7 @@ REXCVAR_DEFINE_INT32(resolution_scale, 1, "GPU",
+     .range(1, 8)
+     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+ 
+-REXCVAR_DEFINE_INT32(ssf2t_internal_render_scale, 100, "GPU",
++REXCVAR_DEFINE_INT32(ssf2t_internal_render_scale, REX_PLATFORM_ANDROID ? 50 : 100, "GPU",
+                      "Percent of the draw resolution the host render targets are drawn at "
+                      "(100, 75 or 50)")
+     .range(50, 100)
+diff --git a/src/input/input_system.cpp b/src/input/input_system.cpp
+index b7cbe54..62a7cd9 100644
+--- a/src/input/input_system.cpp
++++ b/src/input/input_system.cpp
+@@ -254,7 +254,7 @@ X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
+ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+   SCOPE_profile_cpu_f("hid");
+   std::lock_guard lock(mutex_);
+-  if (!assignment_) {
++  if (!assignment_ || user_index >= kMaxGuestUsers) {
+     return X_ERROR_DEVICE_NOT_CONNECTED;
+   }
+ 
+@@ -284,10 +284,19 @@ X_RESULT InputSystem::GetState(uint32_t user_index, X_INPUT_STATE* out_state) {
+   }
+ 
+   if (!any) {
++    guest_states_[user_index] = {};
+     return X_ERROR_DEVICE_NOT_CONNECTED;
+   }
++  // The packet number belongs to the merged state. Independent device
++  // counters can otherwise hide a press from the less recently used device.
++  auto& state = guest_states_[user_index];
++  if (state.packet_number == 0 ||
++      std::memcmp(&state.gamepad, &merged.gamepad, sizeof(state.gamepad)) != 0) {
++    state.gamepad = merged.gamepad;
++    ++state.packet_number;
++  }
+   if (out_state) {
+-    *out_state = merged;
++    *out_state = state;
+   }
+   return X_ERROR_SUCCESS;
+ }
+@@ -375,7 +384,7 @@ bool InputSystem::IsUserConnected(uint32_t user_index) {
+   assignment_->DevicesForUser(user_index, ids);
+   return std::any_of(ids.begin(), ids.end(), [&](DeviceId id) {
+     const DeviceInfo* info = DeviceInfoFor(id);
+-    return info && (!info->synthetic || info->keyboard);
++    return info && (!info->synthetic || info->keyboard || info->virtual_gamepad);
+   });
+ }
+ 
+@@ -395,7 +404,7 @@ void InputSystem::LogAssignment() {
+     assignment_->DevicesForUser(user, ids);
+     for (DeviceId id : ids) {
+       const DeviceInfo* info = DeviceInfoFor(id);
+-      if (info && (!info->synthetic || info->keyboard)) {
++      if (info && (!info->synthetic || info->keyboard || info->virtual_gamepad)) {
+         REXLOG_INFO("Local input slot {}: {}", user, info->name);
+       }
+     }

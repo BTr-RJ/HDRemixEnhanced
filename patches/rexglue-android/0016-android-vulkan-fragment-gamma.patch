@@ -1,0 +1,37 @@
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+index 59a38f7..133d50d 100644
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -54,6 +54,8 @@ REXCVAR_DEFINE_BOOL(vulkan_android_gpu_timestamps, false, "GPU/Vulkan",
+                     "Trace GPU submission timestamps during Android system tracing");
+ REXCVAR_DEFINE_BOOL(vulkan_android_gpu_passes, false, "GPU/Vulkan",
+                     "Sample GPU render passes every eight frames during Android system tracing");
++REXCVAR_DEFINE_BOOL(vulkan_android_fragment_gamma, false, "GPU/Vulkan",
++                    "Prefer a color attachment for the gamma pass when FXAA is off");
+ #endif
+ 
+ // Legacy backend compatibility aliases for shared readback controls.
+@@ -2673,6 +2675,23 @@ void VulkanCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontb
+           }
+         }
+         bool use_compute_gamma = swap_apply_gamma_compute_pipeline != VK_NULL_HANDLE;
++#if defined(__ANDROID__)
++        if (use_compute_gamma && !use_fxaa && REXCVAR_GET(vulkan_android_fragment_gamma)) {
++          const VkPipeline fragment_gamma = swap_source_requires_compute_rb_swap
++              ? (use_pwl_gamma_ramp ? swap_apply_gamma_pwl_rb_swap_pipeline_
++                                   : swap_apply_gamma_256_entry_table_rb_swap_pipeline_)
++              : (use_pwl_gamma_ramp ? swap_apply_gamma_pwl_pipeline_
++                                   : swap_apply_gamma_256_entry_table_pipeline_);
++          if (fragment_gamma != VK_NULL_HANDLE) {
++            use_compute_gamma = false;
++            static bool logged_fragment_gamma = false;
++            if (!logged_fragment_gamma) {
++              logged_fragment_gamma = true;
++              REXGPU_INFO("Android Vulkan gamma pass uses a color attachment");
++            }
++          }
++        }
++#endif
+ 
+         // TODO(Triang3l): FXAA can result in more than 8 bits of precision.
+         context.SetIs8bpc(!use_pwl_gamma_ramp && !use_fxaa);

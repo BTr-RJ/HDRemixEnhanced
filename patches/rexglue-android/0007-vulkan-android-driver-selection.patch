@@ -1,0 +1,208 @@
+diff --git a/include/rex/platform/dynlib.h b/include/rex/platform/dynlib.h
+index 718d34f..8f355d1 100644
+--- a/include/rex/platform/dynlib.h
++++ b/include/rex/platform/dynlib.h
+@@ -33,6 +33,12 @@ class DynamicLibrary {
+   bool Load(const std::filesystem::path& path, SymbolResolution mode = SymbolResolution::kLazy);
+   // Takes a reference to a library the process has already loaded; never loads one.
+   bool LoadExisting(const std::filesystem::path& path);
++#if REX_PLATFORM_ANDROID
++  void Adopt(void* handle) {
++    Close();
++    handle_ = handle;
++  }
++#endif
+   void Close();
+   explicit operator bool() const { return handle_ != nullptr; }
+ 
+diff --git a/include/rex/ui/vulkan/instance.h b/include/rex/ui/vulkan/instance.h
+index 4edde2b..7f0e37a 100644
+--- a/include/rex/ui/vulkan/instance.h
++++ b/include/rex/ui/vulkan/instance.h
+@@ -24,7 +24,8 @@ namespace vulkan {
+ 
+ class VulkanInstance {
+  public:
+-  static std::unique_ptr<VulkanInstance> Create(bool with_surface, bool try_enable_validation);
++  static std::unique_ptr<VulkanInstance> Create(bool with_surface, bool try_enable_validation,
++                                                 const char* android_driver = nullptr);
+ 
+   VulkanInstance(const VulkanInstance&) = delete;
+   VulkanInstance& operator=(const VulkanInstance&) = delete;
+@@ -122,6 +123,9 @@ class VulkanInstance {
+ 
+   std::unique_ptr<RenderDocAPI> renderdoc_api_;
+ 
++#if REX_PLATFORM_ANDROID
++  rex::platform::DynamicLibrary android_driver_tools_;
++#endif
+   rex::platform::DynamicLibrary loader_;
+ 
+   Functions functions_;
+diff --git a/include/rex/ui/vulkan/provider.h b/include/rex/ui/vulkan/provider.h
+index 3d603f5..cf428eb 100644
+--- a/include/rex/ui/vulkan/provider.h
++++ b/include/rex/ui/vulkan/provider.h
+@@ -39,6 +39,9 @@ class VulkanProvider : public GraphicsProvider {
+ 
+  private:
+   explicit VulkanProvider() = default;
++  static std::unique_ptr<VulkanProvider> CreateWithLoader(bool with_gpu_emulation,
++                                                          bool with_presentation,
++                                                          const char* android_driver);
+ 
+   std::unique_ptr<VulkanInstance> vulkan_instance_;
+ 
+diff --git a/src/ui/vulkan/vulkan_instance.cpp b/src/ui/vulkan/vulkan_instance.cpp
+index 914b311..4e5a951 100644
+--- a/src/ui/vulkan/vulkan_instance.cpp
++++ b/src/ui/vulkan/vulkan_instance.cpp
+@@ -23,16 +23,24 @@
+ 
+ #if REX_PLATFORM_MAC
+ #include "vulkan_moltenvk.h"
++#elif REX_PLATFORM_ANDROID
++#include <android/api-level.h>
++#include <dlfcn.h>
+ #endif
+ 
+ REXCVAR_DEFINE_BOOL(vulkan_log_debug_messages, true, "UI/Vulkan", "Log Vulkan debug messages");
++#if REX_PLATFORM_ANDROID
++REXCVAR_DEFINE_STRING(vulkan_android_driver_dir, "", "UI/Vulkan", "APK native library directory")
++    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
++#endif
+ 
+ namespace rex {
+ namespace ui {
+ namespace vulkan {
+ 
+ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
+-                                                       const bool try_enable_validation) {
++                                                       const bool try_enable_validation,
++                                                       [[maybe_unused]] const char* android_driver) {
+   std::unique_ptr<VulkanInstance> vulkan_instance(new VulkanInstance());
+ 
+   // Load the RenderDoc API if connected.
+@@ -74,6 +82,32 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
+     }
+     return nullptr;
+   }
++#elif REX_PLATFORM_ANDROID
++  if (android_driver) {
++    const std::filesystem::path directory(REXCVAR_GET(vulkan_android_driver_dir));
++    std::error_code error;
++    if (android_get_device_api_level() < 31 || directory.empty() ||
++        !std::filesystem::is_regular_file(directory / android_driver, error) ||
++        !vulkan_instance->android_driver_tools_.Load(directory / "libadrenotools.so")) {
++      return nullptr;
++    }
++    // libadrenotools' custom-driver flag. The loader and GPU libraries live in
++    // the APK's private native library directory.
++    constexpr int kCustomDriver = 1;
++    using OpenLoader = void* (*)(int, int, const char*, const char*, const char*, const char*,
++                                  const char*, void**);
++    const auto open_loader = vulkan_instance->android_driver_tools_.GetSymbol<OpenLoader>(
++        "adrenotools_open_libvulkan");
++    if (!open_loader) return nullptr;
++    const std::string path = directory.string() + "/";
++    vulkan_instance->loader_.Adopt(open_loader(RTLD_NOW | RTLD_LOCAL, kCustomDriver, nullptr,
++                                               path.c_str(), path.c_str(), android_driver,
++                                               nullptr, nullptr));
++    loader_loaded = bool(vulkan_instance->loader_);
++  } else {
++    loader_loaded = vulkan_instance->loader_.Load(platform::lib_names::kVulkanLoader);
++  }
++  if (!loader_loaded) return nullptr;
+ #else
+   loader_loaded = vulkan_instance->loader_.Load(platform::lib_names::kVulkanLoader);
+   if (!loader_loaded) {
+diff --git a/src/ui/vulkan/vulkan_provider.cpp b/src/ui/vulkan/vulkan_provider.cpp
+index 392f63a..a13ce78 100644
+--- a/src/ui/vulkan/vulkan_provider.cpp
++++ b/src/ui/vulkan/vulkan_provider.cpp
+@@ -15,10 +15,20 @@
+ 
+ #include <rex/cvar.h>
+ #include <rex/logging.h>
++#include <rex/platform.h>
+ #include <rex/ui/vulkan/immediate_drawer.h>
+ #include <rex/ui/vulkan/presenter.h>
+ #include <rex/ui/vulkan/provider.h>
+ 
++#if REX_PLATFORM_ANDROID
++#include <sys/system_properties.h>
++
++REXCVAR_DEFINE_STRING(vulkan_android_driver, "system", "UI/Vulkan",
++                      "Android Vulkan driver: system, auto, panvk or turnip")
++    .allowed({"system", "auto", "panvk", "turnip"})
++    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
++#endif
++
+ REXCVAR_DEFINE_BOOL(vulkan_validation_enabled, false, "UI/Vulkan",
+                     "Enable Vulkan validation layers")
+     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+@@ -76,24 +86,61 @@ uint32_t GetPhysicalDeviceTypeRank(VkPhysicalDeviceType type) {
+ 
+ std::unique_ptr<VulkanProvider> VulkanProvider::Create(const bool with_gpu_emulation,
+                                                        const bool with_presentation) {
++#if REX_PLATFORM_ANDROID
++  if (with_gpu_emulation) {
++    char vendor[PROP_VALUE_MAX]{};
++    __system_property_get("ro.hardware.vulkan", vendor);
++    const std::string_view gpu(vendor);
++    const auto preference = REXCVAR_GET(vulkan_android_driver);
++    const char* driver = nullptr;
++    if (gpu.starts_with("mali") && (preference == "auto" || preference == "panvk")) {
++      driver = "libvulkan_panfrost.so";
++    } else if (gpu.starts_with("adreno") && (preference == "auto" || preference == "turnip")) {
++      driver = "libvulkan_freedreno.so";
++    }
++    if (driver) {
++      if (auto provider = CreateWithLoader(with_gpu_emulation, with_presentation, driver)) {
++        return provider;
++      }
++      REXLOG_WARN("Bundled Vulkan driver {} was unavailable; using Android's driver", driver);
++    }
++  }
++#endif
++  return CreateWithLoader(with_gpu_emulation, with_presentation, nullptr);
++}
++
++std::unique_ptr<VulkanProvider> VulkanProvider::CreateWithLoader(
++    bool with_gpu_emulation, bool with_presentation, const char* android_driver) {
+   std::unique_ptr<VulkanProvider> provider(new VulkanProvider());
+ 
+   provider->vulkan_instance_ =
+-      VulkanInstance::Create(with_presentation, REXCVAR_GET(vulkan_validation_enabled));
++      VulkanInstance::Create(with_presentation, REXCVAR_GET(vulkan_validation_enabled),
++                             android_driver);
+   if (!provider->vulkan_instance_) {
+     return nullptr;
+   }
+ 
+   std::vector<VkPhysicalDevice> physical_devices;
+   provider->vulkan_instance_->EnumeratePhysicalDevices(physical_devices);
++  const VulkanInstance::Functions& ifn = provider->vulkan_instance_->functions();
++#if REX_PLATFORM_ANDROID
++  if (android_driver) {
++    const std::string_view expected = std::string_view(android_driver) == "libvulkan_panfrost.so"
++                                          ? "PanVK"
++                                          : "Turnip";
++    std::erase_if(physical_devices, [&](VkPhysicalDevice device) {
++      VkPhysicalDeviceProperties properties{};
++      ifn.vkGetPhysicalDeviceProperties(device, &properties);
++      return !std::string_view(properties.deviceName).starts_with(expected);
++    });
++  }
++#endif
+ 
+   if (physical_devices.empty()) {
+     REXLOG_WARN("No Vulkan physical devices available");
+     return nullptr;
+   }
+ 
+-  const VulkanInstance::Functions& ifn = provider->vulkan_instance_->functions();
+-
+   REXLOG_WARN(
+       "Available Vulkan physical devices (use the 'vulkan_device' "
+       "configuration variable to force a specific device):");

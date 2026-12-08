@@ -1,0 +1,124 @@
+diff --git a/include/rex/graphics/vulkan/deferred_command_buffer.h b/include/rex/graphics/vulkan/deferred_command_buffer.h
+--- a/include/rex/graphics/vulkan/deferred_command_buffer.h
++++ b/include/rex/graphics/vulkan/deferred_command_buffer.h
+@@ -635,6 +635,11 @@
+ 
+   void* WriteCommand(Command command, size_t arguments_size_bytes);
+ 
++  bool TryElideRenderReopen(const VkRenderingInfo* info);
++  size_t last_command_offset_ = size_t(-1);
++  size_t last_render_begin_offset_ = size_t(-1);
++  uint32_t render_reopens_elided_ = 0;
++
+   const VulkanCommandProcessor& command_processor_;
+ 
+   // uintmax_t to ensure uint64_t and pointer alignment of all structures.
+diff --git a/src/graphics/vulkan/deferred_command_buffer.cpp b/src/graphics/vulkan/deferred_command_buffer.cpp
+--- a/src/graphics/vulkan/deferred_command_buffer.cpp
++++ b/src/graphics/vulkan/deferred_command_buffer.cpp
+@@ -31,6 +31,10 @@
+ REXCVAR_DEFINE_STRING(android_render_ring_path, "render-openings", "GPU",
+                      "Developer: selected render-ring binary export prefix");
+ 
++REXCVAR_DEFINE_BOOL(android_elide_identical_render_reopens, false, "GPU",
++                    "Experimental: join adjacent identical LOAD/STORE dynamic rendering scopes")
++    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
++
+ namespace rex::graphics::vulkan {
+ 
+ DeferredCommandBuffer::DeferredCommandBuffer(const VulkanCommandProcessor& command_processor,
+@@ -42,6 +46,8 @@
+ void DeferredCommandBuffer::Reset() {
+   command_stream_.clear();
+   render_metadata_.clear();
++  last_command_offset_ = last_render_begin_offset_ = size_t(-1);
++  render_reopens_elided_ = 0;
+ }
+ 
+ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
+@@ -59,6 +65,8 @@
+ 
+   const ui::vulkan::VulkanDevice::Functions& dfn =
+       command_processor_.GetVulkanDevice()->functions();
++  const AndroidFrameTrace elision_count("ElidedRenderReopens", command_processor_.android_diagnostic_frame(),
++                                       render_reopens_elided_);
+   auto& render_ring=AndroidRenderRing::Get();
+   const bool capture_render=render_ring.Execute(command_processor_.android_diagnostic_frame(),
+       uint64_t(command_buffer),command_stream_.data(),command_stream_.size()*sizeof(uintmax_t),render_metadata_);
+@@ -471,6 +479,9 @@
+ 
+ void DeferredCommandBuffer::CmdVkBeginRendering(const VkRenderingInfo* rendering_info,
+     uint64_t framebuffer, uint64_t framebuffer_handle, uint32_t source, std::source_location site) {
++#if defined(__ANDROID__)
++  if (REXCVAR_GET(android_elide_identical_render_reopens) && TryElideRenderReopen(rendering_info)) return;
++#endif
+   NoteRenderBoundary(1,framebuffer,framebuffer_handle,0,site,source);
+   assert_null(rendering_info->pNext);
+ 
+@@ -490,6 +501,7 @@
+   uint8_t* args_ptr =
+       reinterpret_cast<uint8_t*>(WriteCommand(Command::kVkBeginRendering, arguments_size));
+   auto& args = *reinterpret_cast<ArgsVkBeginRendering*>(args_ptr);
++  last_render_begin_offset_ = last_command_offset_;
+   args.flags = rendering_info->flags;
+   args.render_area = rendering_info->renderArea;
+   args.layer_count = rendering_info->layerCount;
+@@ -512,10 +524,58 @@
+   }
+ }
+ 
++bool DeferredCommandBuffer::TryElideRenderReopen(const VkRenderingInfo* info) {
++  if (last_command_offset_ == size_t(-1) || last_render_begin_offset_ == size_t(-1) ||
++      last_command_offset_ + kCommandHeaderSizeElements != command_stream_.size()) return false;
++  const auto& end = *reinterpret_cast<const CommandHeader*>(command_stream_.data()+last_command_offset_);
++  if (end.command != Command::kVkEndRendering || end.arguments_size_elements != 0) return false;
++  const auto& header = *reinterpret_cast<const CommandHeader*>(command_stream_.data()+last_render_begin_offset_);
++  if (header.command != Command::kVkBeginRendering || info->pNext || info->flags) return false;
++  const auto* raw = reinterpret_cast<const uint8_t*>(command_stream_.data()+last_render_begin_offset_+kCommandHeaderSizeElements);
++  const auto& args = *reinterpret_cast<const ArgsVkBeginRendering*>(raw);
++  if (args.flags || args.render_area.offset.x != info->renderArea.offset.x ||
++      args.render_area.offset.y != info->renderArea.offset.y ||
++      args.render_area.extent.width != info->renderArea.extent.width ||
++      args.render_area.extent.height != info->renderArea.extent.height ||
++      args.layer_count != info->layerCount || args.view_mask != info->viewMask ||
++      args.color_attachment_count != info->colorAttachmentCount ||
++      args.has_depth_attachment != bool(info->pDepthAttachment) ||
++      args.has_stencil_attachment != bool(info->pStencilAttachment)) return false;
++  const auto equal = [](const VkRenderingAttachmentInfo& a,const VkRenderingAttachmentInfo& b) {
++    return a.sType == b.sType && !a.pNext && !b.pNext && a.imageView == b.imageView &&
++      a.imageLayout == b.imageLayout && a.resolveMode == VK_RESOLVE_MODE_NONE &&
++      b.resolveMode == VK_RESOLVE_MODE_NONE && !a.resolveImageView && !b.resolveImageView &&
++      a.resolveImageLayout == b.resolveImageLayout &&
++      a.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD && b.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD &&
++      a.storeOp == VK_ATTACHMENT_STORE_OP_STORE && b.storeOp == VK_ATTACHMENT_STORE_OP_STORE &&
++      std::memcmp(&a.clearValue,&b.clearValue,sizeof(VkClearValue)) == 0;
++  };
++  size_t offset = rex::align(sizeof(ArgsVkBeginRendering),alignof(VkRenderingAttachmentInfo));
++  for (uint32_t i=0;i<args.color_attachment_count;++i,offset+=sizeof(VkRenderingAttachmentInfo)) {
++    if (!equal(*reinterpret_cast<const VkRenderingAttachmentInfo*>(raw+offset),info->pColorAttachments[i])) return false;
++  }
++  if (args.has_depth_attachment) {
++    if (!equal(*reinterpret_cast<const VkRenderingAttachmentInfo*>(raw+offset),*info->pDepthAttachment)) return false;
++    offset+=sizeof(VkRenderingAttachmentInfo);
++  }
++  if (args.has_stencil_attachment &&
++      !equal(*reinterpret_cast<const VkRenderingAttachmentInfo*>(raw+offset),*info->pStencilAttachment)) return false;
++  // The prior rendering info is unchanged and no command intervenes. Keep that
++  // scope open instead of storing and immediately loading the same attachments.
++  const size_t end_offset_bytes=last_command_offset_*sizeof(uintmax_t);
++  if (!render_metadata_.empty() && render_metadata_.back()[0] == end_offset_bytes && render_metadata_.back()[1] == 2)
++    render_metadata_.pop_back();
++  command_stream_.resize(last_command_offset_);
++  last_command_offset_=size_t(-1);
++  ++render_reopens_elided_;
++  return true;
++}
++
+ void* DeferredCommandBuffer::WriteCommand(Command command, size_t arguments_size_bytes) {
+   size_t arguments_size_elements =
+       (arguments_size_bytes + sizeof(uintmax_t) - 1) / sizeof(uintmax_t);
+   size_t offset = command_stream_.size();
++  last_command_offset_ = offset;
+   command_stream_.resize(offset + kCommandHeaderSizeElements + arguments_size_elements);
+   CommandHeader& header = *reinterpret_cast<CommandHeader*>(command_stream_.data() + offset);
+   header.command = command;

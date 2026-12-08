@@ -1,0 +1,15 @@
+diff --git a/src/events/SDL_events.c b/src/events/SDL_events.c
+--- a/src/events/SDL_events.c
++++ b/src/events/SDL_events.c
+@@ -1730,7 +1730,10 @@ bool SDL_WaitEventTimeoutNS(SDL_Event *event, Sint64 timeoutNS)
+ 
+ #ifdef SDL_PLATFORM_ANDROID
+     for (;;) {
+-        SDL_PumpEventsInternal(true);
++        // A polling sentinel also queues an Android lifecycle WAKE. Adding it
++        // here wakes our own blocking wait after PeepEvents discards it, making
++        // an idle SDL_WaitEvent spin. PollEvent keeps its sentinel above.
++        SDL_PumpEventsInternal(false);
+ 
+         if (SDL_PeepEvents(event, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) > 0) {
+             return true;

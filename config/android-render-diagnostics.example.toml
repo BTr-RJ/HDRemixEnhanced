@@ -1,0 +1,25 @@
+# Developer-only: merge into the existing preset for a short Perfetto capture.
+# Keep the rendering preset and simulation settings unchanged.
+# The option is false by default. No GPU timestamp queries are enabled here.
+android_frame_diagnostics = true
+ssf2t_android_simulation_diagnostics = true
+android_deferred_diagnostics = false
+android_render_ring_diagnostics = true
+android_render_ring_all_calls = false
+android_render_ring_path = "/data/user/0/org.ssf2t.hdremix.dev/files/render-openings"
+
+# Experimental A/B only. Keep false for the reference/acceptance APK.
+# Joins only adjacent identical LOAD/STORE scopes within one deferred buffer,
+# without resolve, flags, pNext or intervening commands.
+android_elide_identical_render_reopens = false
+
+# Starts when app atrace is enabled; exports after atrace stops, at the next swap.
+# Output: render-openings.1.bin (then .2.bin, ... within the same process).
+# Eight recent frames; up to 96 selected frames; slow threshold >25 ms;
+# three neighboring frames on each side. Limits/overwrites are exported.
+# Decode with tools/analyze-android-render-openings.py <binary> --output <folder>.
+# A short diagnostic capture does not constitute the offline acceptance run.
+# Set all_calls=true only for a short producer/consumer correlation capture.
+# RXRD0002 adds PID, write-pointer publication brackets, worker events and every
+# Vulkan command duration. Bounded at 4096 calls and 256 events per frame;
+# allocation is about 60 MiB during warmup. Overflow makes attribution incomplete.

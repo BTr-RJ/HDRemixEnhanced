@@ -1,0 +1,1111 @@
+# The recompiled game images and the SDK lookup live in cmake/ssf2t_guest_images.cmake.
+
+cmake_minimum_required(VERSION 3.25)
+project(ssf2t_hd_remix VERSION 0.4.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(SSF2T_UI_TRANSLATIONS
+    src/localization/pt_br_ui_text.cpp src/localization/fr_fr_ui_text.cpp
+    src/localization/de_de_ui_text.cpp src/localization/it_it_ui_text.cpp
+    src/localization/es_es_ui_text.cpp)
+
+# Where tools/codegen.ps1 unpacks the pinned SDK.
+if(ANDROID)
+    # The Android runtime and plugin are imported by ssf2t_guest_images.cmake.
+elseif(WIN32)
+    set(SSF2T_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/win-amd64")
+else()
+    set(SSF2T_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/linux-amd64")
+endif()
+list(APPEND CMAKE_PREFIX_PATH "${SSF2T_SDK_DIR}")
+
+add_compile_options("$<$<CONFIG:Release>:-fmacro-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.>")
+
+include(cmake/ssf2t_guest_images.cmake)
+
+# TRG Launcher: third_party/trg-launcher, or a local checkout named by SSF2T_TRG_LAUNCHER_DIR.
+set(SSF2T_TRG_LAUNCHER_DIR "$ENV{SSF2T_TRG_LAUNCHER_DIR}" CACHE PATH
+    "Local TRG Launcher checkout, used when third_party/trg-launcher is empty")
+set(_trg_dir "${CMAKE_CURRENT_SOURCE_DIR}/third_party/trg-launcher")
+if(NOT EXISTS "${_trg_dir}/CMakeLists.txt")
+    set(_trg_dir "${SSF2T_TRG_LAUNCHER_DIR}")
+endif()
+if(NOT EXISTS "${_trg_dir}/CMakeLists.txt")
+    message(FATAL_ERROR "TRG Launcher not found: place it in third_party/trg-launcher or set SSF2T_TRG_LAUNCHER_DIR")
+endif()
+
+# The TRG Launcher in third_party stays as upstream published it. Every build compiles a patched copy under the
+# binary directory; the copy is rebuilt only when the source or a patch changes.
+set(SSF2T_TRG_LAUNCHER_PATCH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/patches/trg-launcher")
+set(SSF2T_TRG_LAUNCHER_PATCH_STAMP_VERSION 1)
+file(GLOB _trg_patch_names CONFIGURE_DEPENDS RELATIVE "${SSF2T_TRG_LAUNCHER_PATCH_DIR}"
+    "${SSF2T_TRG_LAUNCHER_PATCH_DIR}/*.patch")
+list(SORT _trg_patch_names)
+foreach(_trg_patch_name IN LISTS _trg_patch_names)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${SSF2T_TRG_LAUNCHER_PATCH_DIR}/${_trg_patch_name}")
+endforeach()
+
+find_package(Git QUIET)
+if(NOT Git_FOUND)
+    message(FATAL_ERROR "TRG Launcher: git is required to apply patches/trg-launcher")
+endif()
+
+# GIT_CEILING_DIRECTORIES keeps git apply from discovering this repository around the generated copy.
+function(ssf2t_prepare_patched_trg_launcher source_dir output_dir)
+    file(GLOB_RECURSE _source_files LIST_DIRECTORIES false RELATIVE "${source_dir}" "${source_dir}/*")
+    list(SORT _source_files)
+    set(_source_state "")
+    foreach(_file IN LISTS _source_files)
+        file(SHA256 "${source_dir}/${_file}" _file_hash)
+        string(APPEND _source_state "${_file}\n${_file_hash}\n")
+    endforeach()
+    set(_fingerprint "${SSF2T_TRG_LAUNCHER_PATCH_STAMP_VERSION}\n${source_dir}\n${_source_state}")
+    foreach(_patch_name IN LISTS _trg_patch_names)
+        file(SHA256 "${SSF2T_TRG_LAUNCHER_PATCH_DIR}/${_patch_name}" _patch_hash)
+        string(APPEND _fingerprint "${_patch_name}\n${_patch_hash}\n")
+    endforeach()
+    string(SHA256 _fingerprint "${_fingerprint}")
+
+    set(_stamp "${output_dir}/.ssf2t-trg-patch-stamp")
+    if(EXISTS "${_stamp}" AND EXISTS "${output_dir}/CMakeLists.txt")
+        file(READ "${_stamp}" _stamp_value)
+        if(_stamp_value STREQUAL _fingerprint)
+            return()
+        endif()
+    endif()
+
+    message(STATUS "TRG Launcher: preparing patched copy in ${output_dir}")
+    file(REMOVE_RECURSE "${output_dir}")
+    file(MAKE_DIRECTORY "${output_dir}")
+    file(COPY "${source_dir}/" DESTINATION "${output_dir}")
+
+    get_filename_component(_ceiling "${output_dir}" DIRECTORY)
+    foreach(_patch_name IN LISTS _trg_patch_names)
+        set(_patch "${SSF2T_TRG_LAUNCHER_PATCH_DIR}/${_patch_name}")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${_ceiling}"
+                        "${GIT_EXECUTABLE}" -C "${output_dir}" apply --check "${_patch}"
+                        RESULT_VARIABLE _can_apply ERROR_VARIABLE _apply_error)
+        if(NOT _can_apply EQUAL 0)
+            message(FATAL_ERROR "TRG Launcher: ${_patch} does not apply to ${source_dir} (${_apply_error}); the patch and the source are out of sync.")
+        endif()
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${_ceiling}"
+                        "${GIT_EXECUTABLE}" -C "${output_dir}" apply "${_patch}"
+                        RESULT_VARIABLE _apply_result)
+        if(NOT _apply_result EQUAL 0)
+            message(FATAL_ERROR "TRG Launcher: failed to apply ${_patch}")
+        endif()
+    endforeach()
+    file(WRITE "${_stamp}" "${_fingerprint}")
+endfunction()
+
+set(_trg_patched_dir "${CMAKE_BINARY_DIR}/trg-launcher-patched")
+ssf2t_prepare_patched_trg_launcher("${_trg_dir}" "${_trg_patched_dir}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_trg_dir}/CMakeLists.txt")
+
+file(READ "${_trg_patched_dir}/src/launcher.cpp" _trg_launcher_source)
+string(FIND "${_trg_launcher_source}" "void Launcher::HandleHotkeys() {" _hotkeys_pos)
+string(SUBSTRING "${_trg_launcher_source}" ${_hotkeys_pos} -1 _hotkeys_source)
+string(FIND "${_hotkeys_source}" "ctrl && ImGui::IsKeyPressed(ImGuiKey_S, false)" _ctrl_s_pos)
+string(FIND "${_hotkeys_source}" "io.WantTextInput) return;" _text_guard_pos)
+if(_hotkeys_pos EQUAL -1 OR _ctrl_s_pos EQUAL -1 OR _text_guard_pos EQUAL -1 OR _ctrl_s_pos GREATER _text_guard_pos)
+    message(FATAL_ERROR "TRG Launcher: the staged HandleHotkeys does not handle Ctrl+S before the text-input guard (${_trg_patched_dir}/src/launcher.cpp)")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_trg_patched_dir}/src/launcher.cpp")
+
+# The launcher draws inside the runtime's own Dear ImGui frame, so it must use the ImGui compiled into rexruntime.
+add_library(ssf2t_imgui INTERFACE)
+target_link_libraries(ssf2t_imgui INTERFACE rex::runtime)
+set(TRG_LAUNCHER_IMGUI_TARGET ssf2t_imgui CACHE STRING "" FORCE)
+set(TRG_LAUNCHER_STANDALONE OFF CACHE BOOL "" FORCE)
+set(TRG_LAUNCHER_BUILD_DEMO OFF CACHE BOOL "" FORCE)
+set(TRG_LAUNCHER_FETCH_DEPS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${_trg_patched_dir}" trg-launcher)
+# Written for C++17: in C++20 and later u8string() is a different type.
+set_target_properties(trg_launcher PROPERTIES CXX_STANDARD 17)
+target_compile_definitions(trg_launcher PRIVATE _CRT_SECURE_NO_WARNINGS)
+get_directory_property(SSF2T_TRG_VERSION DIRECTORY "${_trg_patched_dir}" DEFINITION PROJECT_VERSION)
+
+set(SSF2T_NETPLAY_SOURCES
+    src/netplay/determinism.cpp
+    src/netplay/frame_zero.cpp
+    src/netplay/lobby_mux.cpp
+    src/netplay/online_game_socket.cpp
+    src/netplay/packet.cpp
+    src/netplay/relay_frame.cpp
+    src/netplay/rollback_core.cpp
+    src/netplay/session.cpp
+    src/netplay/udp_transport.cpp
+)
+
+# Online play: the lobby client, identity and signalling. No game runtime needed; the tests build it as it is.
+set(SSF2T_ONLINE_SOURCES
+    src/bug_report.cpp
+    src/log_scrubber.cpp
+    src/report_history.cpp
+    src/netplay/online_game_socket.cpp
+    src/netplay/relay_frame.cpp
+    src/netplay/udp_transport.cpp
+    src/online/connection_test.cpp
+    src/online/fight_telemetry.cpp
+    src/online/friend_view.cpp
+    src/online/identity.cpp
+    src/online/incident_client.cpp
+    src/online/instance.cpp
+    src/online/lobby_link.cpp
+    src/online/local_addresses.cpp
+    src/online/net_addr.cpp
+    src/online/online_service.cpp
+    src/online/protocol.cpp
+    src/online/random.cpp
+    src/online/rendezvous.cpp
+    src/online/secret_characters.cpp
+    src/online/secret_view.cpp
+    src/online/stun.cpp
+    src/online/upnp.cpp
+    src/online/websocket.cpp
+    src/online/websocket_frame.cpp
+    src/updater/json.cpp
+    src/updater/sha256.cpp
+    src/updater/update_paths.cpp
+    src/localization/game_text.cpp
+    src/localization/pt_br_game_text.cpp
+    ${SSF2T_UI_TRANSLATIONS}
+    src/localization/ui_text.cpp
+)
+set(SSF2T_ONLINE_LIBS)
+if(WIN32)
+    list(APPEND SSF2T_ONLINE_SOURCES src/online/websocket_win.cpp)
+    list(APPEND SSF2T_ONLINE_LIBS winhttp ws2_32 bcrypt)
+else()
+    # libssl is loaded at run time (src/online/websocket_posix.cpp), so no OpenSSL is needed to build.
+    list(APPEND SSF2T_ONLINE_SOURCES src/online/websocket_posix.cpp)
+    list(APPEND SSF2T_ONLINE_LIBS Threads::Threads ${CMAKE_DL_LIBS})
+endif()
+find_package(Threads REQUIRED)
+
+set(SSF2T_SOURCES
+    src/main.cpp
+    src/achievement_toast.cpp
+    src/achievement_ui_hook.cpp
+    src/achievements_overlay.cpp
+    src/active_log.cpp
+    src/aspect_render.cpp
+    src/character/akuma.cpp
+    src/character/akuma_bug_fixes.cpp
+    src/character/akuma_select.cpp
+    src/character/akuma_navigation.cpp
+    src/character/select_activity.cpp
+    src/character/akuma_portrait.cpp
+    src/character/character_moves.cpp
+    src/character/character_moves_hook.cpp
+    src/character/fighter_identity.cpp
+    src/character/host_rollback.cpp
+    src/character/character_packages.cpp
+    src/character/ultra_fighters.cpp
+    src/character/ultra_gameplay_hook.cpp
+    src/character/ultra_hd_palette_hook.cpp
+    src/character/ultra_hud_hook.cpp
+    src/character/ultra_moves_hook.cpp
+    src/character/ultra_confirm_hook.cpp
+    src/character/ultra_cursor_hook.cpp
+    src/character/ultra_navigation.cpp
+    src/character/versus_cpu_hook.cpp
+    src/character/cpu_marker.cpp
+    src/character/evil_ryu_actions.cpp
+    src/character/evil_ryu_assets.cpp
+    src/character/evil_ryu_moves.cpp
+    src/character/evil_ryu_sprites.cpp
+    src/character/evil_ryu_audio.cpp
+    src/character/violent_ken_audio.cpp
+    src/character/evil_ryu_results.cpp
+    src/character/ultra_audio_hook.cpp
+    src/character/ultra_results_hook.cpp
+    src/character/ultra_winner_hook.cpp
+    src/character/ultra_ending.cpp
+    src/character/ultra_ending_hook.cpp
+    src/character/evil_ryu_palette.cpp
+    src/character/violent_ken_actions.cpp
+    src/character/violent_ken_data.cpp
+    src/character/violent_ken_moves.cpp
+    src/character/ultra_palette_hook.cpp
+    src/character/roster_cells_hook.cpp
+    src/character/ultra_portraits.cpp
+    src/crash_report.cpp
+    src/diagnostics.cpp
+    src/fight_area_hook.cpp
+    src/frame_counter.cpp
+    src/game_files.cpp
+    src/gpu_fence_wait.cpp
+    src/graphics_adapters.cpp
+    src/bug_report_page.cpp
+    src/friend_code_field.cpp
+    src/imgui_gamepad.cpp
+    src/guest_functions.cpp
+    src/guest_image.cpp
+    src/infinite_time.cpp
+    src/infinite_time_ui.cpp
+    src/input_summary.cpp
+    src/invite_ui.cpp
+    src/message_box_hook.cpp
+    src/message_box_ui.cpp
+    src/menu_text_hook.cpp
+    src/localization/arcade_quotes.cpp
+    src/localization/arcade_quotes_patch.cpp
+    src/localization/baked_texture.cpp
+    src/localization/game_text.cpp
+    src/localization/game_text_hook.cpp
+    src/localization/pt_br_baked_textures.cpp
+    src/localization/pt_br_game_text.cpp
+    ${SSF2T_UI_TRANSLATIONS}
+    src/localization/ui_text.cpp
+    src/launcher.cpp
+    src/launcher_achievements.cpp
+    src/log_filter.cpp
+    src/log_path.cpp
+    src/modal_dialog.cpp
+    src/netplay_hook.cpp
+    src/online_menu.cpp
+    src/social_ui.cpp
+    src/online_menu_hook.cpp
+    src/online_page.cpp
+    src/online_runtime.cpp
+    src/player_match.cpp
+    src/player_match_hook.cpp
+    src/player_match_lobby.cpp
+    src/player_match_lobby_hook.cpp
+    src/player_match_net.cpp
+    src/player_match_net_hook.cpp
+    src/ping_display.cpp
+    src/platform.cpp
+    src/port_folder.cpp
+    src/session_log.cpp
+    src/settings.cpp
+    src/skip_intro_hook.cpp
+    src/stfs.cpp
+    src/system_info.cpp
+    src/update_config.cpp
+    src/updater/github_release.cpp
+    src/updater/json.cpp
+    src/updater/sha256.cpp
+    src/updater/update_controller.cpp
+    src/updater/update_job.cpp
+    src/updater/update_paths.cpp
+    src/updater/update_platform.cpp
+    src/updater/update_ui.cpp
+    src/updater/update_zip.cpp
+    src/updater/version.cpp
+    src/updater/third_party/miniz/miniz.c
+    src/user_data.cpp
+    src/window_host.cpp
+    ${SSF2T_NETPLAY_SOURCES}
+)
+if(WIN32)
+    list(APPEND SSF2T_SOURCES src/clipboard_win32.cpp)
+else()
+    list(APPEND SSF2T_SOURCES src/clipboard_sdl.cpp)
+endif()
+foreach(_online_source IN LISTS SSF2T_ONLINE_SOURCES)
+    if(NOT _online_source IN_LIST SSF2T_SOURCES)
+        list(APPEND SSF2T_SOURCES ${_online_source})
+    endif()
+endforeach()
+# The sidebar's page icons (assets/launcher/icons/*.svg) as a table of byte arrays, launcher_page_icons.cpp.
+file(GLOB SSF2T_PAGE_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/launcher/icons/*.svg")
+list(SORT SSF2T_PAGE_ICONS)
+set(SSF2T_PAGE_ICON_LIST "${CMAKE_BINARY_DIR}/generated/page_icons.txt")
+file(CONFIGURE OUTPUT "${SSF2T_PAGE_ICON_LIST}" CONTENT "${SSF2T_PAGE_ICONS}")
+set(SSF2T_PAGE_ICON_SOURCE "${CMAKE_BINARY_DIR}/generated/page_icon_data.cpp")
+add_custom_command(OUTPUT "${SSF2T_PAGE_ICON_SOURCE}"
+    COMMAND "${CMAKE_COMMAND}" -DINPUT_LIST=${SSF2T_PAGE_ICON_LIST} -DOUTPUT=${SSF2T_PAGE_ICON_SOURCE} -DSYMBOL=kPageIconFiles
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_files.cmake"
+    DEPENDS "${SSF2T_PAGE_ICON_LIST}" ${SSF2T_PAGE_ICONS} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_files.cmake"
+    COMMENT "Embedding the page icons")
+list(APPEND SSF2T_SOURCES src/launcher_page_icons.cpp "${SSF2T_PAGE_ICON_SOURCE}")
+set_source_files_properties(src/updater/third_party/miniz/miniz.c PROPERTIES COMPILE_OPTIONS "-w")
+set_property(SOURCE src/update_config.cpp src/updater/github_release.cpp src/updater/json.cpp src/updater/sha256.cpp
+    src/updater/update_controller.cpp src/updater/update_job.cpp src/updater/update_paths.cpp
+    src/updater/update_platform.cpp src/updater/update_ui.cpp src/updater/update_zip.cpp src/updater/version.cpp
+    APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra)
+if(WIN32)
+    # Resource 1 is the first icon in the executable: Explorer, and SDL's window class, use it.
+    enable_language(RC)
+    set(SSF2T_APP_RC "${CMAKE_CURRENT_BINARY_DIR}/ssf2t_hd_remix.rc")
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/ssf2t_hd_remix.rc.in" "${SSF2T_APP_RC}" @ONLY)
+    set_source_files_properties("${SSF2T_APP_RC}" PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons/app-icon.ico")
+    list(APPEND SSF2T_SOURCES "${SSF2T_APP_RC}")
+    list(APPEND SSF2T_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/ssf2t_hd_remix.manifest")
+    add_executable(ssf2t_hd_remix WIN32 ${SSF2T_SOURCES})
+elseif(ANDROID)
+    add_library(ssf2t_hd_remix SHARED ${SSF2T_SOURCES}
+        packaging/android/sdl_main.cpp packaging/android/touch_input.cpp)
+    set_source_files_properties("${REXGLUE_SHARE_DIR}/windowed_app_main_sdl.cpp" PROPERTIES
+        COMPILE_DEFINITIONS "main=ssf2t_rex_main;REXGLUE_ANDROID_APP_ID=\"ssf2t_hd_remix\"")
+    target_link_libraries(ssf2t_hd_remix PRIVATE android log)
+else()
+    add_executable(ssf2t_hd_remix ${SSF2T_SOURCES})
+endif()
+
+target_include_directories(ssf2t_hd_remix PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(ssf2t_hd_remix PRIVATE rex::runtime ${SSF2T_GUEST_IMAGES})
+ssf2t_check_guest_images(ssf2t_hd_remix)
+rexglue_configure_target(ssf2t_hd_remix GPU_PLUGINS xenos)
+target_link_libraries(ssf2t_hd_remix PRIVATE trg::launcher ${SSF2T_ONLINE_LIBS})
+option(SSF2T_GGPO_SYNCTEST "Enable the offline GGPO-Next SyncTest and EOS diagnostics (Windows or Android arm64)" OFF)
+if(SSF2T_GGPO_SYNCTEST)
+    if(NOT WIN32 AND NOT ANDROID)
+        message(FATAL_ERROR "SSF2T_GGPO_SYNCTEST requires Windows or Android")
+    endif()
+    # Use the same GGPO-Next release and patches/ggpo as the desktop (including the adjustable window).
+    find_package(GGPO 1.0.0 EXACT CONFIG REQUIRED COMPONENTS static)
+    target_link_libraries(ssf2t_hd_remix PRIVATE GGPO::static)
+    # Only the hook that drives GGPO (and, on Android, the touch driver's local-SyncTest P2 test device) needs the
+    # define; a target-wide one would recompile the whole game.
+    set_source_files_properties(src/netplay_hook.cpp packaging/android/touch_input.cpp
+                                PROPERTIES COMPILE_DEFINITIONS SSF2T_GGPO_SYNCTEST=1)
+endif()
+if(WIN32)
+    target_link_libraries(ssf2t_hd_remix PRIVATE shcore synchronization dxgi ws2_32)
+    foreach(_sdk_dll rexruntime rexruntimed rexruntimerd rexgpu-xenos rexgpu-xenosd rexgpu-xenosrd)
+        if(EXISTS "${SSF2T_SDK_DIR}/bin/${_sdk_dll}.dll")
+            set_property(TARGET ssf2t_hd_remix APPEND PROPERTY LINK_DEPENDS "${SSF2T_SDK_DIR}/bin/${_sdk_dll}.dll")
+        endif()
+    endforeach()
+else()
+    add_custom_command(TARGET ssf2t_hd_remix POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_hd_remix>"
+        VERBATIM
+    )
+    foreach(_sdk_lib rexruntime rexruntimed rexruntimerd rexgpu-xenos rexgpu-xenosd rexgpu-xenosrd)
+        if(EXISTS "${SSF2T_SDK_DIR}/lib/lib${_sdk_lib}.so")
+            set_property(TARGET ssf2t_hd_remix APPEND PROPERTY LINK_DEPENDS "${SSF2T_SDK_DIR}/lib/lib${_sdk_lib}.so")
+        endif()
+    endforeach()
+endif()
+
+# Every build checks that tools/rexglue holds the runtime and GPU plugin built from this branch's patches, and that
+# the copies next to the program are those; tools/build.ps1 rebuilds them when they are not.
+if(NOT ANDROID)
+if(WIN32)
+    find_program(SSF2T_WINDOWS_POWERSHELL NAMES powershell REQUIRED)
+    set(SSF2T_REXGLUE_CHECK "${CMAKE_COMMAND}" -E env --unset=PSModulePath
+        "${SSF2T_WINDOWS_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.ps1" -Check -Config $<CONFIG>)
+    set(SSF2T_REXGLUE_STAGED -Staged)
+else()
+    find_program(SSF2T_BASH bash REQUIRED)
+    set(SSF2T_REXGLUE_CHECK "${SSF2T_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.sh"
+        --check "${SSF2T_SDK_DIR}" --config $<CONFIG>)
+    set(SSF2T_REXGLUE_STAGED --staged)
+endif()
+get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT _multi_config AND NOT CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo|Release)$")
+    message(FATAL_ERROR "Set CMAKE_BUILD_TYPE to Debug, RelWithDebInfo or Release (tools/build.ps1 does)")
+endif()
+add_custom_target(ssf2t_rexglue_check COMMAND ${SSF2T_REXGLUE_CHECK} VERBATIM)
+add_dependencies(ssf2t_hd_remix ssf2t_rexglue_check)
+add_custom_target(ssf2t_rexglue_staging ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE:rex::gpu-xenos>"
+        "$<TARGET_FILE_DIR:ssf2t_hd_remix>"
+    COMMAND ${SSF2T_REXGLUE_CHECK} ${SSF2T_REXGLUE_STAGED} "$<TARGET_FILE_DIR:ssf2t_hd_remix>"
+    VERBATIM
+)
+add_dependencies(ssf2t_rexglue_staging ssf2t_hd_remix)
+endif()
+
+# ThinLTO in Release and RelWithDebInfo; Debug compiles at -O0, where LTO would optimize nothing.
+function(ssf2t_enable_thinlto target)
+    set(_lto "$<CONFIG:Release,RelWithDebInfo>")
+    if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
+        set(_link -flto=thin "$<$<CONFIG:Release>:-Wl,/opt:lldlto=3>"
+            "-Wl,/lldltocache:${CMAKE_BINARY_DIR}/lto-cache")
+    elseif(UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(_link -flto=thin -fuse-ld=lld "-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache")
+    else()
+        return()
+    endif()
+    target_compile_options(${target} PRIVATE "$<$<AND:${_lto},$<COMPILE_LANGUAGE:CXX>>:-flto=thin>")
+    target_link_options(${target} PRIVATE "$<${_lto}:${_link}>")
+endfunction()
+ssf2t_enable_thinlto(ssf2t_hd_remix)
+
+# tools/test.sh: every production source of the program, compiled and linked without the recompiled game images (their
+# symbols stay unresolved). Nothing runs it; it exists so the compile, the glibc versions and the library dependencies
+# of the real sources can be checked without a full build.
+if(UNIX AND NOT APPLE)
+    add_executable(ssf2t_linux_production_check EXCLUDE_FROM_ALL ${SSF2T_SOURCES})
+    target_include_directories(ssf2t_linux_production_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(ssf2t_linux_production_check PRIVATE
+        SSF2T_PORT_VERSION="${PROJECT_VERSION}"
+        SSF2T_TRG_VERSION="${SSF2T_TRG_VERSION}"
+        SSF2T_BUILD_CONFIG="$<CONFIG>")
+    target_link_libraries(ssf2t_linux_production_check PRIVATE rex::runtime trg::launcher ${SSF2T_ONLINE_LIBS})
+    target_link_options(ssf2t_linux_production_check PRIVATE -Wl,--unresolved-symbols=ignore-all)
+    set_target_properties(ssf2t_linux_production_check PROPERTIES INSTALL_RPATH "$ORIGIN" BUILD_WITH_INSTALL_RPATH ON)
+    add_custom_command(TARGET ssf2t_linux_production_check POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_linux_production_check>"
+        VERBATIM
+    )
+endif()
+
+# The update helper runs from the temporary update workspace, away from the installation, so it keeps its runtime
+# inside the executable. Release packages ship the MSYS2 CLANG64 build of these sources (tools/build-updater.ps1).
+if(WIN32)
+    add_executable(trg-updater WIN32
+        src/updater/helper_main.cpp
+        src/updater/install_transaction.cpp
+        src/updater/sha256.cpp
+        src/updater/update_job.cpp
+        src/updater/update_paths.cpp
+        src/updater/update_platform.cpp
+    )
+    target_include_directories(trg-updater PRIVATE src)
+    target_link_libraries(trg-updater PRIVATE shell32)
+    target_link_options(trg-updater PRIVATE -static)
+    set_property(TARGET trg-updater PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    target_compile_options(trg-updater PRIVATE -Wall -Wextra)
+    add_dependencies(ssf2t_hd_remix trg-updater)
+endif()
+target_compile_definitions(ssf2t_hd_remix PRIVATE
+    SSF2T_PORT_VERSION="${PROJECT_VERSION}"
+    SSF2T_TRG_VERSION="${SSF2T_TRG_VERSION}"
+    SSF2T_BUILD_CONFIG="$<CONFIG>")
+
+# Headless regression tests of the patched runtime, not part of the default build (tools/test.ps1):
+#   cmake --build <dir> --target ssf2t_runtime_tests
+add_custom_target(ssf2t_runtime_tests)
+foreach(_test physical_heap_stress title_thread_shutdown_tests)
+    set(_name ssf2t_${_test})
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/${_test}.cpp)
+    target_link_libraries(${_name} PRIVATE rex::runtime)
+    add_custom_command(TARGET ${_name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:${_name}>"
+        VERBATIM
+    )
+    if(NOT WIN32)
+        set_target_properties(${_name} PROPERTIES BUILD_RPATH "$ORIGIN")
+    endif()
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+
+add_executable(ssf2t_window_placement_tests EXCLUDE_FROM_ALL tests/window_placement_tests.cpp)
+target_include_directories(ssf2t_window_placement_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_window_placement_tests)
+
+add_executable(ssf2t_akuma_setting_tests EXCLUDE_FROM_ALL tests/akuma_setting_tests.cpp
+    src/character/akuma_select.cpp src/character/akuma_portrait.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_akuma_setting_tests PRIVATE src "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
+add_dependencies(ssf2t_runtime_tests ssf2t_akuma_setting_tests)
+
+add_executable(ssf2t_akuma_bug_fixes_tests EXCLUDE_FROM_ALL tests/akuma_bug_fixes_tests.cpp)
+target_include_directories(ssf2t_akuma_bug_fixes_tests PRIVATE src)
+target_compile_definitions(ssf2t_akuma_bug_fixes_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_akuma_bug_fixes_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_akuma_bug_fixes_tests)
+
+add_executable(ssf2t_ultra_portraits_tests EXCLUDE_FROM_ALL tests/ultra_portraits_tests.cpp
+    src/character/ultra_portraits.cpp src/character/akuma_portrait.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_ultra_portraits_tests PRIVATE src "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
+add_dependencies(ssf2t_runtime_tests ssf2t_ultra_portraits_tests)
+
+add_executable(ssf2t_fighter_identity_tests EXCLUDE_FROM_ALL tests/fighter_identity_tests.cpp
+    src/character/fighter_identity.cpp)
+target_include_directories(ssf2t_fighter_identity_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_fighter_identity_tests)
+
+add_executable(ssf2t_ultra_navigation_tests EXCLUDE_FROM_ALL tests/ultra_navigation_tests.cpp
+    src/character/ultra_navigation.cpp src/character/fighter_identity.cpp)
+target_include_directories(ssf2t_ultra_navigation_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_ultra_navigation_tests)
+
+add_executable(ssf2t_local_join_select_tests EXCLUDE_FROM_ALL tests/local_join_select_tests.cpp
+    src/character/ultra_navigation.cpp src/character/fighter_identity.cpp)
+target_include_directories(ssf2t_local_join_select_tests PRIVATE src)
+target_compile_definitions(ssf2t_local_join_select_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_local_join_select_tests)
+
+add_executable(ssf2t_violent_ken_tests EXCLUDE_FROM_ALL tests/violent_ken_tests.cpp
+    src/character/ultra_navigation.cpp src/character/fighter_identity.cpp src/character/evil_ryu_moves.cpp
+    src/character/evil_ryu_actions.cpp src/character/evil_ryu_sprites.cpp src/character/evil_ryu_palette.cpp
+    src/character/violent_ken_actions.cpp src/character/violent_ken_data.cpp src/character/violent_ken_moves.cpp
+    src/online/secret_characters.cpp)
+target_include_directories(ssf2t_violent_ken_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_violent_ken_tests)
+
+# Secret characters online: the negotiation rule, the Character Select gating, the rollback-saved host selection and
+# the validation of a selection. Headless.
+add_executable(ssf2t_secret_select_tests EXCLUDE_FROM_ALL tests/secret_select_tests.cpp
+    src/character/ultra_navigation.cpp src/character/fighter_identity.cpp src/character/evil_ryu_moves.cpp
+    src/online/secret_characters.cpp)
+target_include_directories(ssf2t_secret_select_tests PRIVATE src)
+target_compile_options(ssf2t_secret_select_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_secret_select_tests)
+
+add_executable(ssf2t_evil_ryu_assets_tests EXCLUDE_FROM_ALL tests/evil_ryu_assets_tests.cpp
+    src/character/evil_ryu_assets.cpp)
+target_include_directories(ssf2t_evil_ryu_assets_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_assets_tests)
+
+add_executable(ssf2t_evil_ryu_palette_tests EXCLUDE_FROM_ALL tests/evil_ryu_palette_tests.cpp
+    src/character/evil_ryu_palette.cpp)
+target_include_directories(ssf2t_evil_ryu_palette_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_palette_tests)
+
+add_executable(ssf2t_evil_ryu_actions_tests EXCLUDE_FROM_ALL tests/evil_ryu_actions_tests.cpp
+    src/character/evil_ryu_actions.cpp src/character/evil_ryu_sprites.cpp)
+target_include_directories(ssf2t_evil_ryu_actions_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_actions_tests)
+
+add_executable(ssf2t_evil_ryu_moves_tests EXCLUDE_FROM_ALL tests/evil_ryu_moves_tests.cpp
+    src/character/evil_ryu_moves.cpp)
+target_include_directories(ssf2t_evil_ryu_moves_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_moves_tests)
+
+add_executable(ssf2t_evil_ryu_hud_tests EXCLUDE_FROM_ALL tests/evil_ryu_hud_tests.cpp
+    src/character/evil_ryu_sprites.cpp src/character/fighter_identity.cpp)
+target_include_directories(ssf2t_evil_ryu_hud_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_hud_tests)
+
+add_executable(ssf2t_debug_hotkeys_removed_tests EXCLUDE_FROM_ALL tests/debug_hotkeys_removed_tests.cpp)
+target_include_directories(ssf2t_debug_hotkeys_removed_tests PRIVATE src)
+target_compile_definitions(ssf2t_debug_hotkeys_removed_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_debug_hotkeys_removed_tests)
+
+add_executable(ssf2t_console_removed_tests EXCLUDE_FROM_ALL tests/console_removed_tests.cpp)
+target_include_directories(ssf2t_console_removed_tests PRIVATE src)
+target_compile_definitions(ssf2t_console_removed_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_console_removed_tests)
+
+add_executable(ssf2t_skip_intro_tests EXCLUDE_FROM_ALL tests/skip_intro_tests.cpp
+    src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_skip_intro_tests PRIVATE src)
+target_compile_definitions(ssf2t_skip_intro_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_skip_intro_tests)
+
+add_executable(ssf2t_versus_cpu_tests EXCLUDE_FROM_ALL tests/versus_cpu_tests.cpp
+    src/character/cpu_marker.cpp src/character/akuma_portrait.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_versus_cpu_tests PRIVATE src)
+target_compile_definitions(ssf2t_versus_cpu_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_versus_cpu_tests)
+
+add_executable(ssf2t_character_moves_tests EXCLUDE_FROM_ALL tests/character_moves_tests.cpp
+    src/character/character_moves.cpp src/character/ultra_ending.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_character_moves_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_character_moves_tests)
+
+add_executable(ssf2t_character_packages_tests EXCLUDE_FROM_ALL tests/character_packages_tests.cpp
+    src/character/character_packages.cpp src/updater/sha256.cpp src/updater/update_paths.cpp)
+target_include_directories(ssf2t_character_packages_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_character_packages_tests)
+
+add_executable(ssf2t_ultra_ending_tests EXCLUDE_FROM_ALL tests/ultra_ending_tests.cpp
+    src/character/character_moves.cpp src/character/ultra_ending.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_ultra_ending_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_ultra_ending_tests)
+
+add_executable(ssf2t_roster_cells_tests EXCLUDE_FROM_ALL tests/roster_cells_tests.cpp)
+target_include_directories(ssf2t_roster_cells_tests PRIVATE src)
+target_compile_definitions(ssf2t_roster_cells_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_roster_cells_tests)
+
+add_executable(ssf2t_ultra_select_presentation_tests EXCLUDE_FROM_ALL tests/ultra_select_presentation_tests.cpp
+    src/character/ultra_navigation.cpp src/character/fighter_identity.cpp)
+target_include_directories(ssf2t_ultra_select_presentation_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_ultra_select_presentation_tests)
+
+add_executable(ssf2t_evil_ryu_audio_tests EXCLUDE_FROM_ALL tests/evil_ryu_audio_tests.cpp
+    src/character/evil_ryu_audio.cpp)
+target_include_directories(ssf2t_evil_ryu_audio_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_audio_tests)
+
+add_executable(ssf2t_violent_ken_audio_tests EXCLUDE_FROM_ALL tests/violent_ken_audio_tests.cpp
+    src/character/evil_ryu_audio.cpp src/character/violent_ken_audio.cpp)
+target_include_directories(ssf2t_violent_ken_audio_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_violent_ken_audio_tests)
+
+add_executable(ssf2t_evil_ryu_results_tests EXCLUDE_FROM_ALL tests/evil_ryu_results_tests.cpp
+    src/character/evil_ryu_results.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_evil_ryu_results_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_results_tests)
+
+add_executable(ssf2t_evil_ryu_fingerprint_tests EXCLUDE_FROM_ALL tests/evil_ryu_fingerprint_tests.cpp)
+target_include_directories(ssf2t_evil_ryu_fingerprint_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_evil_ryu_fingerprint_tests)
+
+# Launcher and window behaviour that needs no window: keyboard remapping, Escape not quitting, per-monitor DPI
+# helpers, the input-aware cursor and the window title.
+foreach(_test keyboard launcher_quit launcher_gamepad dpi window_host player_name)
+    set(_name ssf2t_${_test}_tests)
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/${_test}_tests.cpp)
+    target_include_directories(${_name} PRIVATE src)
+    target_include_directories(${_name} SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
+    target_compile_definitions(${_name} PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+target_sources(ssf2t_keyboard_tests PRIVATE
+    src/localization/game_text.cpp src/localization/pt_br_game_text.cpp ${SSF2T_UI_TRANSLATIONS} src/localization/ui_text.cpp)
+
+add_executable(ssf2t_online_bracket_ranked_tests EXCLUDE_FROM_ALL tests/online_bracket_ranked_tests.cpp)
+target_include_directories(ssf2t_online_bracket_ranked_tests PRIVATE src)
+target_compile_options(ssf2t_online_bracket_ranked_tests PRIVATE -UNDEBUG)
+add_dependencies(ssf2t_runtime_tests ssf2t_online_bracket_ranked_tests)
+
+add_executable(ssf2t_menu_text_tests EXCLUDE_FROM_ALL tests/menu_text_tests.cpp)
+target_include_directories(ssf2t_menu_text_tests PRIVATE src)
+target_compile_definitions(ssf2t_menu_text_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_menu_text_tests)
+
+# pt-BR localization: registration, the translated tables against the real game string tables and fonts. Headless.
+add_executable(ssf2t_localization_tests EXCLUDE_FROM_ALL tests/localization_tests.cpp
+    src/localization/arcade_quotes.cpp src/localization/arcade_quotes_patch.cpp
+    src/localization/baked_texture.cpp src/localization/pt_br_baked_textures.cpp
+    src/localization/game_text.cpp src/localization/pt_br_game_text.cpp
+    src/localization/ui_text.cpp ${SSF2T_UI_TRANSLATIONS}
+    src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_localization_tests PRIVATE src)
+target_compile_definitions(ssf2t_localization_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_localization_tests)
+
+add_executable(ssf2t_launcher_settings_tests EXCLUDE_FROM_ALL tests/launcher_settings_tests.cpp)
+target_include_directories(ssf2t_launcher_settings_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_launcher_settings_tests)
+
+# Launcher visual contracts: page order and icons, sidebar fit, layout constants of the patched TRG Launcher. Headless.
+add_executable(ssf2t_launcher_visual_tests EXCLUDE_FROM_ALL tests/launcher_visual_tests.cpp
+    src/launcher_page_icons.cpp "${SSF2T_PAGE_ICON_SOURCE}")
+target_include_directories(ssf2t_launcher_visual_tests PRIVATE src "${CMAKE_CURRENT_SOURCE_DIR}" "${_trg_patched_dir}/include")
+target_compile_definitions(ssf2t_launcher_visual_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    SSF2T_TRG_PATCHED_DIR="${_trg_patched_dir}")
+add_dependencies(ssf2t_runtime_tests ssf2t_launcher_visual_tests)
+
+add_executable(ssf2t_fight_area_tests EXCLUDE_FROM_ALL tests/fight_area_tests.cpp)
+target_include_directories(ssf2t_fight_area_tests PRIVATE src)
+target_compile_definitions(ssf2t_fight_area_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_fight_area_tests)
+
+# Graphics card setting: values, persistence, registration and, on Windows, the DXGI adapter order. Headless.
+add_executable(ssf2t_graphics_adapter_tests EXCLUDE_FROM_ALL tests/graphics_adapter_tests.cpp src/graphics_adapters.cpp)
+target_include_directories(ssf2t_graphics_adapter_tests PRIVATE src)
+target_include_directories(ssf2t_graphics_adapter_tests SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
+target_link_libraries(ssf2t_graphics_adapter_tests PRIVATE trg::launcher)
+if(WIN32)
+    target_link_libraries(ssf2t_graphics_adapter_tests PRIVATE dxgi d3d12)
+else()
+    target_link_libraries(ssf2t_graphics_adapter_tests PRIVATE ${CMAKE_DL_LIBS})
+    add_library(ssf2t_fake_vulkan SHARED EXCLUDE_FROM_ALL tests/fake_vulkan_driver.cpp)
+    target_include_directories(ssf2t_fake_vulkan SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include")
+    add_dependencies(ssf2t_graphics_adapter_tests ssf2t_fake_vulkan)
+    target_compile_definitions(ssf2t_graphics_adapter_tests PRIVATE SSF2T_FAKE_VULKAN_LIBRARY="$<TARGET_FILE:ssf2t_fake_vulkan>")
+endif()
+target_compile_definitions(ssf2t_graphics_adapter_tests PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_dependencies(ssf2t_runtime_tests ssf2t_graphics_adapter_tests)
+
+# Infinite Time: the setting, the F10 toggle, the notice and the timer hook decision. Headless.
+add_executable(ssf2t_infinite_time_tests EXCLUDE_FROM_ALL tests/infinite_time_tests.cpp
+    src/updater/sha256.cpp src/updater/update_paths.cpp)
+target_include_directories(ssf2t_infinite_time_tests PRIVATE src)
+target_link_libraries(ssf2t_infinite_time_tests PRIVATE trg::launcher)
+target_compile_definitions(ssf2t_infinite_time_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_infinite_time_tests)
+
+# The Netplay Determinism Test setting: default, launcher wiring and persisted value. Headless.
+add_executable(ssf2t_netplay_setting_tests EXCLUDE_FROM_ALL tests/netplay_setting_tests.cpp)
+target_include_directories(ssf2t_netplay_setting_tests PRIVATE src)
+target_link_libraries(ssf2t_netplay_setting_tests PRIVATE trg::launcher)
+target_compile_definitions(ssf2t_netplay_setting_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_netplay_setting_tests)
+
+# Netplay foundation: packets, rollback core, session, UDP loopback and the guest bindings. Headless; the UDP test
+# binds 127.0.0.1 only.
+foreach(_test packet rollback session guest input state online_game_socket)
+    set(_name ssf2t_netplay_${_test}_tests)
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/netplay_${_test}_tests.cpp ${SSF2T_NETPLAY_SOURCES})
+    target_include_directories(${_name} PRIVATE src tests)
+    target_compile_definitions(${_name} PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(${_name} PRIVATE -Wall -Wextra)
+    if(WIN32)
+        target_link_libraries(${_name} PRIVATE ws2_32)
+    endif()
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+
+# Online play: protocol, identity and instance isolation, the service state machine over a scripted channel, and the
+# settings wiring. Headless; nothing opens a window. The integration test skips unless SSF2T_LOBBY_TEST_URL names a
+# lobby server (node server/ssf2t-lobby/local/server.js).
+foreach(_test protocol identity service rendezvous connection integration)
+    set(_name ssf2t_online_${_test}_tests)
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/online_${_test}_tests.cpp ${SSF2T_ONLINE_SOURCES})
+    target_include_directories(${_name} PRIVATE src tests)
+    target_compile_options(${_name} PRIVATE -Wall -Wextra)
+    target_link_libraries(${_name} PRIVATE ${SSF2T_ONLINE_LIBS})
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+
+# Bug reports: the log scrubber, the report and its preview, My reports and the service calls over a scripted channel.
+# Headless; nothing opens a window.
+foreach(_test log_scrubber bug_report)
+    set(_name ssf2t_${_test}_tests)
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/${_test}_tests.cpp ${SSF2T_ONLINE_SOURCES})
+    target_include_directories(${_name} PRIVATE src tests)
+    target_compile_definitions(${_name} PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(${_name} PRIVATE -Wall -Wextra)
+    target_link_libraries(${_name} PRIVATE ${SSF2T_ONLINE_LIBS})
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+
+# Online fight telemetry: the reporter, the guest reads on both images, the service queue and the wire message. Headless.
+add_executable(ssf2t_fight_telemetry_tests EXCLUDE_FROM_ALL tests/fight_telemetry_tests.cpp ${SSF2T_ONLINE_SOURCES})
+target_include_directories(ssf2t_fight_telemetry_tests PRIVATE src tests)
+target_compile_definitions(ssf2t_fight_telemetry_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_fight_telemetry_tests PRIVATE -Wall -Wextra)
+target_link_libraries(ssf2t_fight_telemetry_tests PRIVATE ${SSF2T_ONLINE_LIBS})
+add_dependencies(ssf2t_runtime_tests ssf2t_fight_telemetry_tests)
+
+if(NOT WIN32)
+    add_executable(ssf2t_online_websocket_tls_tests EXCLUDE_FROM_ALL tests/online_websocket_tls_tests.cpp ${SSF2T_ONLINE_SOURCES})
+    target_include_directories(ssf2t_online_websocket_tls_tests PRIVATE src tests)
+    target_compile_definitions(ssf2t_online_websocket_tls_tests PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_options(ssf2t_online_websocket_tls_tests PRIVATE -Wall -Wextra)
+    target_link_libraries(ssf2t_online_websocket_tls_tests PRIVATE ${SSF2T_ONLINE_LIBS})
+    add_dependencies(ssf2t_runtime_tests ssf2t_online_websocket_tls_tests)
+endif()
+
+add_executable(ssf2t_online_setting_tests EXCLUDE_FROM_ALL tests/online_setting_tests.cpp)
+target_include_directories(ssf2t_online_setting_tests PRIVATE src)
+target_link_libraries(ssf2t_online_setting_tests PRIVATE trg::launcher)
+target_compile_definitions(ssf2t_online_setting_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_online_setting_tests)
+
+add_executable(ssf2t_player_match_tests EXCLUDE_FROM_ALL tests/player_match_tests.cpp src/player_match.cpp
+    src/player_match_net.cpp src/online/protocol.cpp src/updater/json.cpp)
+target_include_directories(ssf2t_player_match_tests PRIVATE src)
+target_compile_options(ssf2t_player_match_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_player_match_tests)
+
+add_executable(ssf2t_guest_ui_tests EXCLUDE_FROM_ALL tests/guest_ui_tests.cpp)
+target_include_directories(ssf2t_guest_ui_tests PRIVATE src)
+target_compile_definitions(ssf2t_guest_ui_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_guest_ui_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_guest_ui_tests)
+
+add_executable(ssf2t_player_match_lobby_tests EXCLUDE_FROM_ALL tests/player_match_lobby_tests.cpp
+    src/player_match_lobby.cpp)
+target_include_directories(ssf2t_player_match_lobby_tests PRIVATE src)
+target_compile_definitions(ssf2t_player_match_lobby_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_player_match_lobby_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_player_match_lobby_tests)
+
+add_executable(ssf2t_online_menu_tests EXCLUDE_FROM_ALL tests/online_menu_tests.cpp src/online_menu.cpp
+    src/player_match.cpp src/player_match_net.cpp src/online/protocol.cpp src/updater/json.cpp)
+target_include_directories(ssf2t_online_menu_tests PRIVATE src)
+target_compile_definitions(ssf2t_online_menu_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_online_menu_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_online_menu_tests)
+
+add_executable(ssf2t_player_match_net_tests EXCLUDE_FROM_ALL tests/player_match_net_tests.cpp src/player_match.cpp
+    src/player_match_net.cpp src/netplay/lobby_mux.cpp src/netplay/udp_transport.cpp src/online/protocol.cpp
+    src/updater/json.cpp)
+target_include_directories(ssf2t_player_match_net_tests PRIVATE src)
+target_compile_definitions(ssf2t_player_match_net_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_player_match_net_tests PRIVATE -Wall -Wextra)
+if(WIN32)
+    target_link_libraries(ssf2t_player_match_net_tests PRIVATE ws2_32)
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_player_match_net_tests)
+
+add_executable(ssf2t_friend_field_tests EXCLUDE_FROM_ALL tests/friend_field_tests.cpp src/friend_code_field.cpp
+    src/online/protocol.cpp src/updater/json.cpp)
+target_include_directories(ssf2t_friend_field_tests PRIVATE src tests)
+target_link_libraries(ssf2t_friend_field_tests PRIVATE trg::launcher)
+add_dependencies(ssf2t_runtime_tests ssf2t_friend_field_tests)
+
+if(WIN32)
+    add_executable(ssf2t_clipboard_tests EXCLUDE_FROM_ALL tests/clipboard_tests.cpp src/clipboard_win32.cpp
+        src/online/protocol.cpp src/updater/json.cpp)
+    target_include_directories(ssf2t_clipboard_tests PRIVATE src tests)
+    target_sources(ssf2t_friend_field_tests PRIVATE src/clipboard_win32.cpp)
+    add_dependencies(ssf2t_runtime_tests ssf2t_clipboard_tests)
+endif()
+
+add_executable(ssf2t_achievement_tests EXCLUDE_FROM_ALL tests/achievement_tests.cpp)
+target_include_directories(ssf2t_achievement_tests PRIVATE src "${SSF2T_SDK_DIR}/include")
+target_compile_definitions(ssf2t_achievement_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_achievement_tests)
+
+add_executable(ssf2t_game_files_tests EXCLUDE_FROM_ALL tests/game_files_tests.cpp src/game_files.cpp src/stfs.cpp src/updater/sha256.cpp src/updater/update_paths.cpp
+    src/localization/game_text.cpp src/localization/pt_br_game_text.cpp ${SSF2T_UI_TRANSLATIONS} src/localization/ui_text.cpp)
+target_include_directories(ssf2t_game_files_tests PRIVATE src)
+target_compile_definitions(ssf2t_game_files_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_game_files_tests)
+
+# Reads the game's achievements through a runtime without graphics; skips without game\extracted.
+add_executable(ssf2t_achievement_metadata_tests EXCLUDE_FROM_ALL tests/achievement_metadata_tests.cpp src/launcher_achievements.cpp)
+target_include_directories(ssf2t_achievement_metadata_tests PRIVATE src)
+target_compile_definitions(ssf2t_achievement_metadata_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(ssf2t_achievement_metadata_tests PRIVATE rex::runtime)
+add_custom_command(TARGET ssf2t_achievement_metadata_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_achievement_metadata_tests>"
+    VERBATIM
+)
+if(NOT WIN32)
+    set_target_properties(ssf2t_achievement_metadata_tests PROPERTIES BUILD_RPATH "$ORIGIN")
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_achievement_metadata_tests)
+
+# Runtime patch tests: the patched logic modeled in isolation, and the patch text checked for the changes it must make.
+find_package(Threads REQUIRED)
+foreach(_test guest_clock d3d12_transfer_short_circuit d3d12_sampler_memo shared_memory_fast_path
+        gpu_draw_state_memo d3d12_async_submission gpu_register_wake gpu_fence_wait)
+    set(_name ssf2t_${_test}_tests)
+    add_executable(${_name} EXCLUDE_FROM_ALL tests/${_test}_tests.cpp)
+    target_include_directories(${_name} PRIVATE src)
+    target_compile_definitions(${_name} PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(${_name} PRIVATE Threads::Threads)
+    ssf2t_enable_thinlto(${_name})
+    add_dependencies(ssf2t_runtime_tests ${_name})
+endforeach()
+if(WIN32)
+    target_link_libraries(ssf2t_gpu_fence_wait_tests PRIVATE synchronization)
+endif()
+
+# Updater logic without the runtime: versions, release JSON, SHA-256, ZIP safety, staging, jobs and rollback.
+add_executable(ssf2t_update_tests EXCLUDE_FROM_ALL
+    tests/update_tests.cpp
+    src/updater/github_release.cpp
+    src/updater/install_transaction.cpp
+    src/updater/json.cpp
+    src/updater/sha256.cpp
+    src/updater/update_job.cpp
+    src/updater/update_paths.cpp
+    src/updater/update_platform.cpp
+    src/updater/update_zip.cpp
+    src/updater/version.cpp
+    src/updater/third_party/miniz/miniz.c
+)
+target_include_directories(ssf2t_update_tests PRIVATE src)
+target_compile_definitions(ssf2t_update_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_update_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_update_tests)
+if(WIN32)
+    target_link_libraries(ssf2t_update_tests PRIVATE shell32)
+
+    add_executable(ssf2t_update_restart_marker WIN32 EXCLUDE_FROM_ALL tests/update_restart_marker.cpp)
+    target_link_options(ssf2t_update_restart_marker PRIVATE -static)
+    target_compile_options(ssf2t_update_restart_marker PRIVATE -Wall -Wextra)
+
+    add_executable(ssf2t_update_helper_tests EXCLUDE_FROM_ALL tests/update_helper_tests.cpp)
+    target_link_libraries(ssf2t_update_helper_tests PRIVATE shell32)
+    target_compile_options(ssf2t_update_helper_tests PRIVATE -Wall -Wextra)
+    target_compile_definitions(ssf2t_update_helper_tests PRIVATE
+        SSF2T_UPDATER_EXE="$<TARGET_FILE:trg-updater>"
+        SSF2T_RESTART_MARKER_EXE="$<TARGET_FILE:ssf2t_update_restart_marker>")
+    add_dependencies(ssf2t_update_helper_tests trg-updater ssf2t_update_restart_marker)
+    add_dependencies(ssf2t_runtime_tests ssf2t_update_helper_tests)
+endif()
+
+# The runtime reads its cvars from <exe dir>/ssf2t_hd_remix.toml.
+add_custom_command(TARGET ssf2t_hd_remix POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/config/ssf2t_hd_remix.toml"
+        "$<TARGET_FILE_DIR:ssf2t_hd_remix>"
+    VERBATIM
+)
+
+add_custom_command(TARGET ssf2t_hd_remix POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:ssf2t_hd_remix>/assets/launcher"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/launcher/header-art.png"
+        "$<TARGET_FILE_DIR:ssf2t_hd_remix>/assets/launcher/header-art.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/launcher/sponsor-heart.png"
+        "$<TARGET_FILE_DIR:ssf2t_hd_remix>/assets/launcher/sponsor-heart.png"
+    VERBATIM
+)
+
+# Runs on every build, so the runtime folder always holds exactly the packages this source names.
+add_custom_target(ssf2t_character_packages ALL
+    COMMAND ${CMAKE_COMMAND}
+        "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/assets/characters"
+        "-DDEST=$<TARGET_FILE_DIR:ssf2t_hd_remix>/assets/characters"
+        "-DTABLE=${CMAKE_CURRENT_SOURCE_DIR}/src/character/character_packages.h"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_character_packages.cmake"
+    VERBATIM
+)
+
+# Logging, crash report and diagnostics tests, not part of the default build (tools/test.ps1):
+#   cmake --build <dir> --target ssf2t_runtime_tests
+add_executable(ssf2t_relaunch_tests EXCLUDE_FROM_ALL tests/relaunch_tests.cpp)
+target_include_directories(ssf2t_relaunch_tests PRIVATE src)
+target_compile_definitions(ssf2t_relaunch_tests PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_dependencies(ssf2t_runtime_tests ssf2t_relaunch_tests)
+
+add_executable(ssf2t_user_data_tests EXCLUDE_FROM_ALL tests/user_data_tests.cpp src/user_data.cpp)
+target_include_directories(ssf2t_user_data_tests PRIVATE src)
+target_compile_definitions(ssf2t_user_data_tests PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_dependencies(ssf2t_runtime_tests ssf2t_user_data_tests)
+
+add_executable(ssf2t_file_dialog_tests EXCLUDE_FROM_ALL tests/file_dialog_tests.cpp "${_trg_patched_dir}/src/file_dialog.cpp")
+target_include_directories(ssf2t_file_dialog_tests PRIVATE "${_trg_patched_dir}/include")
+add_dependencies(ssf2t_runtime_tests ssf2t_file_dialog_tests)
+
+add_executable(ssf2t_log_path_tests EXCLUDE_FROM_ALL tests/log_path_tests.cpp src/log_path.cpp)
+target_include_directories(ssf2t_log_path_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_log_path_tests)
+
+add_executable(ssf2t_lifecycle_tests EXCLUDE_FROM_ALL tests/lifecycle_tests.cpp)
+target_include_directories(ssf2t_lifecycle_tests PRIVATE src)
+target_compile_definitions(ssf2t_lifecycle_tests PRIVATE SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src")
+add_dependencies(ssf2t_runtime_tests ssf2t_lifecycle_tests)
+
+add_executable(ssf2t_diagnostics_tests EXCLUDE_FROM_ALL tests/diagnostics_tests.cpp src/diagnostics.cpp)
+target_include_directories(ssf2t_diagnostics_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_diagnostics_tests)
+
+add_executable(ssf2t_crash_report_tests EXCLUDE_FROM_ALL tests/crash_report_tests.cpp src/crash_report.cpp)
+target_include_directories(ssf2t_crash_report_tests PRIVATE src)
+target_compile_definitions(ssf2t_crash_report_tests PRIVATE
+    SSF2T_PORT_VERSION="${PROJECT_VERSION}"
+    SSF2T_BUILD_CONFIG="RelWithDebInfo")
+if(WIN32)
+    target_link_libraries(ssf2t_crash_report_tests PRIVATE shell32)
+else()
+    target_link_libraries(ssf2t_crash_report_tests PRIVATE ${CMAKE_DL_LIBS})
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_crash_report_tests)
+
+add_executable(ssf2t_active_log_tests EXCLUDE_FROM_ALL tests/active_log_tests.cpp src/active_log.cpp src/log_filter.cpp)
+target_include_directories(ssf2t_active_log_tests PRIVATE src)
+target_include_directories(ssf2t_active_log_tests SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include")
+target_link_libraries(ssf2t_active_log_tests PRIVATE rex::runtime)
+add_custom_command(TARGET ssf2t_active_log_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_active_log_tests>"
+    VERBATIM
+)
+if(NOT WIN32)
+    set_target_properties(ssf2t_active_log_tests PROPERTIES BUILD_RPATH "$ORIGIN")
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_active_log_tests)
+
+# Detailed logging, the Minimal log filter and the session log handoff.
+add_executable(ssf2t_log_filter_tests EXCLUDE_FROM_ALL
+    tests/log_filter_tests.cpp
+    src/active_log.cpp
+    src/crash_report.cpp
+    src/log_filter.cpp
+    src/session_log.cpp
+)
+target_include_directories(ssf2t_log_filter_tests PRIVATE src)
+target_include_directories(ssf2t_log_filter_tests SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include")
+target_compile_definitions(ssf2t_log_filter_tests PRIVATE
+    SSF2T_SRC_DIR="${CMAKE_CURRENT_SOURCE_DIR}/src"
+    SSF2T_PORT_VERSION="${PROJECT_VERSION}"
+    SSF2T_BUILD_CONFIG="RelWithDebInfo")
+target_link_libraries(ssf2t_log_filter_tests PRIVATE rex::runtime)
+if(WIN32)
+    target_link_libraries(ssf2t_log_filter_tests PRIVATE shell32)
+else()
+    target_link_libraries(ssf2t_log_filter_tests PRIVATE ${CMAKE_DL_LIBS})
+endif()
+add_custom_command(TARGET ssf2t_log_filter_tests POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_log_filter_tests>"
+    VERBATIM
+)
+if(NOT WIN32)
+    set_target_properties(ssf2t_log_filter_tests PROPERTIES BUILD_RPATH "$ORIGIN")
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_log_filter_tests)
+
+# Both recompiled game images are in the one executable and the build keeps them current. Static, headless.
+add_executable(ssf2t_guest_build_tests EXCLUDE_FROM_ALL tests/guest_build_tests.cpp)
+target_compile_definitions(ssf2t_guest_build_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_guest_build_tests)
+
+# Both game images have the same features: every per-build table and hook has its counterpart, and against the real
+# images in gamenalysis every address pair names the same code or data and every fingerprint matches its own image.
+add_executable(ssf2t_guest_parity_tests EXCLUDE_FROM_ALL tests/guest_parity_tests.cpp src/updater/sha256.cpp
+    src/updater/update_paths.cpp)
+target_include_directories(ssf2t_guest_parity_tests PRIVATE src)
+target_compile_definitions(ssf2t_guest_parity_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_guest_parity_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_guest_parity_tests)
+
+# Every wire format is byte-identical on every platform and to the online service: tests/wire-vectors.txt.
+set(_wire_sources ${SSF2T_NETPLAY_SOURCES})
+foreach(_online_source IN LISTS SSF2T_ONLINE_SOURCES)
+    if(NOT _online_source IN_LIST _wire_sources)
+        list(APPEND _wire_sources ${_online_source})
+    endif()
+endforeach()
+add_executable(ssf2t_wire_parity_tests EXCLUDE_FROM_ALL tests/wire_parity_tests.cpp ${_wire_sources})
+target_include_directories(ssf2t_wire_parity_tests PRIVATE src)
+target_compile_definitions(ssf2t_wire_parity_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_wire_parity_tests PRIVATE -Wall -Wextra)
+target_link_libraries(ssf2t_wire_parity_tests PRIVATE ${SSF2T_ONLINE_LIBS})
+add_dependencies(ssf2t_runtime_tests ssf2t_wire_parity_tests)
+
+# Windows and Linux offer the same features: platform pairs, build lists, packaging and version. Static.
+add_executable(ssf2t_platform_parity_tests EXCLUDE_FROM_ALL tests/platform_parity_tests.cpp)
+target_compile_definitions(ssf2t_platform_parity_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_platform_parity_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_platform_parity_tests)
+
+# Every supported game build and platform exposes the same features (src/feature_parity.h). Static, headless.
+add_executable(ssf2t_global_feature_parity_tests EXCLUDE_FROM_ALL tests/global_feature_parity_tests.cpp)
+target_include_directories(ssf2t_global_feature_parity_tests PRIVATE src tests)
+target_compile_definitions(ssf2t_global_feature_parity_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_options(ssf2t_global_feature_parity_tests PRIVATE -Wall -Wextra)
+add_dependencies(ssf2t_runtime_tests ssf2t_global_feature_parity_tests)
+
+# A development build without the Title Update image: the base game alone is ready, a Title Update never is.
+add_executable(ssf2t_game_files_base_only_tests EXCLUDE_FROM_ALL tests/game_files_base_only_tests.cpp src/game_files.cpp src/stfs.cpp src/updater/sha256.cpp src/updater/update_paths.cpp
+    src/localization/game_text.cpp src/localization/pt_br_game_text.cpp ${SSF2T_UI_TRANSLATIONS} src/localization/ui_text.cpp)
+target_include_directories(ssf2t_game_files_base_only_tests PRIVATE src)
+target_compile_definitions(ssf2t_game_files_base_only_tests PRIVATE SSF2T_TITLE_UPDATE_IMAGE=0
+    SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_dependencies(ssf2t_runtime_tests ssf2t_game_files_base_only_tests)
+
+# AppImage paths and the Linux self-updater, run against real folders. Headless: the "restarted" program is a script.
+if(UNIX AND NOT APPLE)
+    add_executable(ssf2t_linux_appimage_tests EXCLUDE_FROM_ALL tests/linux_appimage_tests.cpp
+        src/log_path.cpp src/port_folder.cpp src/user_data.cpp
+        src/updater/sha256.cpp src/updater/update_paths.cpp src/updater/update_platform.cpp)
+    target_include_directories(ssf2t_linux_appimage_tests PRIVATE src)
+    target_include_directories(ssf2t_linux_appimage_tests SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
+    target_compile_definitions(ssf2t_linux_appimage_tests PRIVATE
+        SSF2T_PORT_VERSION="${PROJECT_VERSION}"
+        SSF2T_BUILD_CONFIG="RelWithDebInfo")
+    target_link_libraries(ssf2t_linux_appimage_tests PRIVATE rex::runtime trg::launcher Threads::Threads ${CMAKE_DL_LIBS})
+    add_custom_command(TARGET ssf2t_linux_appimage_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_linux_appimage_tests>"
+        VERBATIM
+    )
+    set_target_properties(ssf2t_linux_appimage_tests PROPERTIES BUILD_RPATH "$ORIGIN")
+    add_dependencies(ssf2t_runtime_tests ssf2t_linux_appimage_tests)
+endif()
+
+# The Linux clipboard against SDL's offscreen video driver.
+if(UNIX AND NOT APPLE)
+    add_executable(ssf2t_clipboard_sdl_tests EXCLUDE_FROM_ALL tests/clipboard_sdl_tests.cpp src/clipboard_sdl.cpp)
+    target_include_directories(ssf2t_clipboard_sdl_tests PRIVATE src)
+    target_include_directories(ssf2t_clipboard_sdl_tests SYSTEM PRIVATE "${SSF2T_SDK_DIR}/include")
+    target_link_libraries(ssf2t_clipboard_sdl_tests PRIVATE rex::runtime)
+    add_custom_command(TARGET ssf2t_clipboard_sdl_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:rex::runtime>" "$<TARGET_FILE_DIR:ssf2t_clipboard_sdl_tests>"
+        VERBATIM
+    )
+    set_target_properties(ssf2t_clipboard_sdl_tests PROPERTIES BUILD_RPATH "$ORIGIN")
+    add_dependencies(ssf2t_runtime_tests ssf2t_clipboard_sdl_tests)
+endif()
+
+# Suites that link program sources which show text through Tr().
+foreach(_localized_test ssf2t_clipboard_tests ssf2t_friend_field_tests ssf2t_online_menu_tests
+        ssf2t_player_match_net_tests ssf2t_player_match_tests ssf2t_keyboard_tests ssf2t_online_connection_tests
+        ssf2t_online_identity_tests ssf2t_online_protocol_tests ssf2t_online_rendezvous_tests ssf2t_online_service_tests)
+    if(TARGET ${_localized_test})
+        target_sources(${_localized_test} PRIVATE
+            src/localization/game_text.cpp src/localization/pt_br_game_text.cpp ${SSF2T_UI_TRANSLATIONS} src/localization/ui_text.cpp)
+    endif()
+endforeach()

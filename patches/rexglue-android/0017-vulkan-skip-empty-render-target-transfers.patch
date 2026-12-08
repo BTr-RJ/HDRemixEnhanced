@@ -1,0 +1,102 @@
+diff --git a/include/rex/graphics/vulkan/command_processor.h b/include/rex/graphics/vulkan/command_processor.h
+index af04757..d51439a 100644
+--- a/include/rex/graphics/vulkan/command_processor.h
++++ b/include/rex/graphics/vulkan/command_processor.h
+@@ -569,6 +569,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   bool gpu_trace_passes_enabled_ = false;
+   bool gpu_trace_pass_overflow_ = false;
+   uint32_t gpu_trace_pass_count_ = 0;
++  size_t gpu_trace_last_marker_end_ = 0;
+   GpuPass gpu_trace_current_pass_ = GpuPass::kOther;
+   std::array<GpuPass, kMaxGpuPassMarkers> gpu_trace_passes_{};
+   GpuPass RecordGpuTracePass(GpuPass pass);
+diff --git a/include/rex/graphics/vulkan/deferred_command_buffer.h b/include/rex/graphics/vulkan/deferred_command_buffer.h
+index b548bf6..58b50f8 100644
+--- a/include/rex/graphics/vulkan/deferred_command_buffer.h
++++ b/include/rex/graphics/vulkan/deferred_command_buffer.h
+@@ -288,6 +288,16 @@ class DeferredCommandBuffer {
+     args.query_count = query_count;
+   }
+ 
++  size_t ProfileCommandPosition() const { return command_stream_.size(); }
++  void DropTrailingProfileTimestamp() {
++    constexpr size_t marker_size = kCommandHeaderSizeElements +
++        (sizeof(ArgsWriteProfileTimestamp) + sizeof(uintmax_t) - 1) / sizeof(uintmax_t);
++    const size_t offset = command_stream_.size() - marker_size;
++    assert_true(reinterpret_cast<const CommandHeader*>(command_stream_.data() + offset)->command ==
++                Command::kWriteProfileTimestamp);
++    command_stream_.resize(offset);
++  }
++
+   void CmdWriteProfileTimestamp(PFN_vkCmdWriteTimestamp write, VkQueryPool pool, uint32_t query) {
+     auto& args = *reinterpret_cast<ArgsWriteProfileTimestamp*>(
+         WriteCommand(Command::kWriteProfileTimestamp, sizeof(ArgsWriteProfileTimestamp)));
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+index 133d50d..e0d522a 100644
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -832,6 +832,20 @@ void VulkanCommandProcessor::SetupGpuTimestampTrace() {
+ VulkanCommandProcessor::GpuPass VulkanCommandProcessor::RecordGpuTracePass(GpuPass pass) {
+   const auto previous = gpu_trace_current_pass_;
+   gpu_trace_current_pass_ = pass;
++  if (gpu_trace_pass_count_ &&
++      deferred_command_buffer_.ProfileCommandPosition() == gpu_trace_last_marker_end_) {
++    // A scope that recorded no GPU commands must not consume a timestamp slot.
++    const GpuPass preceding_marker = gpu_trace_pass_count_ == 1
++        ? GpuPass::kOther : gpu_trace_passes_[gpu_trace_pass_count_ - 2];
++    if (pass == preceding_marker) {
++      deferred_command_buffer_.DropTrailingProfileTimestamp();
++      --gpu_trace_pass_count_;
++      gpu_trace_last_marker_end_ = 0;
++    } else {
++      gpu_trace_passes_[gpu_trace_pass_count_ - 1] = pass;
++    }
++    return previous;
++  }
+   if (gpu_trace_pass_count_ == kMaxGpuPassMarkers) {
+     gpu_trace_pass_overflow_ = true;
+     return previous;
+@@ -841,6 +855,7 @@ VulkanCommandProcessor::GpuPass VulkanCommandProcessor::RecordGpuTracePass(GpuPa
+   deferred_command_buffer_.CmdWriteProfileTimestamp(cmd_write_gpu_timestamp_, gpu_timestamp_pool_,
+                                                     query);
+   gpu_trace_passes_[gpu_trace_pass_count_++] = pass;
++  gpu_trace_last_marker_end_ = deferred_command_buffer_.ProfileCommandPosition();
+   return previous;
+ }
+ 
+@@ -5399,6 +5414,7 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
+     deferred_command_buffer_.Reset();
+ #if defined(__ANDROID__)
+     gpu_trace_pass_count_ = 0;
++    gpu_trace_last_marker_end_ = 0;
+     gpu_trace_pass_overflow_ = false;
+     gpu_trace_current_pass_ = GpuPass::kOther;
+     const auto slot = (GetCurrentSubmission() - 1) % gpu_timestamp_slots_.size();
+diff --git a/src/graphics/vulkan/render_target_cache.cpp b/src/graphics/vulkan/render_target_cache.cpp
+index dbce831..ae27eb1 100644
+--- a/src/graphics/vulkan/render_target_cache.cpp
++++ b/src/graphics/vulkan/render_target_cache.cpp
+@@ -4682,8 +4682,6 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+     const uint64_t* render_target_resolve_clear_values,
+     const Transfer::Rectangle* resolve_clear_rectangle, uint32_t cutout_render_targets,
+     bool depth_only_cutout) {
+-  const VulkanCommandProcessor::ScopedGpuPass pass(
+-      command_processor_, VulkanCommandProcessor::GpuPass::kTransfers);
+   assert_true(GetPath() == Path::kHostRenderTargets);
+   auto get_cutout = [&](uint32_t render_target_index,
+                         bool stencil) -> const Transfer::Rectangle* {
+@@ -4714,6 +4712,14 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+   const bool resolve_clear_needed =
+       resolve_clear_rect.rect.extent.width && resolve_clear_rect.rect.extent.height;
+ 
++  if (!resolve_clear_needed &&
++      std::none_of(render_target_transfers, render_target_transfers + render_target_count,
++                   [](const auto& transfers) { return !transfers.empty(); })) {
++    return;
++  }
++  const VulkanCommandProcessor::ScopedGpuPass pass(
++      command_processor_, VulkanCommandProcessor::GpuPass::kTransfers);
++
+   // Do host depth storing for the depth destination (assuming there can be only
+   // one depth destination) where depth destination == host depth source.
+   bool host_depth_store_set_up = false;

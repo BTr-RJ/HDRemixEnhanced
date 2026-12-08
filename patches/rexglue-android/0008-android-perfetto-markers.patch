@@ -1,0 +1,146 @@
+diff --git a/include/rex/platform/android_trace.h b/include/rex/platform/android_trace.h
+new file mode 100644
+index 0000000..9bf04fa
+--- /dev/null
++++ b/include/rex/platform/android_trace.h
+@@ -0,0 +1,36 @@
++#pragma once
++
++#if defined(__ANDROID__)
++#include <android/trace.h>
++#endif
++
++namespace rex {
++
++class AndroidTraceSection {
++ public:
++#if defined(__ANDROID__)
++  explicit AndroidTraceSection(const char* name) : enabled_(ATrace_isEnabled()) {
++    if (enabled_) {
++      ATrace_beginSection(name);
++    }
++  }
++
++  ~AndroidTraceSection() {
++    if (enabled_) {
++      ATrace_endSection();
++    }
++  }
++#else
++  explicit AndroidTraceSection(const char*) {}
++#endif
++
++  AndroidTraceSection(const AndroidTraceSection&) = delete;
++  AndroidTraceSection& operator=(const AndroidTraceSection&) = delete;
++
++ private:
++#if defined(__ANDROID__)
++  const bool enabled_;
++#endif
++};
++
++}  // namespace rex
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+index ab8dbc9..727c6e1 100644
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -29,6 +29,7 @@
+ #include <rex/logging.h>
+ #include <rex/math.h>
+ #include <rex/platform.h>
++#include <rex/platform/android_trace.h>
+ #include <rex/graphics/util/draw.h>
+ #include <rex/graphics/flags.h>
+ #include <rex/graphics/pipeline/shader/shader.h>
+@@ -2282,6 +2283,7 @@ void VulkanCommandProcessor::OnGammaRampPWLValueWritten() {
+ 
+ void VulkanCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width,
+                                        uint32_t frontbuffer_height) {
++  const AndroidTraceSection trace("ReXGlue::IssueSwap");
+   SCOPE_profile_cpu_f("gpu");
+   vertex_buffers_in_sync_[0] = 0;
+   vertex_buffers_in_sync_[1] = 0;
+@@ -5052,9 +5054,12 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(uint64_t await_su
+     // defined by vkQueueSubmit additionally include in the first
+     // synchronization scope all commands that occur earlier in submission
+     // order."
+-    VkResult wait_result =
+-        dfn.vkWaitForFences(device, uint32_t(await_submission - submission_completed_),
+-                            submissions_in_flight_fences_.data(), VK_TRUE, UINT64_MAX);
++    VkResult wait_result;
++    {
++      const AndroidTraceSection trace("ReXGlue::WaitForGuestFence");
++      wait_result = dfn.vkWaitForFences(device, uint32_t(await_submission - submission_completed_),
++                                        submissions_in_flight_fences_.data(), VK_TRUE, UINT64_MAX);
++    }
+     if (wait_result == VK_SUCCESS) {
+       fences_awaited += await_submission - submission_completed_;
+     } else {
+@@ -5315,6 +5320,7 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
+ }
+ 
+ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
++  const AndroidTraceSection trace("ReXGlue::EndSubmission");
+   const ui::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+   const ui::vulkan::VulkanDevice::Functions& dfn = vulkan_device->functions();
+   const VkDevice device = vulkan_device->device();
+@@ -5500,8 +5506,10 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+     }
+     VkResult submit_result;
+     {
++      const AndroidTraceSection trace("ReXGlue::SubmitGuestCommands");
+       ui::vulkan::VulkanDevice::Queue::Acquisition queue_acquisition =
+           vulkan_device->AcquireQueue(vulkan_device->queue_family_graphics_compute(), 0);
++      const AndroidTraceSection driver_trace("ReXGlue::vkQueueSubmitGuest");
+       submit_result = dfn.vkQueueSubmit(queue_acquisition.queue(), 1, &submit_info, fence);
+     }
+     if (submit_result != VK_SUCCESS) {
+diff --git a/src/ui/vulkan/vulkan_presenter.cpp b/src/ui/vulkan/vulkan_presenter.cpp
+index 1ff9b7e..f656c21 100644
+--- a/src/ui/vulkan/vulkan_presenter.cpp
++++ b/src/ui/vulkan/vulkan_presenter.cpp
+@@ -24,6 +24,7 @@
+ #include <rex/logging.h>
+ #include <rex/math.h>
+ #include <rex/platform.h>
++#include <rex/platform/android_trace.h>
+ #include <rex/ui/vulkan/presenter.h>
+ #include <rex/ui/vulkan/util.h>
+ 
+@@ -1574,9 +1575,13 @@ Presenter::PaintResult VulkanPresenter::PaintAndPresentImpl(bool execute_ui_draw
+ 
+   VkSemaphore acquire_semaphore = paint_submission.acquire_semaphore();
+   uint32_t swapchain_image_index;
+-  VkResult acquire_result =
+-      dfn.vkAcquireNextImageKHR(device, paint_context_.swapchain, UINT64_MAX, acquire_semaphore,
+-                                VK_NULL_HANDLE, &swapchain_image_index);
++  VkResult acquire_result;
++  {
++    const AndroidTraceSection trace("ReXGlue::AcquireSwapchainImage");
++    acquire_result =
++        dfn.vkAcquireNextImageKHR(device, paint_context_.swapchain, UINT64_MAX, acquire_semaphore,
++                                  VK_NULL_HANDLE, &swapchain_image_index);
++  }
+   switch (acquire_result) {
+     case VK_SUCCESS:
+     case VK_SUBOPTIMAL_KHR:
+@@ -2207,6 +2212,7 @@ Presenter::PaintResult VulkanPresenter::PaintAndPresentImpl(bool execute_ui_draw
+     }
+     VkResult submit_result;
+     {
++      const AndroidTraceSection trace("ReXGlue::SubmitPresentation");
+       const VulkanDevice::Queue::Acquisition queue_acquisition =
+           vulkan_device_->AcquireQueue(vulkan_device_->queue_family_graphics_compute(), 0);
+       submit_result =
+@@ -2249,9 +2255,11 @@ Presenter::PaintResult VulkanPresenter::PaintAndPresentImpl(bool execute_ui_draw
+   present_info.pResults = nullptr;
+   VkResult present_result;
+   {
++    const AndroidTraceSection trace("ReXGlue::Present");
+     const VulkanDevice::Queue::Acquisition queue_acquisition =
+         vulkan_device_->AcquireQueue(paint_context_.present_queue_family,
+                                      paint_context_.GetPresentQueueIndex());
++    const AndroidTraceSection driver_trace("ReXGlue::vkQueuePresent");
+     present_result = dfn.vkQueuePresentKHR(queue_acquisition.queue(), &present_info);
+   }
+   switch (present_result) {

@@ -1,0 +1,371 @@
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -19,6 +19,7 @@
+ #include <fmt/format.h>
+ 
+ #include <rex/cvar.h>
++#include <rex/platform/android_frame_diagnostics.h>
+ #include <rex/dbg.h>
+ #include <rex/perf/counter.h>
+ #include <rex/chrono/clock.h>
+@@ -38,6 +39,12 @@
+ #include <rex/system/user_module.h>
+ 
+ REXCVAR_DEFINE_BOOL(vsync, true, "GPU", "Enable vertical sync");
++REXCVAR_DEFINE_BOOL(android_frame_diagnostics, false, "GPU",
++                    "Developer: CPU-only Android ring/frame diagnostics; no GPU queries")
++    .lifecycle(rex::cvar::Lifecycle::kHotReload);
++REXCVAR_DEFINE_BOOL(android_frame_packet_diagnostics, false, "GPU",
++                    "Developer: verbose per-packet Android trace; high overhead, not for rate validation")
++    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+ 
+ // Write watches already invalidate the pages the guest changes; clearing the state at every frame
+ // end re-uploads every buffer in the next frame, each upload being a barrier between draws.
+@@ -260,6 +267,7 @@
+ 
+     uint32_t write_ptr_index = write_ptr_index_.load();
+     if (write_ptr_index == 0xBAADF00D || read_ptr_index_ == write_ptr_index) {
++      const AndroidFrameTrace ring_trace("RingEmpty", android_diagnostic_frame());
+       SCOPE_profile_cpu_i("gpu", "rex::graphics::CommandProcessor::Stall");
+       // We've run out of commands to execute.
+       // A short yield burst catches back-to-back submissions, then sleep on the write pointer
+@@ -674,6 +682,7 @@
+ void CommandProcessor::ReturnFromWait() {}
+ 
+ uint32_t CommandProcessor::ExecutePrimaryBuffer(uint32_t read_index, uint32_t write_index) {
++  const AndroidFrameTrace ring_trace("Primary", android_diagnostic_frame());
+   SCOPE_profile_cpu_f("gpu");
+ 
+   // Execute commands!
+@@ -689,12 +698,16 @@
+     }
+   } while (reader.read_count());
+ 
+-  OnPrimaryBufferEnd();
++  {
++    const AndroidFrameTrace ring_trace("PrimaryEnd", android_diagnostic_frame());
++    OnPrimaryBufferEnd();
++  }
+ 
+   return write_index;
+ }
+ 
+ void CommandProcessor::ExecuteIndirectBuffer(uint32_t ptr, uint32_t count) {
++  const AndroidFrameTrace ring_trace("Indirect", android_diagnostic_frame(), ptr);
+   SCOPE_profile_cpu_f("gpu");
+ 
+   // Execute commands!
+@@ -797,6 +810,8 @@
+ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, uint32_t packet) {
+   // Type-3 packet.
+   uint32_t opcode = (packet >> 8) & 0x7F;
++  const AndroidFrameTrace ring_trace("Packet3", android_diagnostic_frame(), opcode,
++                                      REXCVAR_GET(android_frame_packet_diagnostics));
+   uint32_t count = ((packet >> 16) & 0x3FFF) + 1;
+   auto data_start_offset = reader->read_offset();
+ 
+@@ -1023,8 +1038,12 @@
+   uint32_t frontbuffer_height = reader->ReadAndSwap<uint32_t>();
+   reader->AdvanceRead((count - 4) * sizeof(uint32_t));
+ 
+-  IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
+-
++  {
++    const AndroidFrameTrace ring_trace("Swap", android_diagnostic_frame());
++    IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
++  }
++
++  ++android_diagnostic_frame_;
+   ++counter_;
+   return true;
+ }
+@@ -1053,6 +1072,8 @@
+   uint32_t wait = reader->ReadAndSwap<uint32_t>();
+ 
+   bool is_memory = (wait_info & 0x10) != 0;
++  const AndroidFrameTrace wait_trace(is_memory ? "WaitMem" : "WaitReg", android_diagnostic_frame(),
++                                    poll_reg_addr);
+ 
+   // The guest wait value is a poll interval hint, so re-poll quickly before sleeping and never
+   // sleep longer than 1 ms, not to delay the ring after the condition has already been met.
+@@ -1099,7 +1120,10 @@
+         break;
+     }
+     if (!matched) {
+-      PollBackgroundWork();
++      {
++        const AndroidFrameTrace poll_trace("WaitPollBackground", android_diagnostic_frame());
++        PollBackgroundWork();
++      }
+       // Wait.
+       if (wait >= 0x100) {
+         PrepareForWait();
+@@ -1109,6 +1133,7 @@
+           ++unmatched_poll_count;
+         } else {
+           // A notification set after the value above was read is still pending, so it isn't lost.
++          const AndroidFrameTrace sleep_trace("WaitGuestEvent", android_diagnostic_frame());
+           rex::thread::Wait(guest_progress_event_.get(), false, std::chrono::milliseconds(1));
+         }
+         rex::thread::SyncMemory();
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -26,6 +26,7 @@
+ #include <glslang/Public/ShaderLang.h>
+ #include <rex/assert.h>
+ #include <rex/cvar.h>
++#include <rex/platform/android_frame_diagnostics.h>
+ #include <rex/dbg.h>
+ #include <rex/logging.h>
+ #include <rex/math.h>
+@@ -3117,7 +3118,7 @@
+         // queue, and also need to submit the release barrier.
+         EndSubmission(true);
+         return true;
+-      });
++      }, REXCVAR_GET(android_frame_diagnostics) ? uint64_t(android_diagnostic_frame()) : 0);
+ 
+   // End the frame even if did not present for any reason (the image refresher
+   // was not called), to prevent leaking per-frame resources.
+@@ -5517,6 +5518,7 @@
+ }
+ 
+ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
++  const AndroidFrameTrace frame_trace("EndSubmission", android_diagnostic_frame());
+   const AndroidTraceSection trace("ReXGlue::EndSubmission");
+   const ui::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+   const ui::vulkan::VulkanDevice::Functions& dfn = vulkan_device->functions();
+@@ -5598,7 +5600,10 @@
+ 
+     EndRenderPass();
+ 
+-    pipeline_cache_->EndSubmission();
++    {
++      const AndroidFrameTrace frame_trace("PipelineFinish", android_diagnostic_frame());
++      pipeline_cache_->EndSubmission();
++    }
+ 
+     render_target_cache_->EndSubmission();
+ 
+@@ -5660,7 +5665,8 @@
+ 
+     assert_false(command_buffers_writable_.empty());
+     CommandBuffer command_buffer = command_buffers_writable_.back();
+-    if (dfn.vkResetCommandPool(device, command_buffer.pool, 0) != VK_SUCCESS) {
++    if (const AndroidFrameTrace frame_trace("ResetCommandPool", android_diagnostic_frame());
++        dfn.vkResetCommandPool(device, command_buffer.pool, 0) != VK_SUCCESS) {
+       REXGPU_ERROR("Failed to reset a Vulkan command pool");
+       return false;
+     }
+@@ -5687,7 +5693,10 @@
+                                gpu_timestamp_pool_, first_query);
+     }
+ #endif
+-    deferred_command_buffer_.Execute(command_buffer.buffer);
++    {
++      const AndroidFrameTrace frame_trace("ExecuteDeferred", android_diagnostic_frame());
++      deferred_command_buffer_.Execute(command_buffer.buffer);
++    }
+ #if defined(__ANDROID__)
+     if (write_timestamps) {
+       cmd_write_gpu_timestamp_(command_buffer.buffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -25,6 +25,7 @@
+ 
+ #include <rex/assert.h>
+ #include <rex/cvar.h>
++#include <rex/platform/android_frame_diagnostics.h>
+ #include <rex/dbg.h>
+ #include <rex/filesystem.h>
+ #include <rex/logging.h>
+@@ -784,6 +785,7 @@
+         }
+       }
+       if (await_creation_completion_event) {
++        const AndroidFrameTrace frame_trace("PipelineWait", command_processor_.android_diagnostic_frame());
+         creation_request_cond_.notify_one();
+         rex::thread::Wait(creation_completion_event_.get(), false);
+       }
+@@ -3563,6 +3565,7 @@
+ }
+ 
+ void VulkanPipelineCache::CreateQueuedPipelinesOnProcessorThread() {
++  const AndroidFrameTrace frame_trace("PipelineCompileOnCP", command_processor_.android_diagnostic_frame());
+   assert_false(creation_threads_.empty());
+   while (true) {
+     PipelineCreationArguments creation_arguments;
+diff --git a/src/graphics/vulkan/texture_cache.cpp b/src/graphics/vulkan/texture_cache.cpp
+--- a/src/graphics/vulkan/texture_cache.cpp
++++ b/src/graphics/vulkan/texture_cache.cpp
+@@ -20,6 +20,7 @@
+ #include <rex/logging.h>
+ #include <rex/math.h>
+ #include <rex/cvar.h>
++#include <rex/platform/android_frame_diagnostics.h>
+ #include <rex/dbg.h>
+ #include <rex/graphics/flags.h>
+ #include <rex/graphics/pipeline/texture/info.h>
+@@ -1210,6 +1211,7 @@
+ }
+ 
+ std::unique_ptr<TextureCache::Texture> VulkanTextureCache::CreateTexture(TextureKey key) {
++  const AndroidFrameTrace frame_trace("CreateTexture", command_processor_.android_diagnostic_frame());
+   VkFormat formats[] = {VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED};
+   const HostFormatPair& host_format = GetHostFormatPair(key);
+   if (host_format.format_signed.format == VK_FORMAT_UNDEFINED) {
+@@ -1289,7 +1291,8 @@
+ 
+   VkImage image;
+   VmaAllocation allocation;
+-  if (vmaCreateImage(vma_allocator_, &image_create_info, &allocation_create_info, &image,
++  if (const AndroidFrameTrace frame_trace("AllocateTexture", command_processor_.android_diagnostic_frame());
++      vmaCreateImage(vma_allocator_, &image_create_info, &allocation_create_info, &image,
+                      &allocation, nullptr)) {
+     return nullptr;
+   }
+diff --git a/include/rex/ui/presenter.h b/include/rex/ui/presenter.h
+--- a/include/rex/ui/presenter.h
++++ b/include/rex/ui/presenter.h
+@@ -357,7 +357,8 @@
+   // primitives required by the GuestOutputRefreshContext implementation.
+   bool RefreshGuestOutput(uint32_t frontbuffer_width, uint32_t frontbuffer_height,
+                           uint32_t display_aspect_ratio_x, uint32_t display_aspect_ratio_y,
+-                          std::function<bool(GuestOutputRefreshContext& context)> refresher);
++                          std::function<bool(GuestOutputRefreshContext& context)> refresher,
++                          uint64_t diagnostic_frame = 0);
+   // The implementation must be callable from any thread, including from
+   // multiple at the same time, and it should acquire the latest guest output
+   // image via ConsumeGuestOutput.
+@@ -398,6 +399,9 @@
+   static constexpr uint32_t kGuestOutputMailboxSize = 3;
+ 
+   struct GuestOutputProperties {
++    // Diagnostic metadata travels with the actual mailbox image under its
++    // existing producer/consumer synchronization, never with "latest frame".
++    uint64_t diagnostic_frame = 0;
+     // At least any value being 0 here means the guest output is disabled for
+     // this frame.
+     uint32_t frontbuffer_width;
+@@ -416,6 +420,7 @@
+     }
+ 
+     void SetToInactive() {
++      diagnostic_frame = 0;
+       frontbuffer_width = 0;
+       frontbuffer_height = 0;
+       display_aspect_ratio_x = 0;
+diff --git a/src/ui/presenter.cpp b/src/ui/presenter.cpp
+--- a/src/ui/presenter.cpp
++++ b/src/ui/presenter.cpp
+@@ -579,7 +579,8 @@
+ bool Presenter::RefreshGuestOutput(
+     uint32_t frontbuffer_width, uint32_t frontbuffer_height, uint32_t display_aspect_ratio_x,
+     uint32_t display_aspect_ratio_y,
+-    std::function<bool(GuestOutputRefreshContext& context)> refresher) {
++    std::function<bool(GuestOutputRefreshContext& context)> refresher,
++    uint64_t diagnostic_frame) {
+   last_guest_output_refresh_ns_.store(SteadyNowNs(), std::memory_order_relaxed);
+   GuestOutputProperties& writable_properties =
+       guest_output_properties_[guest_output_mailbox_writable_];
+@@ -588,6 +589,7 @@
+   writable_properties.display_aspect_ratio_x = display_aspect_ratio_x;
+   writable_properties.display_aspect_ratio_y = display_aspect_ratio_y;
+   writable_properties.is_8bpc = false;
++  writable_properties.diagnostic_frame = diagnostic_frame;
+   bool is_active = writable_properties.IsActive();
+   if (is_active) {
+     if (!RefreshGuestOutputImpl(guest_output_mailbox_writable_, frontbuffer_width,
+diff --git a/src/ui/vulkan/vulkan_presenter.cpp b/src/ui/vulkan/vulkan_presenter.cpp
+--- a/src/ui/vulkan/vulkan_presenter.cpp
++++ b/src/ui/vulkan/vulkan_presenter.cpp
+@@ -13,6 +13,7 @@
+ #include <atomic>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdio>
+ #include <cmath>
+ #include <cstring>
+ #include <memory>
+@@ -1653,6 +1654,13 @@
+     // the consumer critical section now as everything here either will be using
+     // the new reference or is exclusively owned by main target painting (and
+     // multiple threads can't paint the main target at the same time).
++  }
++
++  if (guest_output_image && guest_output_properties.diagnostic_frame) {
++    char name[96];
++    std::snprintf(name, sizeof(name), "ReXGlue::PaintGuest/%llu",
++                  static_cast<unsigned long long>(guest_output_properties.diagnostic_frame));
++    const AndroidTraceSection trace(name);
+   }
+ 
+   if (guest_output_image) {
+diff --git a/include/rex/graphics/command_processor.h b/include/rex/graphics/command_processor.h
+--- a/include/rex/graphics/command_processor.h
++++ b/include/rex/graphics/command_processor.h
+@@ -85,6 +85,8 @@
+   virtual ~CommandProcessor();
+ 
+   uint32_t counter() const { return counter_; }
++  // CPU-worker-only sequence; independent of the guest vblank counter.
++  uint32_t android_diagnostic_frame() const { return android_diagnostic_frame_ + 1; }
+   void increment_counter() { counter_++; }
+   // Guest CPU code may have changed memory a WAIT_REG_MEM polls (the vblank interrupt completes
+   // flips that the GPU waits for).
+@@ -251,6 +253,7 @@
+   std::vector<uint32_t> me_bin_;
+ 
+   uint32_t counter_ = 0;
++  uint32_t android_diagnostic_frame_ = 0;
+ 
+   uint32_t primary_buffer_ptr_ = 0;
+   uint32_t primary_buffer_size_ = 0;
+diff --git a/include/rex/platform/android_frame_diagnostics.h b/include/rex/platform/android_frame_diagnostics.h
+new file mode 100644
+--- /dev/null
++++ b/include/rex/platform/android_frame_diagnostics.h
+@@ -0,0 +1,40 @@
++#pragma once
++
++#include <cstdint>
++#include <cstdio>
++#include <rex/cvar.h>
++#include <rex/platform/android_trace.h>
++
++REXCVAR_DECLARE(bool, android_frame_diagnostics);
++REXCVAR_DECLARE(bool, android_frame_packet_diagnostics);
++
++namespace rex {
++
++// CPU-only tracing. No GPU queries, ring writes, waits or clock changes.
++class AndroidFrameTrace {
++ public:
++  AndroidFrameTrace(const char* stage, uint32_t ring_frame, uint32_t detail = 0,
++                    bool trace_stage = true) {
++#if defined(__ANDROID__)
++    enabled_ = trace_stage && REXCVAR_GET(android_frame_diagnostics) && ATrace_isEnabled();
++    if (enabled_) {
++      char name[128];
++      std::snprintf(name, sizeof(name), "ReXGlue::Ring/%u/%s/%u", ring_frame, stage, detail);
++      ATrace_beginSection(name);
++    }
++#endif
++  }
++  ~AndroidFrameTrace() {
++#if defined(__ANDROID__)
++    if (enabled_) ATrace_endSection();
++#endif
++  }
++  AndroidFrameTrace(const AndroidFrameTrace&) = delete;
++  AndroidFrameTrace& operator=(const AndroidFrameTrace&) = delete;
++ private:
++#if defined(__ANDROID__)
++  bool enabled_ = false;
++#endif
++};
++
++}  // namespace rex

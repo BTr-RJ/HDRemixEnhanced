@@ -1,0 +1,58 @@
+package org.ssf2t.hdremix.dev;
+
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+final class AndroidLauncherFiles {
+    static final int MISSING = 0, READY = 1, NEEDS_UPDATE = 2, INVALID = 3;
+
+    static {
+        System.loadLibrary("c++_shared");
+        System.loadLibrary("ssf2t_android_launcher");
+    }
+
+    interface InstallListener {
+        void phase(String message);
+        boolean progress(long done, long total);
+    }
+
+    static native void setLanguage(String language);
+    static native String translate(String label);
+    static native int check(String directory);
+    static native String install(String directory, String game, String update, InstallListener listener);
+    static native String verifiedDigest(String sums, String signature, String key, String apk);
+
+    private AndroidLauncherFiles() {}
+
+    static String name(ContentResolver resolver, Uri uri) {
+        try (Cursor result = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (result != null && result.moveToFirst()) return result.getString(0);
+        } catch (RuntimeException ignored) {
+            // The document provider may have been removed.
+        }
+        return "";
+    }
+
+    static File stage(ContentResolver resolver, Uri uri, File directory) throws IOException {
+        if (uri == null) return null;
+        File path = File.createTempFile("game-package-", ".tmp", directory);
+        boolean complete = false;
+        try (InputStream input = resolver.openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(path)) {
+            if (input == null) throw new IOException("Document unavailable");
+            byte[] buffer = new byte[128 * 1024];
+            for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+            output.getFD().sync();
+            complete = true;
+            return path;
+        } finally {
+            if (!complete) path.delete();
+        }
+    }
+}

@@ -1,0 +1,708 @@
+package org.ssf2t.hdremix.dev;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.Switch;
+import android.widget.TextView;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+public final class MarqueeActivity extends Activity {
+    private enum Page {
+        PLAY("Play"), ONLINE("Online"), GRAPHICS("Graphics"), CONTROLS("Controls"),
+        AUDIO("Audio & Voice"), ENHANCED("Enhanced"), INSTALLATION("Installation"),
+        UPDATES("Updates"), ABOUT("About"), LANGUAGE("Language");
+
+        final String label;
+        Page(String label) { this.label = label; }
+    }
+
+    static final String GAME_LANGUAGE = "game_language";
+    static final String OPEN_SOCIAL = "open_social";
+    private static final int PICK_GAME = 101, PICK_UPDATE = 102, PICK_EOS = 103;
+    private static final int BACKGROUND = 0xff101019, PANEL = 0xff201b28, TEXT = 0xfff8eade;
+    private static final int MUTED = 0xffc9bdcf, GOLD = 0xffffb768, BORDER = 0xff544257;
+    private static final String[] LANGUAGE_KEYS = {"en-US", "fr-FR", "de-DE", "it-IT", "es-ES", "pt-BR"};
+    private static final String[] LANGUAGE_LABELS = {"English", "Français", "Deutsch", "Italiano", "Español", "Português Brasil"};
+    private static final String GAME_URI = "xbla_uri", UPDATE_URI = "tu023_uri";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private SharedPreferences preferences;
+    private AndroidGameOptions gameOptions;
+    private MarqueeUpdates updates;
+    private Page page = Page.PLAY;
+    private int gameState = -1;
+    private boolean busy;
+    private boolean watchingAccount;
+    private String task = "";
+    private String updateStatus = "";
+    private TextView taskView;
+    private TextView accountView;
+    private ProgressBar installProgress;
+    private Button playButton;
+    private LinearLayout root, tabs, content;
+    private HorizontalScrollView tabScroll;
+    private ScrollView pages;
+    private ImageView headerArt;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        preferences = AndroidOnline.choices(this);
+        gameOptions = new AndroidGameOptions(this);
+        updates = new MarqueeUpdates(this, text -> {
+            updateStatus = text;
+            if (page == Page.UPDATES) drawPage(false);
+            if (page == Page.PLAY && playButton != null) {
+                playButton.setEnabled(gameState == AndroidLauncherFiles.READY && !busy && !updates.blocksPlay());
+            }
+        });
+        if (state != null) page = Page.values()[state.getInt("page", 0)];
+        AndroidLauncherFiles.setLanguage(preferences.getString("launcher_language", "en-US"));
+        buildShell();
+        drawPage(false);
+        checkGame();
+        if (preferences.getBoolean("automatic_updates", true) && updates.configured()) updates.check();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        EosBridgeHost.setForeground(true);
+        configureBars();
+        if (page == Page.ONLINE) updateAccount();
+        if (page == Page.PLAY && playButton != null) {
+            playButton.setEnabled(gameState == AndroidLauncherFiles.READY && !busy && !updates.blocksPlay());
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("page", page.ordinal());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        io.shutdownNow();
+        updates.close();
+        super.onDestroy();
+    }
+
+    private void configureBars() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller == null) return;
+        controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsets.Type.systemBars());
+    }
+
+    private void buildShell() {
+        getWindow().setDecorFitsSystemWindows(false);
+        root = column();
+        root.setBackgroundColor(BACKGROUND);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsets.Type.displayCutout() | WindowInsets.Type.systemBars());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
+        FrameLayout header = new FrameLayout(this);
+        header.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xff200d15, 0xff3c151b, 0xff78321e}));
+        root.addView(header, rowParams(-1, dp(88)));
+        headerArt = new ImageView(this);
+        headerArt.setScaleType(ImageView.ScaleType.FIT_END);
+        try (InputStream input = getAssets().open("marquee-header.png")) {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = 2;
+            headerArt.setImageBitmap(BitmapFactory.decodeStream(input, null, options));
+        } catch (IOException ignored) {}
+        header.addView(headerArt, new FrameLayout.LayoutParams(-1, -1, Gravity.END));
+        LinearLayout wordmark = column();
+        wordmark.setGravity(Gravity.CENTER_VERTICAL);
+        wordmark.setPadding(dp(22), 0, dp(16), 0);
+        header.addView(wordmark, new FrameLayout.LayoutParams(-1, -1));
+        TextView title = label("HD REMIX ENHANCED", 29, Color.WHITE);
+        title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
+        title.setShadowLayer(dp(3), dp(1), dp(2), 0xff220711);
+        wordmark.addView(title);
+        TextView edition = label("BTr-RJ", 13, GOLD);
+        edition.setTypeface(Typeface.DEFAULT_BOLD);
+        wordmark.addView(edition);
+
+        tabScroll = new HorizontalScrollView(this);
+        tabScroll.setFillViewport(true);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setBackgroundColor(0xff191623);
+        tabs = new LinearLayout(this);
+        tabs.setPadding(dp(12), dp(4), dp(12), dp(4));
+        tabScroll.addView(tabs);
+        root.addView(tabScroll, rowParams(-1, -2));
+        View divider = new View(this);
+        divider.setBackgroundColor(GOLD);
+        root.addView(divider, rowParams(-1, dp(1)));
+        pages = new ScrollView(this);
+        pages.setFillViewport(true);
+        pages.setClipToPadding(false);
+        root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        configureBars();
+    }
+
+    private void drawPage(boolean focus) {
+        tabs.removeAllViews();
+        for (Page item : Page.values()) {
+            Button tab = new Button(this);
+            tab.setAllCaps(false);
+            tab.setText(tr(item.label).toUpperCase(Locale.ROOT));
+            tab.setTextColor(item == page ? GOLD : TEXT);
+            tab.setTextSize(13);
+            tab.setMinHeight(dp(48));
+            tab.setMinWidth(dp(74));
+            tab.setPadding(dp(12), dp(5), dp(12), dp(5));
+            tab.setBackground(buttonBackground(item == page ? 0xff3b2531 : 0xff211b2a, item == page ? GOLD : 0xff302636));
+            tab.setOnClickListener(view -> open(item, false));
+            LinearLayout.LayoutParams layout = rowParams(-2, -2);
+            layout.setMargins(dp(2), 0, dp(2), 0);
+            tabs.addView(tab, layout);
+            if (item == page) {
+                tab.setSelected(true);
+                if (focus) tab.requestFocus();
+                tabScroll.post(() -> tabScroll.smoothScrollTo(Math.max(0, tab.getLeft() - dp(16)), 0));
+            }
+        }
+        pages.removeAllViews();
+        content = column();
+        content.setPadding(dp(18), dp(12), dp(18), dp(18));
+        pages.addView(content, new ScrollView.LayoutParams(-1, -2));
+        pages.scrollTo(0, 0);
+        taskView = null;
+        installProgress = null;
+        accountView = null;
+        playButton = null;
+        withHeading(content, tr(page.label));
+        switch (page) {
+            case PLAY: showPlay(); break;
+            case ONLINE: showOnline(); break;
+            case GRAPHICS:
+                gameOptions.graphicsPage(card(content, "Graphics profile"), this::tr);
+                break;
+            case CONTROLS:
+                gameOptions.controlsPage(card(content, "Virtual controls"), this::tr);
+                break;
+            case AUDIO: showAudio(); break;
+            case ENHANCED:
+                toggle(card(content, "Gameplay"), "Infinite Time", "infinite_time", false);
+                toggle(card(content, "Characters"), "Enable Ultra fighters", "ultra", false);
+                break;
+            case INSTALLATION: showInstallation(); break;
+            case UPDATES: showUpdates(); break;
+            case ABOUT: showAbout(); break;
+            case LANGUAGE: showLanguage(); break;
+        }
+    }
+
+    private void open(Page next, boolean focus) {
+        page = next;
+        drawPage(focus);
+    }
+
+    private void showPlay() {
+        LinearLayout columns = new LinearLayout(this);
+        columns.setOrientation(getResources().getConfiguration().screenWidthDp >= 715 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        content.addView(columns, rowParams(-1, -2));
+        LinearLayout primary = column(), secondary = column();
+        if (columns.getOrientation() == LinearLayout.HORIZONTAL) {
+            LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -2, 1);
+            left.setMarginEnd(dp(12));
+            columns.addView(primary, left);
+            columns.addView(secondary, new LinearLayout.LayoutParams(0, -2, 1));
+        } else {
+            columns.addView(primary, rowParams(-1, -2));
+            columns.addView(secondary, rowParams(-1, -2));
+        }
+        LinearLayout game = card(primary, "Installation");
+        body(game, status());
+        playButton = action(game, "Play", () -> play(false));
+        playButton.setEnabled(gameState == AndroidLauncherFiles.READY && !busy && !updates.blocksPlay());
+        if (gameState != AndroidLauncherFiles.READY) action(game, "Set up game", () -> open(Page.INSTALLATION, false));
+        LinearLayout settings = card(secondary, "Graphics");
+        body(settings, tr(gameOptions.graphicsProfile()));
+        action(settings, "Graphics", () -> open(Page.GRAPHICS, false));
+        LinearLayout online = card(secondary, "Online");
+        body(online, accountStatus());
+        action(online, "Online", () -> open(Page.ONLINE, false));
+    }
+
+    private void showOnline() {
+        LinearLayout identity = card(content, "Epic Account");
+        accountView = body(identity, accountStatus());
+        if (!AndroidOnline.configured(this)) {
+            action(identity, "Select EOS configuration", () -> pick(PICK_EOS));
+        } else {
+            action(identity, "Sign in with Epic", () -> {
+                if (AndroidOnline.connect(this)) {
+                    watchAccount();
+                    updateAccount();
+                } else {
+                    accountView.setText(tr("Could not start Epic sign-in."));
+                }
+            });
+        }
+        toggle(identity, "Online play", "online", true);
+        boolean connected = AndroidOnline.connected();
+        Button social = action(identity, "Friends and invites", () -> play(true));
+        social.setEnabled(gameState == AndroidLauncherFiles.READY && !busy && connected);
+        action(identity, "Ranked, leaderboards and Tournament", () -> play(false))
+            .setEnabled(gameState == AndroidLauncherFiles.READY && !busy && connected);
+        LinearLayout connection = card(content, "Connection profile");
+        choose(connection, "Connection profile", new String[]{"Competitive", "Balanced", "High Latency"},
+            new String[]{"competitive", "balanced", "high-latency"}, "profile_online", "competitive", false);
+        toggle(connection, "Competitive: zero input delay", "zero_delay", false);
+        choose(connection, "Preferred route", new String[]{"Automatic", "Direct", "Relay"},
+            new String[]{"auto", "direct", "relay"}, "route", "auto", false);
+        toggle(connection, "Ping display", "show_ping", true);
+        if (EosBridgeHost.isRunning()) watchAccount();
+    }
+
+    private void showAudio() {
+        toggle(card(content, "Game audio"), "Mute game audio", "audio_mute", false);
+        LinearLayout voice = card(content, "Voice chat");
+        toggle(voice, "Enable voice", "voice", true);
+        body(voice, tr("Voice volume, mute and push-to-talk are available in the game lobby."));
+    }
+
+    private void showInstallation() {
+        LinearLayout installation = card(content, "Game files");
+        body(installation, status());
+        action(installation, "Original Game Package", () -> pick(PICK_GAME)).setEnabled(!busy);
+        body(installation, documentName(GAME_URI));
+        action(installation, "Title Update", () -> pick(PICK_UPDATE)).setEnabled(!busy);
+        body(installation, documentName(UPDATE_URI));
+        action(installation, gameState == AndroidLauncherFiles.READY ? "Verify and repair" : "Install game files", this::install)
+            .setEnabled(!busy);
+        installProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        installProgress.setIndeterminate(busy);
+        installProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        installation.addView(installProgress, rowParams(-1, dp(12)));
+        taskView = body(installation, task);
+    }
+
+    private void showUpdates() {
+        LinearLayout update = card(content, "Version status");
+        body(update, tr("Installed version") + " · " + updates.installedVersion());
+        body(update, updateStatus.isEmpty() ? tr(updates.configured() ? "Ready to check for updates" :
+            "No signed Android update channel configured.") : tr(updateStatus));
+        if (updates.available()) {
+            body(update, tr("Available version") + " · " + updates.availableVersion());
+        }
+        if (updates.progress() >= 0) {
+            ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            progress.setProgress(updates.progress());
+            update.addView(progress, rowParams(-1, dp(12)));
+        }
+        toggle(update, "Automatically check for updates", "automatic_updates", true).setEnabled(updates.configured());
+        action(update, "Check for updates", updates::check)
+            .setEnabled(updates.configured() && !updates.busy() && !updates.blocksPlay());
+        if (updates.available()) {
+            action(update, "Download and install", updates::download)
+                .setEnabled(!updates.busy() && !busy && !updates.blocksPlay());
+            if (!updates.releaseNotes().isEmpty()) body(card(content, "Release notes"), updates.releaseNotes());
+        }
+    }
+
+    private void showAbout() {
+        LinearLayout thanks = card(content, "Special Thanks");
+        specialThanks(thanks, "SauloB", "SSF2T-HDREMIX-RECOMPILED 0.4.0",
+            "Thank you for the original native recompilation that laid the foundation for this project.",
+            "https://github.com/saulob/ssf2t-hd-remix-recompiled/");
+        specialThanks(thanks, "irregularthanis", "GGPO-NEXT 1.0",
+            "Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play.",
+            "https://github.com/irregularthanis/ggpo-next/");
+        LinearLayout about = card(content, "Credits");
+        body(about, "HD Remix Enhanced / BTr-RJ");
+        namedLink(about, "GGPO-Next · irregularthanis", "https://github.com/irregularthanis/ggpo-next");
+        namedLink(about, "HD Remix Enhanced", "https://github.com/BTr-RJ/HDRemixEnhanced");
+        body(about, tr("Original game and trademarks belong to their respective owners."));
+        body(about, tr("You must supply your own Original Game Package and Title Update."));
+        action(about, "Licenses", () -> {
+            try (InputStream input = getAssets().open("marquee-licenses.txt")) {
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int count; (count = input.read(buffer)) != -1;) bytes.write(buffer, 0, count);
+                new android.app.AlertDialog.Builder(this).setTitle(tr("Licenses"))
+                    .setMessage(bytes.toString("UTF-8")).setPositiveButton(android.R.string.ok, null).show();
+            } catch (IOException ignored) {}
+        });
+    }
+
+    private void specialThanks(LinearLayout parent, String name, String project, String message, String url) {
+        TextView heading = label(name, 17, GOLD);
+        heading.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        heading.setPadding(0, dp(10), 0, 0);
+        parent.addView(heading, rowParams(-1, -2));
+        body(parent, tr(message));
+        namedLink(parent, project, url);
+    }
+
+    private void showLanguage() {
+        LinearLayout language = card(content, "Language");
+        choose(language, "Launcher language", LANGUAGE_LABELS, LANGUAGE_KEYS, "launcher_language", "en-US", true);
+        choose(language, "Game language", java.util.Arrays.copyOf(LANGUAGE_LABELS, 5),
+            java.util.Arrays.copyOf(LANGUAGE_KEYS, 5), GAME_LANGUAGE, "en-US", false);
+    }
+
+    private void namedLink(LinearLayout parent, String label, String url) {
+        action(parent, label, () -> {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            try { startActivity(intent); } catch (android.content.ActivityNotFoundException ignored) {}
+        });
+    }
+
+    private void pick(int request) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, request);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == MarqueeUpdates.SOURCES_REQUEST) {
+            updates.installIfAllowed();
+            return;
+        }
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (request == PICK_EOS) {
+            io.execute(() -> {
+                String problem = "";
+                try { AndroidOnline.importConfig(this, uri); }
+                catch (Exception e) { problem = tr("Invalid EOS configuration"); }
+                String message = problem;
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    drawPage(false);
+                    if (!message.isEmpty()) android.widget.Toast.makeText(this, message, 0).show();
+                });
+            });
+        } else if (request == PICK_GAME || request == PICK_UPDATE) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                preferences.edit().putString(request == PICK_GAME ? GAME_URI : UPDATE_URI, uri.toString()).apply();
+                task = "";
+            } catch (SecurityException e) {
+                task = tr("The selected document could not be opened.");
+            }
+            drawPage(false);
+        }
+    }
+
+    private String documentName(String key) {
+        Uri uri = document(key);
+        String name = uri == null ? "" : AndroidLauncherFiles.name(getContentResolver(), uri);
+        return name == null || name.isEmpty() ? tr("No file selected") : name;
+    }
+
+    private Uri document(String key) {
+        String value = preferences.getString(key, "");
+        return value.isEmpty() ? null : Uri.parse(value);
+    }
+
+    private void checkGame() {
+        io.execute(() -> {
+            int state = AndroidLauncherFiles.check(gameDir().getPath());
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                gameState = state;
+                if (page == Page.PLAY || page == Page.INSTALLATION) drawPage(false);
+            });
+        });
+    }
+
+    private File gameDir() { return new File(getFilesDir(), "game"); }
+
+    private void install() {
+        if (busy) return;
+        final Uri original = document(GAME_URI), update = document(UPDATE_URI);
+        busy = true;
+        task = tr("Reading package...");
+        drawPage(false);
+        io.execute(() -> {
+            File base = null, patch = null;
+            String result;
+            try {
+                base = AndroidLauncherFiles.stage(getContentResolver(), original, getCacheDir());
+                patch = AndroidLauncherFiles.stage(getContentResolver(), update, getCacheDir());
+                String error = AndroidLauncherFiles.install(gameDir().getPath(), base == null ? "" : base.getPath(),
+                    patch == null ? "" : patch.getPath(), new AndroidLauncherFiles.InstallListener() {
+                        private int percent = -1;
+                        @Override public void phase(String phase) {
+                            runOnUiThread(() -> {
+                                task = phase;
+                                if (taskView != null) taskView.setText(phase);
+                                if (installProgress != null) installProgress.setIndeterminate(true);
+                            });
+                        }
+                        @Override public boolean progress(long done, long total) {
+                            if (total > 0) {
+                                int value = (int) (done * 100 / total);
+                                if (value != percent) {
+                                    percent = value;
+                                    runOnUiThread(() -> {
+                                        if (installProgress != null) {
+                                            installProgress.setIndeterminate(false);
+                                            installProgress.setProgress(value);
+                                        }
+                                    });
+                                }
+                            }
+                            return !Thread.currentThread().isInterrupted();
+                        }
+                    });
+                result = error == null ? tr("Installation verified") : error;
+            } catch (IOException | SecurityException e) {
+                result = tr("The selected document could not be opened.");
+            } finally {
+                if (base != null) base.delete();
+                if (patch != null) patch.delete();
+            }
+            final int state = AndroidLauncherFiles.check(gameDir().getPath());
+            final String message = result;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                busy = false;
+                task = message;
+                gameState = state;
+                if (page == Page.INSTALLATION || page == Page.PLAY) drawPage(false);
+            });
+        });
+    }
+
+    private String status() {
+        switch (gameState) {
+            case -1: return tr("Verifying installation...");
+            case AndroidLauncherFiles.READY: return tr("Ready to play") + " · TU023";
+            case AndroidLauncherFiles.NEEDS_UPDATE: return tr("Title Update #1 required") + " · TU023";
+            case AndroidLauncherFiles.INVALID: return tr("Unsupported game files");
+            default: return tr("Game files missing");
+        }
+    }
+
+    private void play(boolean social) {
+        if (updates.blocksPlay()) {
+            open(Page.UPDATES, false);
+            return;
+        }
+        if (busy || gameState != AndroidLauncherFiles.READY) return;
+        Intent game = new Intent(this, MainActivity.class);
+        game.putExtra(OPEN_SOCIAL, social);
+        startActivity(game);
+    }
+
+    private String accountStatus() {
+        if (AndroidOnline.connected()) {
+            String account = AndroidOnline.account(this);
+            return account.isEmpty() ? tr("Connected") : tr("Connected") + " · " + account;
+        }
+        return tr(EosBridgeHost.isRunning() ? "Connecting..." : "Not connected");
+    }
+
+    private void updateAccount() {
+        if (accountView != null) accountView.setText(accountStatus());
+    }
+
+    private void watchAccount() {
+        if (watchingAccount) return;
+        watchingAccount = true;
+        handler.postDelayed(() -> {
+            watchingAccount = false;
+            if (page != Page.ONLINE) return;
+            if (AndroidOnline.connected()) {
+                if (accountView != null && !accountView.getText().toString().equals(accountStatus())) drawPage(false);
+            } else {
+                updateAccount();
+                if (EosBridgeHost.isRunning()) watchAccount();
+            }
+        }, 650);
+    }
+
+    private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private LinearLayout card(LinearLayout parent, String title) {
+        LinearLayout card = column();
+        card.setPadding(dp(14), dp(10), dp(14), dp(12));
+        card.setBackground(shape(PANEL, BORDER));
+        LinearLayout.LayoutParams layout = rowParams(-1, -2);
+        layout.bottomMargin = dp(10);
+        parent.addView(card, layout);
+        TextView label = label(tr(title), 17, GOLD);
+        label.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        card.addView(label, rowParams(-1, -2));
+        return card;
+    }
+
+    private void withHeading(LinearLayout parent, String heading) {
+        TextView view = label(heading, 23, TEXT);
+        view.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        view.setPadding(0, 0, 0, dp(7));
+        parent.addView(view, rowParams(-1, -2));
+    }
+
+    private TextView body(LinearLayout parent, String text) {
+        TextView view = label(text, 15, MUTED);
+        view.setPadding(0, dp(4), 0, dp(4));
+        parent.addView(view, rowParams(-1, -2));
+        return view;
+    }
+
+    private TextView label(String text, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        return view;
+    }
+
+    private Button action(LinearLayout parent, String label, Runnable task) {
+        Button button = new Button(this);
+        button.setAllCaps(false);
+        button.setText(tr(label));
+        button.setTextColor(TEXT);
+        button.setTextSize(15);
+        button.setMinHeight(dp(48));
+        button.setPadding(dp(12), dp(4), dp(12), dp(4));
+        button.setBackground(buttonBackground(0xff49303d, BORDER));
+        LinearLayout.LayoutParams params = rowParams(-1, -2);
+        params.topMargin = dp(5);
+        parent.addView(button, params);
+        button.setOnClickListener(view -> task.run());
+        return button;
+    }
+
+    private Switch toggle(LinearLayout parent, String label, String key, boolean fallback) {
+        Switch control = new Switch(this);
+        control.setMinHeight(dp(48));
+        control.setText(tr(label));
+        control.setTextColor(TEXT);
+        control.setChecked(preferences.getBoolean(key, fallback));
+        control.setOnCheckedChangeListener((view, value) -> preferences.edit().putBoolean(key, value).apply());
+        parent.addView(control, rowParams(-1, -2));
+        return control;
+    }
+
+    private void choose(LinearLayout parent, String label, String[] names, String[] values,
+                        String key, String fallback, boolean language) {
+        body(parent, tr(label));
+        Spinner spinner = new Spinner(this);
+        spinner.setMinimumHeight(dp(48));
+        String[] captions = java.util.Arrays.stream(names).map(this::tr).toArray(String[]::new);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, captions);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        String current = preferences.getString(key, fallback);
+        spinner.setSelection(Math.max(0, java.util.Arrays.asList(values).indexOf(current)));
+        parent.addView(spinner, rowParams(-1, -2));
+        onSelect(spinner, index -> {
+            if (current.equals(values[index]) && !preferences.contains(key)) return;
+            String previous = preferences.getString(key, fallback);
+            if (previous.equals(values[index])) return;
+            preferences.edit().putString(key, values[index]).apply();
+            if (language) {
+                AndroidLauncherFiles.setLanguage(values[index]);
+                drawPage(false);
+            }
+        });
+    }
+
+    private static void onSelect(Spinner spinner, Consumer<Integer> change) {
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int i, long id) {
+                change.accept(i);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+    }
+
+    private GradientDrawable shape(int fill, int stroke) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fill);
+        shape.setStroke(dp(1), stroke);
+        shape.setCornerRadius(dp(3));
+        return shape;
+    }
+
+    private StateListDrawable buttonBackground(int fill, int border) {
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{-android.R.attr.state_enabled}, shape(0xff221d27, 0xff302736));
+        background.addState(new int[]{android.R.attr.state_pressed}, shape(0xff74533d, GOLD));
+        background.addState(new int[]{android.R.attr.state_focused}, shape(0xff584233, GOLD));
+        background.addState(new int[0], shape(fill, border));
+        return background;
+    }
+
+    private int dp(int value) { return Math.round(getResources().getDisplayMetrics().density * value); }
+    private String tr(String text) { return AndroidLauncherFiles.translate(text); }
+    private static LinearLayout.LayoutParams rowParams(int width, int height) { return new LinearLayout.LayoutParams(width, height); }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                int next = page.ordinal() + (key == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : -1);
+                open(Page.values()[Math.floorMod(next, Page.values().length)], true);
+            }
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BUTTON_START) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) play(false);
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_BUTTON_B) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (key == KeyEvent.KEYCODE_BUTTON_B) onBackPressed();
+                else if (getCurrentFocus() != null) getCurrentFocus().performClick();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onBackPressed() {
+        if (busy) return;
+        if (page == Page.PLAY) super.onBackPressed();
+        else open(Page.PLAY, false);
+    }
+}

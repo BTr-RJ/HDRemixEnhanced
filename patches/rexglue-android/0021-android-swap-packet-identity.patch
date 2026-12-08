@@ -1,0 +1,46 @@
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -1029,6 +1029,10 @@
+   // VdSwap will post this to tell us we need to swap the screen/fire an
+   // interrupt.
+   // 63 words here, but only the first has any data.
++  const uintptr_t packet_address = reader->read_ptr() -
++      reinterpret_cast<uintptr_t>(memory_->TranslatePhysical(0));
++  const AndroidFrameTrace packet_trace("SwapPacket", android_diagnostic_frame(),
++      uint32_t(packet_address), packet_address <= UINT32_MAX);
+   uint32_t magic = reader->ReadAndSwap<memory::fourcc_t>();
+   assert_true(magic == kSwapSignature);
+ 
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_video.cpp b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
+--- a/src/kernel/xboxkrnl/xboxkrnl_video.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
+@@ -14,9 +14,11 @@
+ 
+ #include <algorithm>
+ #include <atomic>
++#include <cstdio>
+ #include <string>
+ 
+ #include <rex/cvar.h>
++#include <rex/platform/android_trace.h>
+ #include <rex/graphics/pipeline/texture/info.h>
+ #include <rex/graphics/register_file.h>
+ #include <rex/graphics/video_mode_util.h>
+@@ -492,6 +494,16 @@
+   // token value. It'd be nice to figure out what this is really doing so
+   // that we could simulate it, though due to TCR I bet all games need to
+   // use this method.
++#if defined(__ANDROID__)
++  if (ATrace_isEnabled() && rex::cvar::GetFlagByName("android_frame_diagnostics") == "true") {
++    const uint32_t packet_address = REX_KERNEL_MEMORY()->GetPhysicalAddress(buffer_ptr.guest_address() + 32);
++    if (packet_address != UINT32_MAX) {
++      char name[96];
++      std::snprintf(name, sizeof(name), "ReXGlue::SwapPacket/%u", packet_address);
++      const rex::AndroidTraceSection packet_trace(name);
++    }
++  }
++#endif
+   buffer_ptr.Zero(64 * 4);
+ 
+   uint32_t offset = 0;

@@ -1,0 +1,160 @@
+diff --git a/include/rex/ui/presenter.h b/include/rex/ui/presenter.h
+index 8793105..6b37a5a 100644
+--- a/include/rex/ui/presenter.h
++++ b/include/rex/ui/presenter.h
+@@ -372,7 +372,7 @@ class Presenter {
+   void RemoveUIDrawerFromUIThread(UIDrawer* drawer);
+ 
+   // Requests (re)painting with the UI if there's UI to draw.
+-  void RequestUIPaintFromUIThread();
++  void RequestUIPaintFromUIThread(bool animate = true);
+ 
+  protected:
+   enum class PaintResult {
+@@ -865,7 +865,7 @@ class Presenter {
+   // A repaint for the UI alone waits for the next guest output refresh while the guest is refreshing
+   // it, which paints the UI too, instead of presenting the same guest frame again. Otherwise it waits
+   // for the display refresh interval where no vertical blank wait limits it.
+-  void ScheduleUIRepaintFromUIThread();
++  void ScheduleUIRepaintFromUIThread(bool animate);
+   // May be called from any thread.
+   void CancelScheduledUIRepaint();
+   void UIRepaintThread();
+@@ -1002,6 +1002,7 @@ class Presenter {
+   bool is_in_ui_thread_paint_ = false;
+   bool request_guest_output_paint_after_current_ui_thread_paint_;
+   bool request_ui_paint_after_current_ui_thread_paint_;
++  bool animate_ui_after_current_ui_thread_paint_;
+ 
+   // Steady clock nanoseconds of the latest guest output refresh and UI thread present.
+   std::atomic<uint64_t> last_guest_output_refresh_ns_{0};
+diff --git a/src/ui/imgui_drawer.cpp b/src/ui/imgui_drawer.cpp
+index 3ebbd22..e42264b 100644
+--- a/src/ui/imgui_drawer.cpp
++++ b/src/ui/imgui_drawer.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include <rex/assert.h>
+ #include <rex/chrono/clock.h>
++#include <rex/cvar.h>
+ #include <rex/logging.h>
+ #include <rex/ui/imgui_dialog.h>
+ #include <rex/ui/imgui_drawer.h>
+@@ -26,6 +27,11 @@
+ 
+ #include <SDL3/SDL.h>
+ 
++#if defined(__ANDROID__)
++REXCVAR_DEFINE_BOOL(android_throttle_idle_ui, true, "UI",
++                    "Poll invisible ImGui dialogs at a reduced rate between Android game frames");
++#endif
++
+ namespace rex {
+ namespace ui {
+ 
+@@ -165,6 +171,11 @@ void ImGuiDrawer::AddDialog(ImGuiDialog* dialog) {
+     }
+   }
+   dialogs_.push_back(dialog);
++#if defined(__ANDROID__)
++  if (presenter_ && !IsDrawingDialogs() && REXCVAR_GET(android_throttle_idle_ui)) {
++    presenter_->RequestUIPaintFromUIThread();
++  }
++#endif
+ }
+ 
+ void ImGuiDrawer::RemoveDialog(ImGuiDialog* dialog) {
+@@ -457,7 +468,8 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
+   ApplyMouseCursor();
+   ImGui::Render();
+   ImDrawData* draw_data = ImGui::GetDrawData();
+-  if (draw_data) {
++  const bool has_draw_lists = draw_data && draw_data->CmdListsCount > 0;
++  if (has_draw_lists) {
+     RenderDrawLists(draw_data, ui_draw_context);
+   }
+ 
+@@ -474,7 +486,12 @@ void ImGuiDrawer::Draw(UIDrawContext& ui_draw_context) {
+     // Repaint (and handle input) continuously if still active. In detached mode
+     // there is no presenter; the app drives repaint via its own present loop.
+     if (presenter_) {
++#if defined(__ANDROID__)
++      presenter_->RequestUIPaintFromUIThread(
++          has_draw_lists || !REXCVAR_GET(android_throttle_idle_ui));
++#else
+       presenter_->RequestUIPaintFromUIThread();
++#endif
+     }
+   }
+ }
+diff --git a/src/ui/presenter.cpp b/src/ui/presenter.cpp
+index c13228e..1afd739 100644
+--- a/src/ui/presenter.cpp
++++ b/src/ui/presenter.cpp
+@@ -261,6 +261,7 @@ uint64_t SteadyNowNs() {
+ // How long a UI repaint waits for the next guest frame, so a guest refreshing at under 20 Hz still
+ // gets the UI drawn at least that often.
+ constexpr uint64_t kUIRepaintGuestOutputWaitNs = 50'000'000;
++constexpr uint64_t kUIIdlePollNs = 250'000'000;
+ 
+ GuestOutputPaintConfig BuildGuestOutputPaintConfigFromCVar() {
+   GuestOutputPaintConfig config;
+@@ -452,6 +453,7 @@ void Presenter::PaintFromUIThread(bool force_paint) {
+   is_in_ui_thread_paint_ = true;
+   request_guest_output_paint_after_current_ui_thread_paint_ = false;
+   request_ui_paint_after_current_ui_thread_paint_ = false;
++  animate_ui_after_current_ui_thread_paint_ = false;
+ 
+   // Actualize the connection if the UI needs to be drawn if there was some
+   // explicit paint request (the guest output has been refreshed, and the guest
+@@ -567,7 +569,7 @@ void Presenter::PaintFromUIThread(bool force_paint) {
+   if (request_repaint_immediately) {
+     RequestPaintOrConnectionRecoveryViaWindow(true);
+   } else if (request_repaint_at_tick) {
+-    ScheduleUIRepaintFromUIThread();
++    ScheduleUIRepaintFromUIThread(animate_ui_after_current_ui_thread_paint_);
+   }
+ }
+ 
+@@ -792,13 +794,14 @@ void Presenter::RemoveUIDrawerFromUIThread(UIDrawer* drawer) {
+   }
+ }
+ 
+-void Presenter::RequestUIPaintFromUIThread() {
++void Presenter::RequestUIPaintFromUIThread(bool animate) {
+   if (is_in_ui_thread_paint_) {
+     // The paint request will be done once in the end of PaintFromUIThread
+     // according to the actual state at the moment that happens. It's common for
+     // drawers to call this (even every frame), and no need to do too many OS
+     // paint request calls.
+     request_ui_paint_after_current_ui_thread_paint_ = true;
++    animate_ui_after_current_ui_thread_paint_ |= animate;
+     return;
+   }
+   // The connection state may be owned by the guest output thread now rather
+@@ -1554,6 +1557,7 @@ void Presenter::HandleUIDrawersChangeFromUIThread(bool drawers_were_empty) {
+     // drawing.
+     if (!ui_drawers_.empty()) {
+       request_ui_paint_after_current_ui_thread_paint_ = true;
++      animate_ui_after_current_ui_thread_paint_ = true;
+     }
+     return;
+   }
+@@ -1640,11 +1644,15 @@ void Presenter::ForceUIThreadPaintTick() {
+ #endif  // XE_PLATFORM
+ }
+ 
+-void Presenter::ScheduleUIRepaintFromUIThread() {
++void Presenter::ScheduleUIRepaintFromUIThread(bool animate) {
+   uint64_t now = SteadyNowNs();
+   uint64_t last_guest_output_refresh = last_guest_output_refresh_ns_.load(std::memory_order_relaxed);
+   uint64_t deadline;
+-  if (last_guest_output_refresh && now - last_guest_output_refresh < kUIRepaintGuestOutputWaitNs) {
++  if (!animate) {
++    // Guest frames and explicit paint requests can interrupt this idle poll.
++    deadline = now + kUIIdlePollNs;
++  } else if (last_guest_output_refresh &&
++             now - last_guest_output_refresh < kUIRepaintGuestOutputWaitNs) {
+     deadline = last_guest_output_refresh + kUIRepaintGuestOutputWaitNs;
+   } else {
+     double refresh_rate = window_->GetDisplayRefreshRate();

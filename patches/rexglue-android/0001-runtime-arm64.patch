@@ -1,0 +1,315 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9b3cdf5..2089922 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -158,6 +158,8 @@ if(WIN32)
+         message(FATAL_ERROR "Unsupported Windows architecture: ${REX_TARGET_PROCESSOR}")
+     endif()
+     add_compile_definitions(REX_PLATFORM_WINDOWS=1)
++elseif(ANDROID)
++    set(REX_PLATFORM "android-${ANDROID_ABI}")
+ elseif(UNIX AND NOT APPLE)
+     if(REX_TARGET_PROCESSOR MATCHES "AMD64|x86_64")
+         set(REX_PLATFORM "linux-amd64")
+diff --git a/include/rex/chrono/chrono.h b/include/rex/chrono/chrono.h
+index d876846..52b9a1f 100644
+--- a/include/rex/chrono/chrono.h
++++ b/include/rex/chrono/chrono.h
+@@ -116,8 +116,8 @@ using XSystemClock = detail::NtSystemClock<detail::Domain::Guest>;
+ 
+ namespace std::chrono {
+ 
+-#ifdef __APPLE__
+-// Apple libc++ does not expose clock_time_conversion or clock_cast.
++#if defined(__APPLE__) || defined(__ANDROID__)
++// These libc++ toolchains do not expose clock_time_conversion or clock_cast.
+ template <class, class>
+ struct clock_time_conversion {};
+ 
+diff --git a/include/rex/ui/surface_android.h b/include/rex/ui/surface_android.h
+new file mode 100644
+index 0000000..3281c3b
+--- /dev/null
++++ b/include/rex/ui/surface_android.h
+@@ -0,0 +1,33 @@
++#pragma once
++
++#include <android/native_window.h>
++
++#include <rex/ui/surface.h>
++
++namespace rex::ui {
++
++class AndroidNativeWindowSurface final : public Surface {
++ public:
++  explicit AndroidNativeWindowSurface(ANativeWindow* window) : window_(window) {
++    ANativeWindow_acquire(window_);
++  }
++  ~AndroidNativeWindowSurface() override { ANativeWindow_release(window_); }
++
++  TypeIndex GetType() const override { return kTypeIndex_AndroidNativeWindow; }
++  ANativeWindow* window() const { return window_; }
++
++ protected:
++  bool GetSizeImpl(uint32_t& width_out, uint32_t& height_out) const override {
++    const int32_t width = ANativeWindow_getWidth(window_);
++    const int32_t height = ANativeWindow_getHeight(window_);
++    if (width <= 0 || height <= 0) return false;
++    width_out = static_cast<uint32_t>(width);
++    height_out = static_cast<uint32_t>(height);
++    return true;
++  }
++
++ private:
++  ANativeWindow* window_;
++};
++
++}  // namespace rex::ui
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index 1ddafd0..2f921db 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -76,6 +76,27 @@ elseif(UNIX)
+     )
+ endif()
+ 
++if(ANDROID)
++    set(REXGLUE_LIBUCONTEXT_DIR "" CACHE PATH "Path to the libucontext source for Android ARM64")
++    if(NOT EXISTS "${REXGLUE_LIBUCONTEXT_DIR}/arch/aarch64/makecontext.c")
++        message(FATAL_ERROR "Android fibers require libucontext; set REXGLUE_LIBUCONTEXT_DIR")
++    endif()
++    enable_language(ASM)
++    set(_ucontext_arch "${REXGLUE_LIBUCONTEXT_DIR}/arch/aarch64")
++    target_sources(rexcore PRIVATE
++        "${_ucontext_arch}/getcontext.S"
++        "${_ucontext_arch}/makecontext.c"
++        "${_ucontext_arch}/setcontext.S"
++        "${_ucontext_arch}/swapcontext.S"
++        "${_ucontext_arch}/trampoline.c"
++    )
++    target_include_directories(rexcore PRIVATE
++        "${REXGLUE_LIBUCONTEXT_DIR}/include"
++        "${REXGLUE_LIBUCONTEXT_DIR}/arch/common"
++        "${REXGLUE_LIBUCONTEXT_DIR}/arch/common/include"
++    )
++endif()
++
+ # Xenos data-format layer (stateless; headers under include/rex/graphics/).
+ # The GPU emulation consuming it lives in the rexgpu-xenos plugin.
+ target_sources(rexcore PRIVATE
+@@ -98,7 +119,9 @@ target_include_directories(rexcore PRIVATE
+     ${PROJECT_SOURCE_DIR}/thirdparty/cli11/include
+ )
+ 
+-if(APPLE)
++if(ANDROID)
++    target_link_libraries(rexcore PRIVATE dl SDL3::SDL3)
++elseif(APPLE)
+     target_link_libraries(rexcore PRIVATE pthread)
+ elseif(UNIX)
+     target_link_libraries(rexcore PRIVATE pthread rt dl)
+diff --git a/src/core/fiber_posix.cpp b/src/core/fiber_posix.cpp
+index 4fe1ca6..64f6b0d 100644
+--- a/src/core/fiber_posix.cpp
++++ b/src/core/fiber_posix.cpp
+@@ -23,6 +23,14 @@
+ 
+ #include <cassert>
+ 
++#if REX_PLATFORM_ANDROID
++#include <libucontext/libucontext.h>
++
++#define getcontext libucontext_getcontext
++#define makecontext libucontext_makecontext
++#define swapcontext libucontext_swapcontext
++#endif
++
+ namespace rex::thread {
+ 
+ thread_local Fiber* Fiber::tls_current_ = nullptr;
+diff --git a/src/core/filesystem_posix.cpp b/src/core/filesystem_posix.cpp
+index ef5bdf4..e50cafe 100644
+--- a/src/core/filesystem_posix.cpp
++++ b/src/core/filesystem_posix.cpp
+@@ -30,6 +30,10 @@
+ #include <rex/platform/env.h>
+ #include <rex/string.h>
+ 
++#if REX_PLATFORM_ANDROID
++#include <SDL3/SDL_iostream.h>
++#endif
++
+ #include <dirent.h>
+ #include <ftw.h>
+ #include <libgen.h>
+@@ -69,6 +73,29 @@ std::filesystem::path to_path(const std::u16string_view source) {
+ 
+ namespace filesystem {
+ 
++#if REX_PLATFORM_ANDROID
++bool IsAndroidContentUri(const std::string_view source) {
++  return source.starts_with("content://");
++}
++
++int OpenAndroidContentFileDescriptor(const std::string_view uri, const char* mode) {
++  if (!IsAndroidContentUri(uri)) {
++    return -1;
++  }
++  const char* sdl_mode = std::string_view(mode) == "rw" ? "r+" : mode;
++  SDL_IOStream* stream = SDL_IOFromFile(std::string(uri).c_str(), sdl_mode);
++  if (!stream) {
++    return -1;
++  }
++  const auto fd = SDL_GetNumberProperty(SDL_GetIOProperties(stream),
++                                        SDL_PROP_IOSTREAM_FILE_DESCRIPTOR_NUMBER, -1);
++  // The descriptor on the SDL stream is borrowed and closes with the stream.
++  const int owned_fd = fd >= 0 ? fcntl(static_cast<int>(fd), F_DUPFD_CLOEXEC, 0) : -1;
++  SDL_CloseIO(stream);
++  return owned_fd;
++}
++#endif
++
+ std::filesystem::path GetExecutablePath() {
+ #if defined(__APPLE__)
+   // Darwin has no /proc; query the executable path via the dyld API. The first
+diff --git a/src/core/memory_posix.cpp b/src/core/memory_posix.cpp
+index b52bf39..9843d2c 100644
+--- a/src/core/memory_posix.cpp
++++ b/src/core/memory_posix.cpp
+@@ -46,6 +46,7 @@
+ #endif
+ 
+ #if REX_PLATFORM_ANDROID
++#include <android/api-level.h>
+ #include <string.h>
+ 
+ #include <dlfcn.h>
+@@ -53,8 +54,6 @@
+ 
+ #include <linux/ashmem.h>
+ 
+-// TODO(tomc): Android or maybe na. idk
+-// #include "xenia/base/main_android.h"
+ #endif
+ 
+ namespace rex {
+@@ -91,7 +90,7 @@ static void* libandroid_;
+ static int (*android_ASharedMemory_create_)(const char* name, size_t size);
+ 
+ void AndroidInitialize() {
+-  if (rex::GetAndroidApiLevel() >= 26) {
++  if (android_get_device_api_level() >= 26) {
+     libandroid_ = dlopen("libandroid.so", RTLD_NOW);
+     assert_not_null(libandroid_);
+     if (libandroid_) {
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+index 9ac8d15..df360ab 100644
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -43,9 +43,9 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only")
+ #include <sched.h>
+ 
+ #if REX_PLATFORM_ANDROID
++#include <android/api-level.h>
+ #include <dlfcn.h>
+ 
+-#include <rex/main_android.h>
+ #include <rex/string.h>
+ #endif
+ 
+@@ -71,7 +71,7 @@ static void* android_libc_;
+ static int (*android_pthread_getname_np_)(pthread_t pthread, char* buf, size_t n);
+ 
+ void AndroidInitialize() {
+-  if (rex::GetAndroidApiLevel() >= 26) {
++  if (android_get_device_api_level() >= 26) {
+     android_libc_ = dlopen("libc.so", RTLD_NOW);
+     assert_not_null(android_libc_);
+     if (android_libc_) {
+@@ -270,7 +270,7 @@ static sem_t* RexCreateAnonymousSemaphore() {
+ class PosixConditionBase {
+  public:
+   PosixConditionBase() {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+     // Use robust mutexes so waits can recover if owner thread terminates.
+     pthread_mutexattr_t attr;
+     if (pthread_mutexattr_init(&attr) == 0) {
+@@ -290,7 +290,7 @@ class PosixConditionBase {
+   WaitResult Wait(std::chrono::milliseconds timeout) {
+     bool executed;
+     auto predicate = [this] { return this->signaled(); };
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+     auto native_mutex = static_cast<pthread_mutex_t*>(mutex_.native_handle());
+     int lock_result = pthread_mutex_lock(native_mutex);
+     if (lock_result == EOWNERDEAD) {
+@@ -344,7 +344,7 @@ class PosixConditionBase {
+       locks.reserve(handles.size());
+ 
+       for (size_t i = 0; i < handles.size(); ++i) {
+-#if REX_PLATFORM_LINUX
++#if REX_PLATFORM_GNU_LINUX
+         auto native_mutex = static_cast<pthread_mutex_t*>(handles[i]->mutex_.native_handle());
+         int result = pthread_mutex_trylock(native_mutex);
+         if (result == 0 || result == EOWNERDEAD) {
+diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
+index 5bd3dc5..028c523 100644
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -72,7 +72,7 @@ elseif(APPLE)
+     set(REXUI_PLATFORM_SOURCES
+         surface_mac.cpp
+     )
+-else()
++elseif(NOT ANDROID)
+     set(REXUI_PLATFORM_SOURCES
+         surface_gnulinux.cpp
+     )
+@@ -146,7 +146,7 @@ if(REXGLUE_USE_VULKAN)
+ endif()
+ 
+ # Platform-specific dependencies
+-if(UNIX AND NOT APPLE)
++if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+     find_package(PkgConfig REQUIRED)
+     pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+     # Required, not optional: vulkan/api.h pulls in <wayland-client.h> on every
+@@ -163,6 +163,8 @@ if(UNIX AND NOT APPLE)
+     )
+ elseif(APPLE)
+     target_link_libraries(rexui PRIVATE "-framework CoreFoundation")
++elseif(ANDROID)
++    target_link_libraries(rexui PUBLIC android)
+ endif()
+ 
+ if(WIN32)
+diff --git a/src/ui/window_sdl.cpp b/src/ui/window_sdl.cpp
+index e8dff0d..a42d454 100644
+--- a/src/ui/window_sdl.cpp
++++ b/src/ui/window_sdl.cpp
+@@ -30,6 +30,8 @@
+ 
+ #if REX_PLATFORM_WIN32
+ #include <rex/ui/surface_win.h>
++#elif REX_PLATFORM_ANDROID
++#include <rex/ui/surface_android.h>
+ #elif REX_PLATFORM_MAC
+ #include <CoreFoundation/CoreFoundation.h>
+ #include <SDL3/SDL_metal.h>
+@@ -395,6 +397,15 @@ std::unique_ptr<Surface> WindowSDL::CreateSurfaceImpl(Surface::TypeFlags allowed
+       return std::make_unique<Win32HwndSurface>(hinstance, hwnd);
+     }
+   }
++#elif REX_PLATFORM_ANDROID
++  if (allowed_types & Surface::kTypeFlag_AndroidNativeWindow) {
++    const auto props = SDL_GetWindowProperties(sdl_window_);
++    auto* window = static_cast<ANativeWindow*>(
++        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr));
++    if (window) {
++      return std::make_unique<AndroidNativeWindowSurface>(window);
++    }
++  }
+ #elif REX_PLATFORM_MAC
+   if (allowed_types & Surface::kTypeFlag_CAMetalLayer) {
+     SDL_MetalView metal_view = SDL_Metal_CreateView(sdl_window_);

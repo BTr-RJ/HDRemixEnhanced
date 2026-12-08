@@ -1,0 +1,325 @@
+diff --git a/include/rex/graphics/vulkan/pipeline_cache.h b/include/rex/graphics/vulkan/pipeline_cache.h
+--- a/include/rex/graphics/vulkan/pipeline_cache.h
++++ b/include/rex/graphics/vulkan/pipeline_cache.h
+@@ -444,6 +444,17 @@
+   FILE* pipeline_storage_file_ = nullptr;
+   bool pipeline_storage_file_flush_needed_ = false;
+ 
++#if defined(__ANDROID__)
++  void OpenDriverCache(const std::filesystem::path& directory, uint32_t title_id);
++  void SaveDriverCache();
++  void CloseDriverCache();
++  VkPipelineCache driver_cache_ = VK_NULL_HANDLE;
++  std::filesystem::path driver_cache_path_;
++  PFN_vkGetPipelineCacheData get_driver_cache_data_ = nullptr;
++  PFN_vkDestroyPipelineCache destroy_driver_cache_ = nullptr;
++  std::atomic<bool> driver_cache_dirty_{false};
++#endif
++
+   // Thread for asynchronous writing to the storage streams.
+   void StorageWriteThread();
+   std::mutex storage_write_request_lock_;
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -12,7 +12,12 @@
+ #include <algorithm>
+ #include <array>
+ #include <atomic>
++#include <chrono>
+ #include <cstdint>
++#if defined(__ANDROID__)
++#include <fstream>
++#include <unistd.h>
++#endif
+ #include <cstring>
+ #include <memory>
+ #include <set>
+@@ -60,9 +65,19 @@
+                     "Render tessellation as wireframe")
+     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+ 
++#if defined(__ANDROID__)
++REXCVAR_DEFINE_BOOL(vulkan_android_pipeline_cache, true, "GPU/Vulkan",
++                    "Persist device-specific Vulkan graphics pipeline data on Android")
++    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
++#endif
++
+ namespace rex::graphics::vulkan {
+ 
+ namespace {
++
++#if defined(__ANDROID__)
++constexpr size_t kMaxDriverCacheBytes = 8 * 1024 * 1024;
++#endif
+ 
+ constexpr std::string_view kPlaceholderPixelShaderSource = R"(#version 460
+ layout(location = 0) out vec4 oC0;
+@@ -391,6 +406,130 @@
+   return true;
+ }
+ 
++#if defined(__ANDROID__)
++void VulkanPipelineCache::OpenDriverCache(const std::filesystem::path& directory,
++                                         uint32_t title_id) {
++  if (!REXCVAR_GET(vulkan_android_pipeline_cache)) {
++    return;
++  }
++  const auto* vulkan_device = command_processor_.GetVulkanDevice();
++  const auto& instance_functions = vulkan_device->vulkan_instance()->functions();
++  const VkDevice device = vulkan_device->device();
++  const auto get_proc = instance_functions.vkGetDeviceProcAddr;
++  const auto create_cache =
++      reinterpret_cast<PFN_vkCreatePipelineCache>(get_proc(device, "vkCreatePipelineCache"));
++  get_driver_cache_data_ =
++      reinterpret_cast<PFN_vkGetPipelineCacheData>(get_proc(device, "vkGetPipelineCacheData"));
++  destroy_driver_cache_ =
++      reinterpret_cast<PFN_vkDestroyPipelineCache>(get_proc(device, "vkDestroyPipelineCache"));
++  if (!create_cache || !get_driver_cache_data_ || !destroy_driver_cache_) {
++    return;
++  }
++
++  VkPhysicalDeviceProperties properties{};
++  instance_functions.vkGetPhysicalDeviceProperties(vulkan_device->physical_device(), &properties);
++  std::string uuid;
++  for (const auto byte : properties.pipelineCacheUUID) {
++    fmt::format_to(std::back_inserter(uuid), "{:02x}", byte);
++  }
++  driver_cache_path_ = directory / fmt::format(
++      "{:08x}.{:04x}.{:04x}.{:08x}.{}.v2.vkcache", title_id, properties.vendorID,
++      properties.deviceID, properties.driverVersion, uuid);
++
++  std::vector<char> bytes;
++  std::ifstream input(driver_cache_path_, std::ios::binary | std::ios::ate);
++  const auto size = input.tellg();
++  const auto min_size = std::streamoff(sizeof(VkPipelineCacheHeaderVersionOne) + sizeof(uint64_t));
++  const auto max_size = std::streamoff(kMaxDriverCacheBytes + sizeof(uint64_t));
++  if (size > min_size && size <= max_size) {
++    const auto data_size = static_cast<size_t>(size) - sizeof(uint64_t);
++    bytes.resize(data_size);
++    input.seekg(0);
++    VkPipelineCacheHeaderVersionOne header{};
++    uint64_t stored_hash = 0;
++    if (input.read(bytes.data(), data_size) &&
++        input.read(reinterpret_cast<char*>(&stored_hash), sizeof(stored_hash)) &&
++        XXH3_64bits(bytes.data(), bytes.size()) == stored_hash) {
++      std::memcpy(&header, bytes.data(), sizeof(header));
++    }
++    if (header.headerSize < sizeof(header) || header.headerSize > bytes.size() ||
++        header.headerVersion != VK_PIPELINE_CACHE_HEADER_VERSION_ONE ||
++        header.vendorID != properties.vendorID || header.deviceID != properties.deviceID ||
++        std::memcmp(header.pipelineCacheUUID, properties.pipelineCacheUUID, VK_UUID_SIZE) != 0) {
++      bytes.clear();
++    }
++  }
++
++  VkPipelineCacheCreateInfo info{};
++  info.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
++  info.initialDataSize = bytes.size();
++  info.pInitialData = bytes.empty() ? nullptr : bytes.data();
++  // Use Vulkan's internal synchronization. Creation jobs can use the cache
++  // concurrently, and the storage writer obtains a snapshot without our locks.
++  VkResult result = create_cache(device, &info, nullptr, &driver_cache_);
++  if (result != VK_SUCCESS && !bytes.empty()) {
++    bytes.clear();
++    info.initialDataSize = 0;
++    info.pInitialData = nullptr;
++    result = create_cache(device, &info, nullptr, &driver_cache_);
++  }
++  if (result != VK_SUCCESS) {
++    driver_cache_ = VK_NULL_HANDLE;
++    return;
++  }
++  REXGPU_INFO("Android pipeline cache loaded {} bytes", bytes.size());
++}
++
++void VulkanPipelineCache::SaveDriverCache() {
++  if (!driver_cache_ || !driver_cache_dirty_.exchange(false, std::memory_order_acq_rel)) {
++    return;
++  }
++  const VkDevice device = command_processor_.GetVulkanDevice()->device();
++  size_t size = 0;
++  if (get_driver_cache_data_(device, driver_cache_, &size, nullptr) != VK_SUCCESS ||
++      size <= sizeof(VkPipelineCacheHeaderVersionOne) || size > kMaxDriverCacheBytes) {
++    return;
++  }
++  std::vector<char> bytes(size);
++  if (get_driver_cache_data_(device, driver_cache_, &size, bytes.data()) != VK_SUCCESS) {
++    // Another job can grow the cache between the size query and the snapshot.
++    driver_cache_dirty_.store(true, std::memory_order_release);
++    return;
++  }
++
++  std::string temporary = driver_cache_path_.string() + ".XXXXXX";
++  const int descriptor = mkstemp(temporary.data());
++  if (descriptor < 0) {
++    return;
++  }
++  FILE* file = fdopen(descriptor, "wb");
++  if (!file) {
++    close(descriptor);
++    unlink(temporary.c_str());
++    return;
++  }
++  const uint64_t hash = XXH3_64bits(bytes.data(), size);
++  const bool written = fwrite(bytes.data(), 1, size, file) == size &&
++                       fwrite(&hash, sizeof(hash), 1, file) == 1;
++  const bool closed = fclose(file) == 0;
++  if (written && closed && rename(temporary.c_str(), driver_cache_path_.c_str()) == 0) {
++    REXGPU_INFO("Android pipeline cache saved {} bytes", size);
++  } else {
++    unlink(temporary.c_str());
++  }
++}
++
++void VulkanPipelineCache::CloseDriverCache() {
++  if (driver_cache_) {
++    SaveDriverCache();
++    destroy_driver_cache_(command_processor_.GetVulkanDevice()->device(), driver_cache_, nullptr);
++    driver_cache_ = VK_NULL_HANDLE;
++  }
++  driver_cache_path_.clear();
++  driver_cache_dirty_.store(false, std::memory_order_release);
++}
++#endif
++
+ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_root,
+                                                   uint32_t title_id, bool blocking) {
+   ShutdownShaderStorage();
+@@ -413,6 +552,10 @@
+ 
+   bool edram_fragment_shader_interlock =
+       render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
++
++#if defined(__ANDROID__)
++  OpenDriverCache(shader_storage_root, title_id);
++#endif
+ 
+   // Initialize the pipeline storage stream - read pipeline descriptions and
+   // collect used shader modifications to translate.
+@@ -441,7 +584,9 @@
+     uint32_t magic_api;
+     uint32_t version_swapped;
+   } pipeline_storage_file_header;
+-  if (fread(&pipeline_storage_file_header, sizeof(pipeline_storage_file_header), 1,
++  // The initial read position of an append/update stream is libc-dependent.
++  if (rex::filesystem::Seek(pipeline_storage_file_, 0, SEEK_SET) &&
++      fread(&pipeline_storage_file_header, sizeof(pipeline_storage_file_header), 1,
+             pipeline_storage_file_) &&
+       pipeline_storage_file_header.magic == pipeline_storage_magic &&
+       pipeline_storage_file_header.magic_api == pipeline_storage_magic_api &&
+@@ -523,7 +668,8 @@
+   } shader_storage_file_header;
+   // 'XESH'.
+   const uint32_t shader_storage_magic = 0x48534558;
+-  if (fread(&shader_storage_file_header, sizeof(shader_storage_file_header), 1,
++  if (rex::filesystem::Seek(shader_storage_file_, 0, SEEK_SET) &&
++      fread(&shader_storage_file_header, sizeof(shader_storage_file_header), 1,
+             shader_storage_file_) &&
+       shader_storage_file_header.magic == shader_storage_magic &&
+       rex::byte_swap(shader_storage_file_header.version_swapped) == ShaderStoredHeader::kVersion) {
+@@ -727,6 +873,9 @@
+     rex::thread::Wait(storage_write_thread_.get(), false);
+     storage_write_thread_.reset();
+   }
++#if defined(__ANDROID__)
++  CloseDriverCache();
++#endif
+   storage_write_shader_queue_.clear();
+   storage_write_pipeline_queue_.clear();
+ 
+@@ -786,6 +935,7 @@
+       }
+       if (await_creation_completion_event) {
+         const AndroidFrameTrace frame_trace("PipelineWait", command_processor_.android_diagnostic_frame());
++        const AndroidTraceSection wait_trace("ReXGlue::VulkanPipelineWait");
+         creation_request_cond_.notify_one();
+         rex::thread::Wait(creation_completion_event_.get(), false);
+       }
+@@ -1115,8 +1265,14 @@
+     }
+   }
+ 
+-  bool use_async = REXCVAR_GET(async_shader_compilation) && !creation_threads_.empty() &&
+-                   pixel_shader && placeholder_pixel_shader_ != VK_NULL_HANDLE;
++#if defined(__ANDROID__)
++  // Preloading the stored descriptions still uses parallel workers. On a
++  // first-use miss use the real pipeline: the placeholder path discards draws.
++  const bool use_async = false;
++#else
++  const bool use_async = REXCVAR_GET(async_shader_compilation) && !creation_threads_.empty() &&
++                         pixel_shader && placeholder_pixel_shader_ != VK_NULL_HANDLE;
++#endif
+   uint8_t async_priority = pipeline_util::kPriorityLowest;
+   if (use_async) {
+     uint32_t bound_rts =
+@@ -3484,8 +3640,18 @@
+   const ui::vulkan::VulkanDevice::Functions& dfn = vulkan_device->functions();
+   const VkDevice device = vulkan_device->device();
+   VkPipeline pipeline;
+-  VkResult create_result = dfn.vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1,
+-                                                         &pipeline_create_info, nullptr, &pipeline);
++  VkPipelineCache cache = VK_NULL_HANDLE;
++#if defined(__ANDROID__)
++  cache = driver_cache_;
++  const AndroidTraceSection compile_trace("ReXGlue::vkCreateGuestPipeline");
++#endif
++  VkResult create_result =
++      dfn.vkCreateGraphicsPipelines(device, cache, 1, &pipeline_create_info, nullptr, &pipeline);
++#if defined(__ANDROID__)
++  if (create_result == VK_SUCCESS && cache) {
++    driver_cache_dirty_.store(true, std::memory_order_release);
++  }
++#endif
+   if (create_result != VK_SUCCESS) {
+     uint64_t ps_hash = creation_arguments.pixel_shader
+                            ? creation_arguments.pixel_shader->shader().ucode_data_hash()
+@@ -3637,8 +3803,19 @@
+ 
+   bool flush_shaders = false;
+   bool flush_pipelines = false;
++#if defined(__ANDROID__)
++  using Clock = std::chrono::steady_clock;
++  constexpr auto kSnapshotInterval = std::chrono::seconds(3);
++  auto next_snapshot = Clock::now() + kSnapshotInterval;
++#endif
+ 
+   while (true) {
++#if defined(__ANDROID__)
++    if (driver_cache_ && Clock::now() >= next_snapshot) {
++      SaveDriverCache();
++      next_snapshot = Clock::now() + kSnapshotInterval;
++    }
++#endif
+     if (flush_shaders) {
+       flush_shaders = false;
+       assert_not_null(shader_storage_file_);
+@@ -3655,9 +3832,6 @@
+     bool write_pipeline = false;
+     {
+       std::unique_lock<std::mutex> lock(storage_write_request_lock_);
+-      if (storage_write_thread_shutdown_) {
+-        return;
+-      }
+       if (!storage_write_shader_queue_.empty()) {
+         shader = storage_write_shader_queue_.front();
+         storage_write_shader_queue_.pop_front();
+@@ -3675,6 +3849,18 @@
+         flush_pipelines = true;
+       }
+       if (!shader && !write_pipeline) {
++        if (flush_shaders || flush_pipelines) {
++          continue;
++        }
++        if (storage_write_thread_shutdown_) {
++          return;
++        }
++#if defined(__ANDROID__)
++        if (driver_cache_) {
++          storage_write_request_cond_.wait_until(lock, next_snapshot);
++          continue;
++        }
++#endif
+         storage_write_request_cond_.wait(lock);
+         continue;
+       }

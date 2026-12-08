@@ -1,0 +1,29 @@
+diff --git a/src/ui/vulkan/vulkan_provider.cpp b/src/ui/vulkan/vulkan_provider.cpp
+index a13ce78..425946d 100644
+--- a/src/ui/vulkan/vulkan_provider.cpp
++++ b/src/ui/vulkan/vulkan_provider.cpp
+@@ -125,13 +125,20 @@ std::unique_ptr<VulkanProvider> VulkanProvider::CreateWithLoader(
+   const VulkanInstance::Functions& ifn = provider->vulkan_instance_->functions();
+ #if REX_PLATFORM_ANDROID
+   if (android_driver) {
+-    const std::string_view expected = std::string_view(android_driver) == "libvulkan_panfrost.so"
+-                                          ? "PanVK"
+-                                          : "Turnip";
++    const bool is_panfrost = std::string_view(android_driver) == "libvulkan_panfrost.so";
++    const VkDriverId expected_id = is_panfrost ? VK_DRIVER_ID_MESA_PANVK : VK_DRIVER_ID_MESA_TURNIP;
++    const std::string_view legacy_name = is_panfrost ? "PanVK" : "Turnip";
+     std::erase_if(physical_devices, [&](VkPhysicalDevice device) {
+       VkPhysicalDeviceProperties properties{};
+       ifn.vkGetPhysicalDeviceProperties(device, &properties);
+-      return !std::string_view(properties.deviceName).starts_with(expected);
++      if (properties.apiVersion < VK_API_VERSION_1_2 || !ifn.vkGetPhysicalDeviceProperties2) {
++        return !std::string_view(properties.deviceName).starts_with(legacy_name);
++      }
++      VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
++      VkPhysicalDeviceProperties2 properties2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
++      properties2.pNext = &driver;
++      ifn.vkGetPhysicalDeviceProperties2(device, &properties2);
++      return driver.driverID != expected_id;
+     });
+   }
+ #endif

@@ -1,0 +1,35 @@
+diff --git a/src/ui/window_sdl.cpp b/src/ui/window_sdl.cpp
+--- a/src/ui/window_sdl.cpp
++++ b/src/ui/window_sdl.cpp
+@@ -502,10 +502,18 @@ void WindowSDL::HandleWindowEvent(SDL_Event& event) {
+       // The platform cannot retain the previous image; force the paint.
+       OnPaint(true);
+       break;
+     case SDL_EVENT_WINDOW_MINIMIZED:
++#if REX_PLATFORM_ANDROID
++      // The Android SurfaceView can destroy its native window in the background.
++      OnSurfaceChanged(false);
++#endif
+       OnMinimized(destruction_receiver);
+       break;
+     case SDL_EVENT_WINDOW_RESTORED:
++#if REX_PLATFORM_ANDROID
++      // SDL updates its ANativeWindow property before reporting the resume.
++      OnSurfaceChanged(true);
++#endif
+       OnRestored(destruction_receiver);
+       break;
+     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+diff --git a/src/ui/presenter.cpp b/src/ui/presenter.cpp
+--- a/src/ui/presenter.cpp
++++ b/src/ui/presenter.cpp
+@@ -350,6 +350,9 @@ void Presenter::SetWindowSurfaceFromUIThread(Window* new_window, Surface* new_surf
+     // may be going away, and there will be a forced paint when the connection
+     // becomes available.
+     SetPaintModeFromUIThread(PaintMode::kNone);
++    // A queued paint may have been discarded while the window had no surface.
++    CancelScheduledUIRepaint();
++    ui_thread_paint_requested_.store(false, std::memory_order_relaxed);
+     DisconnectPaintingFromSurfaceFromUIThread(
+         SurfacePaintConnectionState::kUnconnectedRetryAtStateChange);
+     surface_ = nullptr;
