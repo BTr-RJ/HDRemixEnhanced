@@ -2,6 +2,8 @@
 
 Use **Online** in Marquee to sign in to Epic and select a route and profile. In TU023 open **Multiplayer**, then Player Match, Ranked Match or Tournament. One player can create a room and the other can discover it or accept an invitation. Windows offers the official Epic overlay (Shift+F3). Linux and Android use the in-game social panel.
 
+In a Windows Casual lobby, press **X (Invite Player)** to open the Epic friends overlay. Select a friend there to invite them to your lobby. The in-game invite picker is available when the overlay is unavailable.
+
 | GGPO-Next profile | Input delay | Rollback window |
 | --- | ---: | ---: |
 | Competitive | 1 frame, manual 0 available | 8 frames |

@@ -884,7 +884,8 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
     g_post([] {
-      if (!ModalDialog::AnyOpen()) new InvitePicker(g_drawer);
+      if (ModalDialog::AnyOpen() || online::DesktopEosInputCaptured()) return;
+      if (!online::ShowDesktopEosFriends()) new InvitePicker(g_drawer);
     });
   });
   if (window) {
