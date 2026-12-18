@@ -1,0 +1,179 @@
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <string_view>
+
+#include <rex/filesystem.h>
+#include <rex/logging.h>
+#include <rex/rex_app.h>
+#include <rex/ui/windowed_app_context.h>
+#include <trg/platform.h>
+
+#include "launcher.h"
+#include "platform.h"
+#include "settings.h"
+#include "updater/update_platform.h"
+
+namespace ssf2t {
+namespace {
+
+std::filesystem::path InstallDirectory() {
+#ifdef _WIN32
+  wchar_t* value = nullptr;
+  size_t length = 0;
+  if (_wdupenv_s(&value, &length, L"LOCALAPPDATA") != 0 || !value) return {};
+  std::unique_ptr<wchar_t, decltype(&std::free)> app_data(value, &std::free);
+  return length > 1 ? std::filesystem::path(app_data.get()) / L"BTr-RJ/HDRemixEnhanced" : std::filesystem::path{};
+#else
+  const char* data = std::getenv("XDG_DATA_HOME");
+  if (data && std::filesystem::path(data).is_absolute()) return std::filesystem::path(data) / "btr-rj/hdremixenhanced";
+  const char* home = std::getenv("HOME");
+  return home && *home ? std::filesystem::path(home) / ".local/share/btr-rj/hdremixenhanced" : std::filesystem::path{};
+#endif
+}
+
+std::filesystem::path InstalledProgram(const std::filesystem::path& data) {
+  const auto runtime = data / "runtime";
+  std::error_code ec;
+#ifdef _WIN32
+  std::ifstream pointer(runtime / "active");
+  std::string slot;
+  if (!std::getline(pointer, slot) || slot.size() != 32 || slot.find_first_not_of("0123456789abcdef") != std::string::npos) {
+    return {};
+  }
+  const auto program = runtime / slot / "ssf2t_hd_remix.exe";
+#else
+  const auto program = runtime / "HDRemixEnhanced.AppImage";
+#endif
+  return std::filesystem::is_regular_file(program, ec) ? program : std::filesystem::path{};
+}
+
+void DisplayBuildOutput(trg::Task& task, std::string_view line) {
+  if (line.starts_with("progress ")) {
+    const auto separator = line.find(' ', 9);
+    if (separator != std::string_view::npos) {
+      // Phase announcements have no measurable total. Ninja supplies counts
+      // separately, so displaying a phase does not invent a percentage.
+      task.SetLabel(std::string(line.substr(separator + 1)));
+      if (!line.substr(separator + 1).starts_with("Compiling")) task.Progress(0, 0);
+    }
+  } else if (line.starts_with("[")) {
+    const auto slash = line.find('/');
+    const auto close = line.find(']');
+    if (slash == std::string_view::npos || close == std::string_view::npos || slash >= close) return;
+    long long done = 0;
+    long long total = 0;
+    const auto a = std::from_chars(line.data() + 1, line.data() + slash, done);
+    const auto b = std::from_chars(line.data() + slash + 1, line.data() + close, total);
+    if (a.ec == std::errc{} && b.ec == std::errc{} && a.ptr == line.data() + slash &&
+        b.ptr == line.data() + close && done >= 0 && total > 0 && done <= total) task.Progress(done, total);
+  }
+}
+
+class MarqueeApp final : public rex::ReXApp {
+ public:
+  static std::unique_ptr<rex::ui::WindowedApp> Create(rex::ui::WindowedAppContext& context) {
+    SetApplicationId();
+    return std::make_unique<MarqueeApp>(context);
+  }
+
+  explicit MarqueeApp(rex::ui::WindowedAppContext& context)
+      : ReXApp(context, "ssf2t_hd_remix", {}), data_(InstallDirectory()), kit_(rex::filesystem::GetExecutableFolder()) {
+#ifndef _WIN32
+    // The source AppImage places the launcher under usr/bin.
+    kit_ = kit_.parent_path().parent_path();
+#endif
+  }
+
+ private:
+  void OnConfigurePaths(rex::PathConfig& paths) override {
+    paths.game_data_root = data_ / "game";
+    paths.user_data_root = data_ / "user";
+  }
+
+  void OnPostInitLogging() override {
+    LoadPlayerSettings(PlayerSettingsPath(user_data_root()));
+  }
+
+  void OnPreSetup(rex::RuntimeConfig& config) override {
+    config.gpu_plugin = "xenos";
+    settings_.Capture(PlayerSettingsPath(user_data_root()), rex::filesystem::GetExecutableFolder() / "ssf2t_hd_remix.toml");
+    PrepareLauncherWindow();
+  }
+
+  void OnConfigureFonts(ImFontAtlas* atlas) override {
+    LoadLauncherFonts(atlas, window() ? float(window()->GetDpi()) / float(window()->GetMediumDpi()) : 1.0f);
+  }
+
+  std::optional<rex::PathConfig> OnFinalizePaths(const rex::PathConfig& paths,
+                                                 std::function<void(rex::PathConfig)>) override {
+    window()->SetTitle("HD Remix Enhanced");
+    ApplyWindowIcon();
+    settings_.CaptureLateRegistered();
+    auto quit = [this] { app_context().CallInUIThreadDeferred([this] { app_context().QuitFromUIThread(); }); };
+    if (!imgui_drawer() || data_.empty()) {
+      quit();
+      return std::nullopt;
+    }
+    LauncherCallbacks callbacks;
+    callbacks.quit = quit;
+    callbacks.runtime_ready = [data = data_] { return !InstalledProgram(data).empty(); };
+    callbacks.prepare_runtime = [data = data_, kit = kit_](const GameInstallSources& sources, trg::Task& task) {
+      std::error_code ec;
+      const auto logs = data / "user/logs";
+      std::filesystem::create_directories(logs, ec);
+      if (ec) return std::string("Could not create the local installation folder.");
+      const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+      const auto log = logs / ("installation-" + std::to_string(stamp) + ".log");
+      std::string error;
+      if (!trg::update::PrepareLocalRuntime(kit, data, sources.game, sources.title_update, log, SSF2T_PORT_VERSION,
+                                            [&task] { return task.cancelled(); },
+                                            [&task](std::string_view line) { DisplayBuildOutput(task, line); }, error)) {
+        return error;
+      }
+      return std::string{};
+    };
+    callbacks.launch_runtime = [this] { return Play(); };
+    callbacks.window_handle = [this] { return window()->GetNativeWindowHandle(); };
+    callbacks.window_fullscreen = [this] { return window()->IsFullscreen(); };
+    callbacks.set_window_fullscreen = [this](bool fullscreen) { window()->SetFullscreen(fullscreen); };
+    ShowLauncher(imgui_drawer(), {paths.game_data_root, paths.user_data_root, PlayerSettingsPath(paths.user_data_root),
+                                   paths.user_data_root / "logs", UserDataOutcome::kPortable, immediate_drawer()},
+                 settings_, std::move(callbacks));
+    // The launcher owns the window but never constructs or resumes the guest.
+    return std::nullopt;
+  }
+
+  bool Play() {
+    auto program = InstalledProgram(data_);
+    if (program.empty()) return false;
+    std::vector<std::string> arguments = {"--ssf2t_skip_launcher=true",
+                                          "--game_data_root=" + Utf8(data_ / "game"),
+                                          "--user_data_root=" + Utf8(data_ / "user")};
+#ifdef _WIN32
+    std::error_code ec;
+    if (settings_.GetBool("ssf2t_online_enabled", false) &&
+        std::filesystem::is_regular_file(program.parent_path() / "EOSBootstrapper.exe", ec)) {
+      program = program.parent_path() / "EOSBootstrapper.exe";
+    }
+#else
+    arguments.insert(arguments.begin(), {"--play", "--install=" + Utf8(data_)});
+    program = kit_ / "AppRun";
+#endif
+    std::string error;
+    const bool started = trg::update::LaunchApplication(program, arguments, program.parent_path(), error);
+    if (!started) REXLOG_WARN("{}", error);
+    return started;
+  }
+
+  const std::filesystem::path data_;
+  std::filesystem::path kit_;
+  GameSettings settings_;
+};
+
+}  // namespace
+}  // namespace ssf2t
+
+REX_DEFINE_APP(HDRemixEnhanced, ssf2t::MarqueeApp::Create)

@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace trg::update {
@@ -17,6 +18,12 @@ bool LaunchApplication(const std::filesystem::path& executable, const std::vecto
                        bool clear_update_test_environment = false);
 bool LaunchUpdateHelper(const std::filesystem::path& helper, const std::filesystem::path& job_file,
                         std::string& error);
+// Uses the build worker of the corresponding source kit, keeping its output in a local support log.
+bool PrepareLocalRuntime(const std::filesystem::path& kit, const std::filesystem::path& data,
+                         const std::filesystem::path& game, const std::filesystem::path& title_update,
+                         const std::filesystem::path& log, const std::string& version,
+                         const std::function<bool()>& cancelled,
+                         const std::function<void(std::string_view)>& output, std::string& error);
 #ifdef _WIN32
 bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesystem::path& data,
                             const std::filesystem::path& destination, const std::string& version,

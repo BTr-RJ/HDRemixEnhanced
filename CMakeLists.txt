@@ -1,21 +1,23 @@
 # The recompiled game images and the SDK lookup live in cmake/ssf2t_guest_images.cmake.
 
 cmake_minimum_required(VERSION 3.25)
-project(ssf2t_hd_remix VERSION 0.50.0 LANGUAGES C CXX)
+project(ssf2t_hd_remix VERSION 0.51.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Where tools/codegen.ps1 unpacks the pinned SDK.
 if(WIN32)
-    set(SSF2T_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/win-amd64")
+    set(_default_sdk "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/win-amd64")
 else()
-    set(SSF2T_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/linux-amd64")
+    set(_default_sdk "${CMAKE_CURRENT_SOURCE_DIR}/tools/rexglue/linux-amd64")
 endif()
+set(SSF2T_SDK_DIR "${_default_sdk}" CACHE PATH "ReXGlue SDK prefix")
 list(APPEND CMAKE_PREFIX_PATH "${SSF2T_SDK_DIR}")
 
 add_compile_options("$<$<CONFIG:Release>:-fmacro-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.>")
 
+option(SSF2T_MARQUEE_ONLY "Build the desktop launcher without generated game code" OFF)
 include(cmake/ssf2t_guest_images.cmake)
 
 # TRG Launcher: the fork kept in third_party/trg-launcher (see its FORK.md and LICENSE).
@@ -154,6 +156,7 @@ set(SSF2T_SOURCES
     src/aspect_render.cpp
     src/character/akuma.cpp
     src/character/akuma_bug_fixes.cpp
+    src/character/character_setting_flags.cpp
     src/character/akuma_select.cpp
     src/character/akuma_navigation.cpp
     src/character/select_activity.cpp
@@ -288,6 +291,10 @@ set_property(SOURCE src/update_config.cpp src/updater/github_release.cpp src/upd
     src/updater/ed25519.cpp src/updater/release_signature.cpp src/updater/update_lock.cpp
     src/updater/install_transaction.cpp src/updater/install_integrity.cpp
     APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra)
+if(SSF2T_MARQUEE_ONLY)
+    include(cmake/ssf2t_marquee.cmake)
+    return()
+endif()
 if(WIN32)
     # Resource 1 is the first icon in the executable: Explorer, and SDL's window class, use it.
     enable_language(RC)
@@ -350,16 +357,28 @@ endif()
 if(WIN32)
     find_program(SSF2T_WINDOWS_POWERSHELL NAMES powershell REQUIRED)
     option(SSF2T_USE_RECORDED_RUNTIME_COMPILER "Verify a prebuilt ReXGlue runtime against its recorded compiler" OFF)
+    option(SSF2T_RELEASE_KIT "Use the Windows SDK subset containing only Release binaries" OFF)
+    if(SSF2T_RELEASE_KIT)
+        if(CMAKE_CONFIGURATION_TYPES OR NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+            message(FATAL_ERROR "The distributed SDK requires a single-config Release build.")
+        endif()
+        set(_rexglue_release_kit -ReleaseKit)
+    endif()
     if(SSF2T_USE_RECORDED_RUNTIME_COMPILER)
         set(_rexglue_recorded_compiler -UseRecordedCompiler)
     endif()
     set(SSF2T_REXGLUE_CHECK "${CMAKE_COMMAND}" -E env --unset=PSModulePath
-        "${SSF2T_WINDOWS_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.ps1" -Check -Config $<CONFIG> ${_rexglue_recorded_compiler})
+        "${SSF2T_WINDOWS_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass -File "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.ps1" -Check -Config $<CONFIG> ${_rexglue_recorded_compiler} ${_rexglue_release_kit})
     set(SSF2T_REXGLUE_STAGED -Staged)
 else()
     find_program(SSF2T_BASH bash REQUIRED)
-    set(SSF2T_REXGLUE_CHECK "${SSF2T_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.sh"
-        --check "${SSF2T_SDK_DIR}" --config $<CONFIG>)
+    if(EXISTS "${SSF2T_SDK_DIR}/release-only")
+        set(SSF2T_REXGLUE_CHECK "${SSF2T_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check-release-rexruntime.sh"
+            "${SSF2T_SDK_DIR}" --config $<CONFIG>)
+    else()
+        set(SSF2T_REXGLUE_CHECK "${SSF2T_BASH}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-patched-rexruntime.sh"
+            --check "${SSF2T_SDK_DIR}" --config $<CONFIG>)
+    endif()
     set(SSF2T_REXGLUE_STAGED --staged)
 endif()
 get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)

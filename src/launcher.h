@@ -2,12 +2,15 @@
 
 #include <filesystem>
 #include <functional>
+#include <string>
 
+#include "game_files.h"
 #include "user_data.h"
 
 struct ImFont;
 struct ImFontAtlas;
 struct ImVec4;
+namespace trg { class Task; }
 
 namespace rex::ui {
 class ImGuiDrawer;
@@ -36,6 +39,10 @@ struct LauncherCallbacks {
   std::function<void*()> window_handle;     // the native window the launcher is shown in
   std::function<bool()> window_fullscreen;
   std::function<void(bool)> set_window_fullscreen;  // the launcher's own temporary fullscreen
+  // The standalone launcher installs the runtime and starts it in a separate process.
+  std::function<std::string(const GameInstallSources&, trg::Task&)> prepare_runtime;
+  std::function<bool()> runtime_ready;
+  std::function<bool()> launch_runtime;
 };
 
 // `density` is the window's display scale, so text is rasterized for its real pixel size.

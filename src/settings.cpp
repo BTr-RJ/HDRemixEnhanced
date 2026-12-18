@@ -412,6 +412,7 @@ void GameSettings::ResetToDefaults() {
   }
 }
 
+#ifndef SSF2T_STANDALONE_MARQUEE
 void GameSettings::Apply() const {
   for (const auto& [key, value] : pending_) {
     if (IsWindowKey(key) || rex::cvar::GetFlagByName(key) == value) {
@@ -427,6 +428,7 @@ void GameSettings::Apply() const {
   ApplyFightArea();
   ApplyInfiniteTime();
 }
+#endif
 
 void ApplyLanguage() {
   const GameLanguage& language = LanguageFor(REXCVAR_GET(ssf2t_language));
@@ -446,6 +448,7 @@ void ApplyPlayerNames() {
   REXLOG_INFO("Local player names (Local Match only): {}", names);
 }
 
+#ifndef SSF2T_STANDALONE_MARQUEE
 void ApplyFightArea() {
   SetFightAreaFill(FightAreaFills(REXCVAR_GET(ssf2t_fight_area)));
 }
@@ -465,6 +468,7 @@ bool ToggleInfiniteTime(GameSettings& settings) {
   settings.SaveNow({{kInfiniteTimeSetting, value}});
   return enabled;
 }
+#endif
 
 // Also replaces a native_2x_msaa = false written by launchers that labelled it Off.
 void ApplyMultisampling() {

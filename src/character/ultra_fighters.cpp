@@ -9,11 +9,6 @@
 
 namespace ssf2t::character {
 
-REXCVAR_DEFINE_BOOL(ssf2t_enable_ultra_fighters, false, "SSF2T",
-                    "Enable Evil Ryu and Violent Ken as selectable fighters");
-
-bool UltraFightersEnabled() { return REXCVAR_GET(ssf2t_enable_ultra_fighters); }
-
 SecretCells SecretCellsFor(uint8_t game_mode) {
   SecretCellInputs in;
   in.online_select = OnlineSelectMode(game_mode);

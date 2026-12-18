@@ -195,10 +195,12 @@ bool LaunchApplication(const std::filesystem::path& executable, const std::vecto
   return true;
 }
 
-bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesystem::path& data,
-                            const std::filesystem::path& destination, const std::string& version,
-                            const std::function<bool()>& cancelled, const std::function<void(float)>& progress,
-                            std::string& error) {
+static bool RunWindowsBuild(const std::filesystem::path& kit, const std::filesystem::path& data,
+                            const std::filesystem::path& destination, const std::filesystem::path& log,
+                            const std::filesystem::path& game, const std::filesystem::path& title_update,
+                            const std::string& version, const std::function<bool()>& cancelled,
+                            const std::function<void(float)>& progress,
+                            const std::function<void(std::string_view)>& output_line, std::string& error) {
   wchar_t system_dir[MAX_PATH]{};
   const UINT length = GetSystemDirectoryW(system_dir, MAX_PATH);
   if (!length || length >= MAX_PATH) {
@@ -206,11 +208,17 @@ bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesys
     return false;
   }
   const auto shell = std::filesystem::path(system_dir) / L"WindowsPowerShell/v1.0/powershell.exe";
-  const std::vector<std::string> arguments = {
+  std::vector<std::string> arguments = {
       "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Utf8Path(kit / "build-local.ps1"),
-      "-DataRoot", Utf8Path(data), "-StageDirectory", Utf8Path(destination), "-ExpectedVersion", version};
+      "-DataRoot", Utf8Path(data), "-ExpectedVersion", version};
+  if (!destination.empty()) {
+    arguments.insert(arguments.end(), {"-StageDirectory", Utf8Path(destination)});
+  } else {
+    arguments.push_back("-AllowToolInstall");
+    if (!game.empty()) arguments.insert(arguments.end(), {"-GamePackage", Utf8Path(game)});
+    if (!title_update.empty()) arguments.insert(arguments.end(), {"-TitleUpdate", Utf8Path(title_update)});
+  }
   std::wstring command_line = WindowsCommandLine(shell, arguments);
-  const auto log = destination.parent_path() / "local-build.log";
   SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
   HANDLE output = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, CREATE_NEW,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -255,11 +263,12 @@ bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesys
     std::string line;
     while (std::getline(log_stream, line) && !log_stream.eof()) {
       position = std::uintmax_t(log_stream.tellg());
+      if (output_line) output_line(line);
       if (line.starts_with("progress ") && line.size() >= 14 && line[10] == '.') {
         const float whole = line[9] == '1' ? 1.0f : 0.0f;
         const std::string digits = line.substr(11, 3);
         if (digits.find_first_not_of("0123456789") == std::string::npos) {
-          progress(std::min(1.0f, whole + float(std::stoi(digits)) / 1000.0f));
+          if (progress) progress(std::min(1.0f, whole + float(std::stoi(digits)) / 1000.0f));
         }
       } else if (!line.empty()) {
         last_error = std::move(line);
@@ -284,6 +293,22 @@ bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesys
   error = cancelled() ? "Local compilation cancelled." : "Local compilation failed.";
   if (!last_error.empty() && !cancelled()) error += " " + last_error.substr(0, 240);
   return false;
+}
+
+bool BuildVerifiedSourceKit(const std::filesystem::path& kit, const std::filesystem::path& data,
+                            const std::filesystem::path& destination, const std::string& version,
+                            const std::function<bool()>& cancelled, const std::function<void(float)>& progress,
+                            std::string& error) {
+  return RunWindowsBuild(kit, data, destination, destination.parent_path() / "local-build.log", {}, {},
+                         version, cancelled, progress, {}, error);
+}
+
+bool PrepareLocalRuntime(const std::filesystem::path& kit, const std::filesystem::path& data,
+                         const std::filesystem::path& game, const std::filesystem::path& title_update,
+                         const std::filesystem::path& log, const std::string& version,
+                         const std::function<bool()>& cancelled,
+                         const std::function<void(std::string_view)>& output, std::string& error) {
+  return RunWindowsBuild(kit, data, {}, log, game, title_update, version, cancelled, {}, output, error);
 }
 
 bool LaunchUpdateHelper(const std::filesystem::path& helper, const std::filesystem::path& job_file,
@@ -407,18 +432,10 @@ bool HasOriginalAppImage(std::filesystem::path& path) {
   return !ec;
 }
 
-bool BuildVerifiedSourceAppImage(const std::filesystem::path& kit, const std::filesystem::path& data,
-                                 const std::filesystem::path& destination, const std::string& version,
-                                 const std::function<bool()>& cancelled, const std::function<void(float)>& progress,
-                                 std::string& error) {
-  const auto log = destination.parent_path() / "local-build.log";
-  if (chmod(kit.c_str(), S_IRUSR | S_IWUSR | S_IXUSR) != 0) {
-    error = "Could not make the verified source kit executable.";
-    return false;
-  }
-  std::vector<std::string> arguments = {kit.string(), "--appimage-extract-and-run", "--prepare",
-                                       "--install=" + data.string(), "--stage=" + destination.string(),
-                                       "--expected-version=" + version};
+static bool RunLinuxBuild(std::vector<std::string> arguments, const std::filesystem::path& destination,
+                          const std::filesystem::path& log, const std::function<bool()>& cancelled,
+                          const std::function<void(float)>& progress,
+                          const std::function<void(std::string_view)>& output_line, std::string& error) {
   std::vector<char*> argv;
   for (auto& argument : arguments) argv.push_back(argument.data());
   argv.push_back(nullptr);
@@ -426,8 +443,8 @@ bool BuildVerifiedSourceAppImage(const std::filesystem::path& kit, const std::fi
   for (auto entry = environ; *entry; ++entry) {
     const std::string_view text(*entry);
     const auto name = text.substr(0, text.find('='));
-    if (name != "APPIMAGE" && name != "APPDIR" && name != "OWD" && name != "LD_LIBRARY_PATH" &&
-        name != "HDREMIX_TOOLCHAIN_ARCHIVE") {
+    if (destination.empty() || (name != "APPIMAGE" && name != "APPDIR" && name != "OWD" &&
+        name != "LD_LIBRARY_PATH" && name != "HDREMIX_TOOLCHAIN_ARCHIVE")) {
       env.push_back(*entry);
     }
   }
@@ -458,10 +475,11 @@ bool BuildVerifiedSourceAppImage(const std::filesystem::path& kit, const std::fi
     std::string line;
     while (std::getline(stream, line) && !stream.eof()) {
       position = stream.tellg();
+      if (output_line) output_line(line);
       if (line.starts_with("progress ")) {
         char* end;
         const float fraction = std::strtof(line.c_str() + 9, &end);
-        if (*end == ' ' && fraction >= 0 && fraction <= 1) progress(fraction);
+        if (*end == ' ' && fraction >= 0 && fraction <= 1 && progress) progress(fraction);
       } else if (!line.empty()) {
         last_error = std::move(line);
       }
@@ -480,10 +498,36 @@ bool BuildVerifiedSourceAppImage(const std::filesystem::path& kit, const std::fi
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
   }
   read_progress();
-  if (finished == worker && WIFEXITED(status) && WEXITSTATUS(status) == 0 && IsRegularFile(destination)) return true;
+  if (finished == worker && WIFEXITED(status) && WEXITSTATUS(status) == 0 &&
+      (destination.empty() || IsRegularFile(destination))) return true;
   error = "Local compilation failed.";
   if (!last_error.empty()) error += " " + last_error.substr(0, 240);
   return false;
+}
+
+bool BuildVerifiedSourceAppImage(const std::filesystem::path& kit, const std::filesystem::path& data,
+                                 const std::filesystem::path& destination, const std::string& version,
+                                 const std::function<bool()>& cancelled, const std::function<void(float)>& progress,
+                                 std::string& error) {
+  if (chmod(kit.c_str(), S_IRUSR | S_IWUSR | S_IXUSR) != 0) {
+    error = "Could not make the verified source kit executable.";
+    return false;
+  }
+  return RunLinuxBuild({kit.string(), "--appimage-extract-and-run", "--prepare", "--install=" + data.string(),
+                        "--stage=" + destination.string(), "--expected-version=" + version},
+                       destination, destination.parent_path() / "local-build.log", cancelled, progress, {}, error);
+}
+
+bool PrepareLocalRuntime(const std::filesystem::path& kit, const std::filesystem::path& data,
+                         const std::filesystem::path& game, const std::filesystem::path& title_update,
+                         const std::filesystem::path& log, const std::string& version,
+                         const std::function<bool()>& cancelled,
+                         const std::function<void(std::string_view)>& output, std::string& error) {
+  std::vector<std::string> args = {"/bin/bash", (kit / "build-local-linux.sh").string(),
+                                  "--install=" + data.string(), "--expected-version=" + version};
+  if (!game.empty()) args.push_back("--game=" + game.string());
+  if (!title_update.empty()) args.push_back("--title-update=" + title_update.string());
+  return RunLinuxBuild(std::move(args), {}, log, cancelled, {}, output, error);
 }
 
 bool LaunchApplication(const std::filesystem::path& executable, const std::vector<std::string>& arguments,

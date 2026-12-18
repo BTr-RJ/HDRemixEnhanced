@@ -123,6 +123,7 @@ const char* PlatformName() {
 
 // This build understands all three; the player's options say which are on. A fighter whose required packages are not
 // valid here is not offered.
+#ifndef SSF2T_STANDALONE_MARQUEE
 online::SecretCapabilities LocalSecretCapabilities() {
   online::SecretCapabilities secret;
   secret.supports = {true, true, true};
@@ -131,6 +132,7 @@ online::SecretCapabilities LocalSecretCapabilities() {
                         character::ViolentKenGameplayReady()};
   return secret;
 }
+#endif
 
 online::ServiceConfig MakeConfig() {
   online::ServiceConfig config;
@@ -141,7 +143,9 @@ online::ServiceConfig MakeConfig() {
   config.host_port = kNetplayHostPort;
   config.join_port = kNetplayJoinPort;
   config.lan = {"127.0.0.1"};
+#ifndef SSF2T_STANDALONE_MARQUEE
   config.secret = LocalSecretCapabilities;
+#endif
   config.log = [](const std::string& line) { REXLOG_INFO("{}", line); };
   if (const char* directory = std::getenv("SSF2T_EOS_MENU_CONTROL"); directory && *directory) {
     config.url = "eos-menu";

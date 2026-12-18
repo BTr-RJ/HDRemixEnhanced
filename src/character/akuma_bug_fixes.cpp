@@ -16,9 +16,6 @@ REX_EXTERN(tu023_sub_821C5110);
 
 namespace ssf2t::character {
 
-REXCVAR_DEFINE_BOOL(ssf2t_akuma_bug_fixes, false, "SSF2T",
-                    "Fix the unintended HD Remix Akuma behaviors documented by David Sirlin");
-
 namespace {
 
 constexpr uint32_t kFighterState = 3;

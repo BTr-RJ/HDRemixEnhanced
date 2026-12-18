@@ -246,7 +246,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     localization::SetActiveLanguage(LauncherLanguage());
     launcher_ = std::make_unique<trg::Launcher>(MakeConfig());
-    updater_ = std::make_unique<trg::update::UpdateController>(MakeUpdateConfig(PortFolder()));
+    updater_ = std::make_unique<trg::update::UpdateController>(
+        cb_.prepare_runtime ? trg::update::UpdateConfig{} : MakeUpdateConfig(PortFolder()));
     auto_update_ = settings_.Get("ssf2t_auto_update", "true") != "false";
     if (auto_update_) updater_->StartCheck();
     if (WindowFullscreen()) {
@@ -324,6 +325,15 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   void StartGame() {
     // The game builds its own runtime next; the one that read the achievements must be gone.
     achievements_.reset();
+    if (cb_.launch_runtime) {
+      if (cb_.launch_runtime()) {
+        Finish(cb_.quit);
+      } else {
+        starting_ = false;
+        launcher_->SetStatus("Could not start the installed game. Open Installation to repair it.", 8);
+      }
+      return;
+    }
     const bool new_window = cb_.window_changed && cb_.window_changed();
     const bool other_image = cb_.guest_changed && cb_.guest_changed();
     if (new_window || other_image) {
@@ -781,13 +791,13 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
                           install_sources_.title_update);
         MarqueeCard(ui, "##install_actions", [&] {
           const bool has_source = !install_sources_.game.empty() || !install_sources_.title_update.empty();
-          ImGui::BeginDisabled(!has_source);
+          ImGui::BeginDisabled(!has_source && !(cb_.prepare_runtime && SelectGuest(game_check_)));
           if (ui.AccentButton("Install or repair", ImVec2(0, 0))) StartInstall(install_sources_);
           ImGui::EndDisabled();
           const float validation_width = ImGui::CalcTextSize(Tr("Validate installation")).x +
                                          ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().ItemSpacing.x;
           if (ImGui::GetContentRegionAvail().x - ImGui::GetItemRectSize().x >= validation_width) ImGui::SameLine();
-          if (ImGui::Button(Tr("Validate installation"))) StartInstall({});
+          if (!cb_.prepare_runtime && ImGui::Button(Tr("Validate installation"))) StartInstall({});
         });
         ImGui::EndDisabled();
       } else {
@@ -881,6 +891,12 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     install_failure_.clear();
     install_failure_text_.clear();
     achievements_.reset();
+    if (cb_.prepare_runtime) {
+      install_.Start("Reading package...", [prepare = cb_.prepare_runtime, sources = std::move(sources)](trg::Task& task) {
+        return prepare(sources, task);
+      });
+      return;
+    }
     outcome_ = std::make_shared<InstallOutcome>();
     install_.Start(
         "Reading package...",
@@ -921,7 +937,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ConfigureOnline(paths_.user_dir, check.guest);
     online_page_.SetUserData(paths_.user_dir);
     game_files_ = check.state;
-    playable_ = SelectGuest(check).has_value();
+    playable_ = SelectGuest(check).has_value() && (!cb_.runtime_ready || cb_.runtime_ready());
     game_files_problem_ = DescribeGameFilesProblem(check);
     play_card_ = DescribePlayCard(check);
   }
@@ -929,7 +945,19 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   // Runs every frame so a finished install is picked up whichever page is open.
   void PollInstall() {
     std::string error;
-    if (install_.Finish(&error) == trg::Task::State::kIdle) {
+    const auto state = install_.Finish(&error);
+    if (state == trg::Task::State::kIdle) {
+      return;
+    }
+    if (cb_.prepare_runtime) {
+      SetGameFiles(CheckAndLogGameFiles(paths_.game_dir));
+      if (state == trg::Task::State::kDone && playable_) {
+        install_sources_ = {};
+        launcher_->SetStatus("Press Play to start the game.", 6.0);
+      } else if (!error.empty()) {
+        install_failure_ = "Installation failed";
+        install_failure_text_ = std::move(error);
+      }
       return;
     }
     const std::shared_ptr<InstallOutcome> outcome = std::move(outcome_);
@@ -1186,10 +1214,12 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ui.Choice("CPU opponent colors", "Changes the CPU's colors in offline matches.",
               "ssf2t_cpu_palette", "remix", {{"remix", "HD Remix Default"},
               {"classic", "Classic SFII Colors"}, {"random", "Random Colors"}});
+#ifndef SSF2T_STANDALONE_MARQUEE
     if (const char* notice = character::CharacterPackageNotice();
         notice && ui.settings().GetBool(character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters)) {
       ui.Info(character::kEnableUltraFightersLabel, notice);
     }
+#endif
     if (ui.settings().GetBool(kOnlineEnabledSetting, kDefaultOnlineEnabled)) {
       ui.Info(kInfiniteTimeLabel, kInfiniteTimeOnlineNotice);
     } else {

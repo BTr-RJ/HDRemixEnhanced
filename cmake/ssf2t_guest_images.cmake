@@ -15,6 +15,10 @@ if(NOT rexglue_FOUND)
 endif()
 message(STATUS "Found ReXGlue SDK ${REXGLUE_VERSION_STRING} at ${rexglue_DIR}")
 
+if(SSF2T_MARQUEE_ONLY)
+    return()
+endif()
+
 set(SSF2T_TITLE_UPDATE_IMAGE "AUTO" CACHE STRING "Build the Title Update (0.0.2.3) image: AUTO, ON or OFF")
 set_property(CACHE SSF2T_TITLE_UPDATE_IMAGE PROPERTY STRINGS AUTO ON OFF)
 set(REXGLUE_RECOMP_DEBUG_INFO "line-tables-only" CACHE STRING
