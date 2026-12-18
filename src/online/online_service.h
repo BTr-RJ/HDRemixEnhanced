@@ -238,7 +238,7 @@ class OnlineService {
   GuestWait GuestWaitState();
   // The game left the wait; logged once per match.
   void NoteGuestWaitComplete(bool connected);
-  void LeaveMatch();
+  void LeaveMatch(bool keep_casual_room = false);
   void TestConnection();
   // A line from the launcher page, in the same log.
   void LogLine(const std::string& line) { Log(line); }

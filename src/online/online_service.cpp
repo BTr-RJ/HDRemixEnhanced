@@ -1020,12 +1020,13 @@ void OnlineService::RemoveFriend(const std::string& player) {
   Send(Purpose::kRemove, [&player](int seq) { return EncodeFriendsRemove(seq, player); });
 }
 
-void OnlineService::LeaveMatch() {
+void OnlineService::LeaveMatch(bool keep_casual_room) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!match_) return;
   FlushFightReports();
   const std::string id = match_->match;
-  if (Connected()) Send(Purpose::kLeave, [&id](int seq) { return EncodeMatchLeave(seq, id); });
+  const bool keep = keep_casual_room && match_->role == "host" && !match_->tournament;
+  if (Connected()) Send(Purpose::kLeave, [&id, keep](int seq) { return EncodeMatchLeave(seq, id, keep); });
   ClearMatch();
 }
 

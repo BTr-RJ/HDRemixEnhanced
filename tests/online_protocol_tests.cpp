@@ -54,6 +54,8 @@ void TestRequestsAreWellFormed() {
         Contains(mapped, "\"public_port\":54114"));
   CHECK(!Contains(EncodeMatchEndpoint(6, "m1", 7001, {}, "179.113.149.63", 0), "public_ip"));
   CHECK(!Contains(EncodeMatchEndpoint(6, "m1", 7001, {}, "", 54114), "public_port"));
+  CHECK(!Contains(EncodeMatchLeave(1, "m1"), "keep_casual_room"));
+  CHECK(Contains(EncodeMatchLeave(1, "m1", true), "\"keep_casual_room\":true"));
   CHECK(Contains(EncodeMatchReady(1, "m1", false), "\"ready\":false") && Contains(EncodeMatchLeave(1, "m1"), "match.leave") &&
         Contains(EncodeMatchResume(1, "m1"), "match.resume"));
 }

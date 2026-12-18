@@ -235,7 +235,7 @@ std::string EncodeInviteDecline(int seq, const std::string& invite);
 std::string EncodeMatchEndpoint(int seq, const std::string& match, uint16_t port, const std::vector<std::string>& lan,
                                 const std::string& public_ip = {}, uint16_t public_port = 0);
 std::string EncodeMatchReady(int seq, const std::string& match, bool ready);
-std::string EncodeMatchLeave(int seq, const std::string& match);
+std::string EncodeMatchLeave(int seq, const std::string& match, bool keep_casual_room = false);
 // The host's choice for the match, "direct" or "relay"; the service tells the joiner.
 std::string EncodeMatchTransport(int seq, const std::string& match, const std::string& transport);
 std::string EncodeMatchResume(int seq, const std::string& match);

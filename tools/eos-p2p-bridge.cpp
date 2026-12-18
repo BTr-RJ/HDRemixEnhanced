@@ -2079,6 +2079,12 @@ class EosBridge {
       if (tournament_pair_ && !tournament_.SeriesClosed(*tournament_pair_)) TournamentInterrupted();
       RankedLeave();
       ranked_leave_deadline_ = {};
+      const auto* keep = request->Find("keep_casual_room");
+      if (operation == "match.leave" && keep && keep->IsBool() && keep->AsBool() && casual_ && lobby_owner_ &&
+          !menu_ranked_ && !menu_tournament_ && !lobby_id_.empty()) {
+        if (RetainCasualLobby()) return reply();
+        if (failed_) return false;
+      }
       if (!lobby_id_.empty() && (!ClosePeer() || !CloseLobby())) return false;
       return reply();
     }
@@ -2960,6 +2966,7 @@ class EosBridge {
     const auto members = EOS_LobbyDetails_GetMemberCount(details, &count);
     if (members != 2) {
       EOS_LobbyDetails_Release(details);
+      if (members < 2) retiring_peer_ = nullptr;
       return members > 2 && Fail("unexpected EOS lobby member count");
     }
     EOS_LobbyDetails_GetMemberByIndexOptions member{EOS_LOBBYDETAILS_GETMEMBERBYINDEX_API_LATEST, 0};
@@ -2977,9 +2984,43 @@ class EosBridge {
     const bool expected = owner_ok && info->PermissionLevel == permission && info->MaxMembers == 2;
     EOS_LobbyDetails_Info_Release(info);
     const auto other = first == local_ ? second : second == local_ ? first : nullptr;
+    if (other && other == retiring_peer_) return false;
     if (tournament_pair_ && other != tournament_pair_->peer) return false;
     if (!expected || !other || (!open_ && other != invite_peer_)) return Fail("unexpected EOS lobby membership");
+    retiring_peer_ = nullptr;
     remote_ = other;
+    return true;
+  }
+
+  bool RetainCasualLobby() {
+    const EOS_Lobby_CopyLobbyDetailsHandleOptions copy{EOS_LOBBY_COPYLOBBYDETAILSHANDLE_API_LATEST,
+                                                       lobby_id_.c_str(), local_};
+    EOS_HLobbyDetails details = nullptr;
+    if (EOS_Lobby_CopyLobbyDetailsHandle(lobby_, &copy, &details) != EOS_Success || !details) return false;
+    const EOS_LobbyDetails_GetMemberCountOptions count{EOS_LOBBYDETAILS_GETMEMBERCOUNT_API_LATEST};
+    const uint32_t members = EOS_LobbyDetails_GetMemberCount(details, &count);
+    bool peer_still_in_lobby = false;
+    for (uint32_t index = 0; remote_ && index < members; ++index) {
+      const EOS_LobbyDetails_GetMemberByIndexOptions member{EOS_LOBBYDETAILS_GETMEMBERBYINDEX_API_LATEST, index};
+      if (EOS_LobbyDetails_GetMemberByIndex(details, &member) == remote_) peer_still_in_lobby = true;
+    }
+    EOS_LobbyDetails_Release(details);
+    if (peer_still_in_lobby) {
+      // A guest can lose P2P before EOS removes their membership. Free that slot before accepting another connection.
+      const EOS_Lobby_KickMemberOptions kick{EOS_LOBBY_KICKMEMBER_API_LATEST, lobby_id_.c_str(), local_, remote_};
+      lobby_result_ = EOS_RequestInProgress;
+      EOS_Lobby_KickMember(lobby_, &kick, this, OnLobbyResult<EOS_Lobby_KickMemberCallbackInfo>);
+      if (!Wait("remove disconnected Casual lobby member", [&] { return lobby_result_ != EOS_RequestInProgress; }))
+        return false;
+      if (lobby_result_ != EOS_Success && lobby_result_ != EOS_NotFound) return false;
+    }
+    retiring_peer_ = remote_;
+    if (!ClosePeer()) return false;
+    voice_.Stop();
+    secret_peer_.clear();
+    secret_effective_ = -1;
+    secret_next_ = {};
+    log_ << "menu_lobby=retained_after_peer_disconnect\n" << std::flush;
     return true;
   }
 
@@ -3000,6 +3041,7 @@ class EosBridge {
       return Fail(step, lobby_result_);
     previous_lobby_.swap(lobby_id_);
     lobby_id_.clear();
+    retiring_peer_ = nullptr;
     tournament_pair_.reset();
     tournament_report_pending_ = false;
     log_ << (lobby_owner_ ? "lobby=destroyed\n" : "lobby=left\n") << std::flush;
@@ -3148,7 +3190,7 @@ class EosBridge {
   EOS_EpicAccountId epic_account_ = nullptr;
   EOS_EResult device_result_{};
   bool open_ = false;
-  EOS_ProductUserId local_ = nullptr, remote_ = nullptr;
+  EOS_ProductUserId local_ = nullptr, remote_ = nullptr, retiring_peer_ = nullptr;
   EOS_P2P_SocketId socket_id_{};
   EOS_NotificationId request_ = EOS_INVALID_NOTIFICATIONID, established_ = EOS_INVALID_NOTIFICATIONID;
   EOS_ProductUserId joining_owner_ = nullptr;
