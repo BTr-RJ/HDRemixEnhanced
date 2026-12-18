@@ -55,4 +55,12 @@ The Linux AppImage's `AppRun` works from an unpacked folder and passes the manag
 The Windows launcher uses the same entry point for setup and play. It starts the built game as a child process. The RecompLauncher client's session tracking and stop behavior still need a check against the public build.
 
 The [HD Remix Enhanced catalog entry](https://recomplauncher.com/game/hdremixenhanced) lists the public v0.50.
-Managed updates and the v0.51 Marquee launch path require validation against the candidate.
+The release asset names in v0.51 keep the `-bootstrap` suffix expected by the signed updater. The catalog filters must match both release generations:
+
+| Platform | Catalog asset filter |
+| --- | --- |
+| Windows x64 | `HDRemixEnhanced-*-windows-x64*.zip` |
+| Linux x64 | `HDRemixEnhanced-*-linux-x64*.AppImage` |
+| Android ARM64 | `HDRemixEnhanced-*-android-arm64.apk` |
+
+The Linux filter accepts only AppImages. The toolchain archive lives in the corresponding-sources repository and Marquee fetches it when needed. Use the project's standalone downloads and Marquee update flow if the catalog still lists v0.50.
