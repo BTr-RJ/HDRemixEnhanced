@@ -227,6 +227,11 @@ public final class MarqueeActivity extends Activity {
             case ONLINE: showOnline(); break;
             case GRAPHICS:
                 gameOptions.graphicsPage(card(content, "Graphics profile"), this::tr);
+                LinearLayout display = card(content, "Display");
+                choose(display, "Presentation", new String[]{"Letterbox", "Stretch"},
+                    new String[]{"letterbox", "stretch"}, AndroidGameOptions.PRESENTATION, "letterbox", false);
+                choose(display, "Fight Area", new String[]{"Original", "Fill 16:9"},
+                    new String[]{"original", "fill_16_9"}, AndroidGameOptions.FIGHT_AREA, "original", false);
                 break;
             case CONTROLS:
                 gameOptions.controlsPage(card(content, "Virtual controls"), this::tr);

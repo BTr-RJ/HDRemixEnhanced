@@ -66,7 +66,7 @@ public final class MainActivity extends SDLActivity {
             gameSurface.setLayoutParams(surfaceLayout);
             mLayout.addOnLayoutChangeListener((view, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) ->
-                    fitGameSurface(gameSurface, right - left, bottom - top));
+                    fitGameSurface(gameSurface, right - left, bottom - top, stretchGameSurface));
             touchPad = new TouchPad(this);
             touchPad.setUiTouchTarget((x, y, begin, pressed) -> {
                 int width = gameSurface.getWidth(), height = gameSurface.getHeight();
@@ -89,6 +89,7 @@ public final class MainActivity extends SDLActivity {
     private void configureMarqueeGame() {
         if (new File(getFilesDir(), "dev-args.txt").isFile()) return;
         android.content.SharedPreferences prefs = AndroidOnline.choices(this);
+        stretchGameSurface = AndroidGameOptions.stretch(prefs);
         java.util.Map<String, ?> saved = prefs.getAll();
         try {
             for (String[] entry : new String[][]{
@@ -99,6 +100,7 @@ public final class MainActivity extends SDLActivity {
                 {"akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
                 {"cpu_palette", "SSF2T_ANDROID_CPU_PALETTE"},
                 {"frame_counter", "SSF2T_ANDROID_FRAME_COUNTER"},
+                {AndroidGameOptions.FIGHT_AREA, "SSF2T_ANDROID_FIGHT_AREA"},
                 {"infinite_time", "SSF2T_ANDROID_TIME"},
                 {"ultra", "SSF2T_ANDROID_ULTRA"},
                 {"show_ping", "SSF2T_ANDROID_PING"}}) {
@@ -107,6 +109,11 @@ public final class MainActivity extends SDLActivity {
                 else android.system.Os.setenv(entry[1], value.toString(), true);
             }
             boolean online = prefs.getBoolean("online", true) && AndroidOnline.connect(this);
+            if (prefs.contains(AndroidGameOptions.PRESENTATION)) {
+                android.system.Os.setenv("SSF2T_ANDROID_LETTERBOX", Boolean.toString(!stretchGameSurface), true);
+            } else {
+                android.system.Os.unsetenv("SSF2T_ANDROID_LETTERBOX");
+            }
             android.system.Os.setenv("SSF2T_ANDROID_ONLINE", Boolean.toString(online), true);
             android.system.Os.setenv("SSF2T_ANDROID_SOCIAL",
                 online && getIntent().getBooleanExtra(MarqueeActivity.OPEN_SOCIAL, false) ? "1" : "0", true);
@@ -220,12 +227,14 @@ public final class MainActivity extends SDLActivity {
         preferGameRefreshRate();
     }
 
-    private static void fitGameSurface(SDLSurface surface, int availableWidth, int availableHeight) {
+    private boolean stretchGameSurface;
+
+    private static void fitGameSurface(SDLSurface surface, int availableWidth, int availableHeight, boolean stretch) {
         if (availableWidth <= 0 || availableHeight <= 0) {
             return;
         }
-        int width = Math.min(availableWidth, availableHeight * GAME_OUTPUT_WIDTH / GAME_OUTPUT_HEIGHT);
-        int height = Math.min(availableHeight, availableWidth * GAME_OUTPUT_HEIGHT / GAME_OUTPUT_WIDTH);
+        int width = stretch ? availableWidth : Math.min(availableWidth, availableHeight * GAME_OUTPUT_WIDTH / GAME_OUTPUT_HEIGHT);
+        int height = stretch ? availableHeight : Math.min(availableHeight, availableWidth * GAME_OUTPUT_HEIGHT / GAME_OUTPUT_WIDTH);
         ViewGroup.LayoutParams layout = surface.getLayoutParams();
         if (layout.width != width || layout.height != height) {
             layout.width = width;

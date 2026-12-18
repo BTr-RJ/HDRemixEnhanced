@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 final class AndroidGameOptions {
+    static final String PRESENTATION = "display_presentation";
+    static final String FIGHT_AREA = "fight_area";
     private static final String[] PROFILES = {"Low", "Performance", "Balanced", "Quality", "Custom"};
     private static final int BALANCED = 2;
     private static final int CUSTOM = 4;
@@ -56,6 +58,10 @@ final class AndroidGameOptions {
 
     boolean hideWithGamepad() {
         return preferences.getBoolean("hide_with_gamepad", true);
+    }
+
+    static boolean stretch(SharedPreferences choices) {
+        return "stretch".equals(choices.getString(PRESENTATION, "letterbox"));
     }
 
     String graphicsProfile() {
