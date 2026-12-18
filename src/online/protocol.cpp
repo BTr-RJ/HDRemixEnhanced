@@ -264,7 +264,9 @@ std::string EncodeMatchReady(int seq, const std::string& match, bool ready) {
   return WithMatch("match.ready", seq, match, std::string(",\"ready\":") + (ready ? "true" : "false"));
 }
 
-std::string EncodeMatchLeave(int seq, const std::string& match) { return WithMatch("match.leave", seq, match); }
+std::string EncodeMatchLeave(int seq, const std::string& match, bool keep_casual_room) {
+  return WithMatch("match.leave", seq, match, keep_casual_room ? ",\"keep_casual_room\":true" : "");
+}
 std::string EncodeMatchResume(int seq, const std::string& match) { return WithMatch("match.resume", seq, match); }
 
 std::string HexOf(const std::vector<uint8_t>& bytes) {

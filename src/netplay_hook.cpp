@@ -1138,12 +1138,12 @@ class FightRuntime {
       }
       const np::SessionState state = session_->state();
       if (online_driven_ && wanted && (state == np::SessionState::kTimedOut || state == np::SessionState::kClosed)) {
-        // A peer that was connected and is gone ends the match; restarting would wait for it forever.
+        // End the old fight. The EOS bridge can keep a Casual host's room for another opponent.
         if (peer_seen_) {
           REXLOG_INFO("player_match disconnect cleanup reason={} rollback=stopped lobby_mux=closed "
                       "socket=closed handoff=cleared guest={}",
                       state == np::SessionState::kTimedOut ? "timeout" : "closed", G::kName);
-          ssf2t::Online().LeaveMatch();
+          ssf2t::Online().LeaveMatch(plan.host);
           ssf2t::EndMatchInput("peer_timeout");
         }
         Shutdown(now_ms, state == np::SessionState::kTimedOut ? "timeout" : "closed");

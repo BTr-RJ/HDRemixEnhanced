@@ -4,6 +4,9 @@ Public beta for Windows x64, Linux x64 and Android ARM64.
 
 - Windows and Linux open Marquee directly. Pick your own original XBLA game package and Title Update #1 (TU023), then select **Install**. Marquee handles missing dependencies, reports measured progress, and lets you cancel, resume or repair.
 - Android graphics presets use Vulkan FIFO. This fixes a menu that could keep playing audio while displaying an old frame on the Motorola Edge 50 Pro. The Custom preset still offers manual presentation settings.
+- Android sends game audio to the system in stereo so compatible devices can use their low-latency playback path.
+- Online character select keeps the full original roster. Casual players can use the same secret fighters when both enable them and have the required files. Ranked uses the original roster.
+- Casual hosts keep their room when an opponent disconnects, so a new opponent can find and join it.
 - Windows and Linux can use RecompLauncher Easy Setup. RecompLauncher manages updates for the copy it installs.
 
 | Platform | Initial download | First-time prerequisites |

@@ -131,7 +131,7 @@ class OnlineService {
   // Never replaces the game's own lobby wait (see GuestWait).
   GuestWait GuestWaitState() const { return GuestWait::kUnmanaged; }
   void NoteGuestWaitComplete(bool connected) { (void)connected; }
-  void LeaveMatch();
+  void LeaveMatch(bool keep_casual_room = false);
   // A line from the launcher page, in the same log.
   void LogLine(const std::string& line) { Log(line); }
   // From the fight runtime, every frame while it owns a session.

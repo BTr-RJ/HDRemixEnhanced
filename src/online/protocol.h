@@ -123,7 +123,7 @@ std::string EncodePlayerMatchJoin(int seq, const std::string& session);
 // `port` is the gameplay socket's local port.
 std::string EncodeMatchEndpoint(int seq, const std::string& match, uint16_t port, const std::vector<std::string>& lan);
 std::string EncodeMatchReady(int seq, const std::string& match, bool ready);
-std::string EncodeMatchLeave(int seq, const std::string& match);
+std::string EncodeMatchLeave(int seq, const std::string& match, bool keep_casual_room = false);
 std::string EncodeMatchResume(int seq, const std::string& match);
 
 std::string HexOf(const std::vector<uint8_t>& bytes);

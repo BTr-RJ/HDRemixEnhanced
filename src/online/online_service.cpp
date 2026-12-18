@@ -576,11 +576,12 @@ void OnlineService::OnLinkLost(const std::string& why, double now) {
   retry_delay_ = std::min(retry_delay_ * 2, kMaxRetrySeconds);
 }
 
-void OnlineService::LeaveMatch() {
+void OnlineService::LeaveMatch(bool keep_casual_room) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!match_) return;
   const std::string id = match_->match;
-  if (Connected()) Send(Purpose::kLeave, [&id](int seq) { return EncodeMatchLeave(seq, id); });
+  const bool keep = keep_casual_room && match_->role == "host" && !match_->tournament;
+  if (Connected()) Send(Purpose::kLeave, [&id, keep](int seq) { return EncodeMatchLeave(seq, id, keep); });
   ClearMatch();
 }
 

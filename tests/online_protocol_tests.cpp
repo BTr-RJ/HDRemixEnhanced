@@ -43,6 +43,8 @@ void TestRequestsAreWellFormed() {
   const std::string endpoint = EncodeMatchEndpoint(6, "m1", 7001, {"127.0.0.1", "192.168.1.5"});
   CHECK(Contains(endpoint, "\"op\":\"match.endpoint\"") && Contains(endpoint, "\"match\":\"m1\"") &&
         Contains(endpoint, "\"port\":7001") && Contains(endpoint, "\"lan\":[\"127.0.0.1\",\"192.168.1.5\"]"));
+  CHECK(!Contains(EncodeMatchLeave(1, "m1"), "keep_casual_room"));
+  CHECK(Contains(EncodeMatchLeave(1, "m1", true), "\"keep_casual_room\":true"));
   CHECK(Contains(EncodeMatchReady(1, "m1", false), "\"ready\":false") && Contains(EncodeMatchLeave(1, "m1"), "match.leave") &&
         Contains(EncodeMatchResume(1, "m1"), "match.resume"));
 }
