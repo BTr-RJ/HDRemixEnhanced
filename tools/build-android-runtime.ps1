@@ -70,6 +70,7 @@ $platformPatches += Join-Path $patchRoot 'rexglue-android\0024-android-identical
 $platformPatches += Join-Path $patchRoot 'rexglue-android\0025-android-ring-causal-call-diagnostics.patch'
 
 $platformPatches += Join-Path $patchRoot 'rexglue-android\0026-android-persistent-vulkan-pipelines.patch'
+$platformPatches += Join-Path $patchRoot 'rexglue-android\0027-android-stereo-output.patch'
 
 # Unwind overlapping patches in a temporary index to identify missing patches
 # without touching the SDK worktree or its real index.
