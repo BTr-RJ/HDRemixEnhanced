@@ -95,7 +95,33 @@ $inventory = @(
     if ($EosSdkArchive) {
         $redist = Join-Path $stage 'eos-redist'
         & (Join-Path $PSScriptRoot 'prepare-eos-runtime.ps1') -Destination $redist -SdkArchive $EosSdkArchive | Out-Host
-        foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini','EpicOnlineServicesInstaller.exe','xaudio2_9redist.dll') {
+        $installer = Get-Item -LiteralPath (Join-Path $redist 'EpicOnlineServicesInstaller.exe')
+        if ($version -eq '0.50.0') {
+            Copy-SourceKitFile $installer.FullName 'eos/EpicOnlineServicesInstaller.exe'
+            [IO.File]::Delete($installer.FullName)
+        } else {
+            $sha = (Get-FileHash -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
+            $minimum = [string]([version]$installer.VersionInfo.FileVersion)
+            $dependency = "EpicOnlineServicesInstaller-$sha.exe"
+            $dependencies = Join-Path $OutputDirectory 'dependencies'
+            New-Item -ItemType Directory -Path $dependencies -Force | Out-Null
+            $payload = Join-Path $dependencies $dependency
+            if (!(Test-Path -LiteralPath $payload -PathType Leaf)) {
+                [IO.File]::Move($installer.FullName, $payload)
+            } elseif ((Get-FileHash -LiteralPath $payload).Hash -eq $sha) {
+                [IO.File]::Delete($installer.FullName)
+            } else { throw 'The Epic installer staged for distribution has an unexpected SHA-256.' }
+            $lock = Join-Path $redist 'redistributable.json'
+            $metadata = @{
+                minimumServiceVersion = $minimum
+                sha256 = $sha
+                url = "https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/download/dependencies-eos/$dependency"
+            }
+            [IO.File]::WriteAllText($lock, ($metadata | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+            Copy-SourceKitFile $lock 'eos/redistributable.json'
+            [IO.File]::Delete($lock)
+        }
+        foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini','xaudio2_9redist.dll') {
             Copy-SourceKitFile (Join-Path $redist $file) "eos/$file"
             [IO.File]::Delete((Join-Path $redist $file))
         }

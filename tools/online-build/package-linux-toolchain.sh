@@ -28,9 +28,12 @@ dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Ver
 
 # The source-kit build uses Clang and lld. Keep GCC's driver, headers, CRT and
 # linker libraries, which Clang and the AppImage packager still locate.
-# Leave the development container intact. Limit only the exported toolchain.
+# Runtime validation uses the host's graphics drivers. The build uses LLVM 20
+# and headless tools, so exclude the Focal desktop assets and Mesa's old LLVM.
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - \
     --exclude='usr/share/man' --exclude='usr/share/info' --exclude='usr/share/locale' \
+    --exclude='usr/share/icons' --exclude='usr/share/gir-1.0' \
+    --exclude='usr/lib/x86_64-linux-gnu/dri' --exclude='usr/lib/x86_64-linux-gnu/libLLVM-12.so*' \
     --exclude='usr/lib/python3.8/test' \
     --exclude='opt/cmake/share/cmake-3.31/Templates/Windows/Windows_TemporaryKey.pfx' \
     --exclude='usr/libexec/gcc/*/cc1' --exclude='usr/libexec/gcc/*/cc1plus' \
@@ -45,6 +48,13 @@ tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - \
   gzip -6n > "$out/focal-toolchain.tar.gz.partial"
 mv -f "$out/focal-toolchain.tar.gz.partial" "$out/focal-toolchain.tar.gz"
 (cd "$out" && sha256sum focal-toolchain.tar.gz > focal-toolchain.tar.gz.sha256)
+(
+  cd /
+  sha256sum usr/bin/clang-20 usr/bin/ld.lld-20 opt/cmake/bin/cmake usr/bin/ninja \
+    usr/lib/x86_64-linux-gnu/libLLVM.so.20.1
+  cd "$parts"
+  sha256sum opt/pwsh/pwsh
+) > "$out/focal-toolchain-files.sha256"
 
 download 'https://archive.ubuntu.com/ubuntu/pool/universe/p/proot/proot_5.1.0-1.3_amd64.deb' \
   "$out/proot.deb" 01a5d27c4ac16e184bdb356c9e69fa7d494325ac653c4cd64fae4c3fc63cdbbb

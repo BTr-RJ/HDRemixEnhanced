@@ -2,16 +2,34 @@
 param(
     [Parameter(Mandatory)][string]$Destination,
     [Parameter(Mandatory, ParameterSetName = 'Stage')][string]$SdkArchive,
-    [Parameter(Mandatory, ParameterSetName = 'Install')][string]$EosConfig
+    [Parameter(Mandatory, ParameterSetName = 'Install')][string]$EosConfig,
+    [Parameter(ParameterSetName = 'Install')][string]$BuildCache,
+    [Parameter(ParameterSetName = 'Install')][string]$DownloadHelper
 )
 
 $ErrorActionPreference = 'Stop'
 
-function Confirm-EpicInstaller([string]$Path) {
+function Test-EpicSignature([string]$Path) {
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Epic Games') {
+    return $signature.Status -eq 'Valid' -and
+        $signature.SignerCertificate.Subject -match '(?:^|,\s*)O=Epic Games(?:,? Inc\.?),'
+}
+
+function Confirm-EpicInstaller([string]$Path) {
+    if (!(Test-EpicSignature $Path)) {
         throw 'The EOS redistributable does not have a valid Epic Games signature.'
     }
+}
+
+function Test-CompatibleEpicService([version]$MinimumVersion) {
+    $service = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\EpicOnlineServices' -ErrorAction SilentlyContinue
+    if (!$service.ImagePath -or $service.Start -eq 4) { return $false }
+    if ($service.ImagePath -notmatch '^\s*"?([^"]+?\\EpicOnlineServicesHost\.exe)"?(?:\s|$)') { return $false }
+    $binary = Get-Item -LiteralPath ([Environment]::ExpandEnvironmentVariables($Matches[1])) -ErrorAction SilentlyContinue
+    $installed = $null
+    return $binary -and !$binary.PSIsContainer -and
+        [version]::TryParse($binary.VersionInfo.FileVersion, [ref]$installed) -and
+        $installed -ge $MinimumVersion -and (Test-EpicSignature $binary.FullName)
 }
 
 $destinationPath = [IO.Path]::GetFullPath($Destination)
@@ -25,17 +43,50 @@ if ($PSCmdlet.ParameterSetName -eq 'Install') {
     if ($config.ProductId -notmatch '^[0-9a-fA-F]{32}$') {
         throw 'The EOS configuration must contain a valid ProductId.'
     }
+    $lockFile = Join-Path $destinationPath 'redistributable.json'
+    if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
+        $pin = Get-Content -LiteralPath $lockFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $minimum = $null
+        if (!$BuildCache -or !$DownloadHelper -or $pin.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
+            ![version]::TryParse($pin.minimumServiceVersion, [ref]$minimum)) {
+            throw 'The EOS redistributable lock is invalid.'
+        }
+        if (Test-CompatibleEpicService $minimum) {
+            Write-Output 'Compatible Epic Online Services installation found.'
+            exit 0
+        }
+        . $DownloadHelper
+        $cachedName = "EpicOnlineServicesInstaller-$($pin.sha256).exe"
+        $cached = Join-Path $BuildCache $cachedName
+        $legacy = Join-Path $BuildCache $installerName
+        if (!(Test-Path -LiteralPath $cached -PathType Leaf) -and
+            (Test-Path -LiteralPath $legacy -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $legacy).Hash -eq $pin.sha256) {
+            Move-Item -LiteralPath $legacy -Destination $cached
+        }
+        Write-BuildProgress 0.94 'Preparing the official Epic Online Services installer'
+        try {
+            $installerPath = Get-PinnedArchive $BuildCache $cachedName $pin.url $pin.sha256
+        } catch {
+            throw "The official Epic Online Services installer could not be downloaded or verified. Retry setup to resume. $($_.Exception.Message)"
+        }
+    }
     Confirm-EpicInstaller $installerPath
-    $setup = Start-Process -FilePath $installerPath -Verb RunAs -WindowStyle Hidden -Wait -PassThru `
-        -ArgumentList @('/install', "productId=$($config.ProductId)", '/quiet')
-    if ($setup.ExitCode -eq 3010) {
-        Write-Output 'EOS redistributable installed. Restart Windows before launching the game.'
+    Write-Host 'progress 0.950 Installing Epic Online Services for Windows'
+    try {
+        $setup = Start-Process -FilePath $installerPath -Verb RunAs -WindowStyle Hidden -Wait -PassThru `
+            -ArgumentList @('/install', "productId=$($config.ProductId)", '/quiet')
+    } catch {
+        throw "Epic Online Services setup could not start. Confirm the Windows prompt and resume setup. $($_.Exception.Message)"
+    }
+    if ($setup.ExitCode -in 1641,3010) {
+        throw 'Epic Online Services requires a Windows restart. Restart Windows and then resume installation.'
     } elseif ($setup.ExitCode -ne 0) {
         throw "EOS redistributable installation failed (exit $($setup.ExitCode))."
     } else {
         Write-Output 'EOS redistributable installed.'
     }
-    exit $setup.ExitCode
+    exit 0
 }
 
 $versions = Join-Path $PSScriptRoot 'versions.env'

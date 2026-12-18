@@ -45,12 +45,34 @@ args=("--install=$data")
 
 progress 0.12 'Preparing the pinned Linux toolchain'
 read -r digest url total < "$kit/toolchain.lock"
-[[ "$digest" =~ ^[0-9a-f]{64}$ && "$url" = https://* ]] || fail 'Invalid toolchain lock.'
-[[ "${total:-}" =~ ^[0-9]+$ ]] || total=-1
+[[ "$digest" =~ ^[0-9a-f]{64}$ && "$url" = https://* && "$total" =~ ^[1-9][0-9]*$ ]] ||
+  fail 'Invalid toolchain lock.'
 archive="$work/focal-$digest.tar.gz"
-check() { printf '%s  %s\n' "$digest" "$1" | sha256sum -c --status; }
+check() {
+  [[ -f "$1" && ! -L "$1" && "$(stat -c %s -- "$1")" == "$total" ]] &&
+    printf '%s  %s\n' "$digest" "$1" | sha256sum -c --status
+}
 tools="$work/focal-$digest"
-if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
+check_tools() {
+  [[ -d "$1" && ! -L "$1" && -x "$1/usr/bin/clang-20" &&
+     -x "$1/usr/bin/ld.lld-20" && -x "$1/opt/pwsh/pwsh" &&
+     -x "$1/opt/cmake/bin/cmake" && -x "$1/usr/bin/ninja" ]] &&
+    { [[ ! -f "$kit/toolchain-files.sha256" ]] ||
+        (cd -- "$1" && sha256sum -c --status "$kit/toolchain-files.sha256"); }
+}
+[[ ! -L "$tools" && ! -L "$archive" && ! -L "$archive.partial" ]] || fail 'Invalid Linux toolchain cache path.'
+if [[ ! -f "$tools/.ready" && -f "$kit/toolchain-files.sha256" ]]; then
+  for installed in "$work"/focal-*; do
+    [[ "${installed##*/}" =~ ^focal-[0-9a-f]{64}$ && -f "$installed/.ready" ]] || continue
+    if check_tools "$installed"; then
+      tools="$installed"
+      break
+    fi
+  done
+fi
+if check_tools "$tools" && [[ -f "$tools/.ready" ]]; then
+  progress 0.23 'Using the verified Linux toolchain cache'
+else
   if ! check "$archive" 2>/dev/null; then
     companion="${HDREMIX_TOOLCHAIN_ARCHIVE:-}"
     if [[ ! "$companion" && "${APPIMAGE:-}" ]]; then
@@ -64,8 +86,11 @@ if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
       mv -f -- "$archive.partial" "$archive"
     elif command -v curl >/dev/null; then
       partial="$archive.partial"
-      [[ ! -L "$partial" ]] || fail 'Invalid partial download path.'
       initial="$(stat -c %s "$partial" 2>/dev/null || echo 0)"
+      if ((initial >= total)); then
+        rm -f -- "$partial"
+        initial=0
+      fi
       started=$SECONDS
       (
         code=0
@@ -85,12 +110,15 @@ if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
         printf 'download %s %s %s\n' "$now" "$total" "$(((now - initial) / elapsed))"
         sleep 0.4
       done
-      wait "$downloader"
+      wait "$downloader" || fail 'Could not download the Linux toolchain. Resume installation to retry.'
       check "$partial" || fail 'The toolchain SHA-256 does not match.'
       mv -f -- "$partial" "$archive"
     elif command -v wget >/dev/null; then
-      [[ ! -L "$archive.partial" ]] || fail 'Invalid partial download path.'
-      wget --https-only --continue -O "$archive.partial" "$url"
+      if [[ -f "$archive.partial" && "$(stat -c %s -- "$archive.partial")" -ge "$total" ]]; then
+        rm -f -- "$archive.partial"
+      fi
+      wget --https-only --continue -O "$archive.partial" "$url" ||
+        fail 'Could not download the Linux toolchain. Resume installation to retry.'
       check "$archive.partial" || fail 'The toolchain SHA-256 does not match.'
       mv -f -- "$archive.partial" "$archive"
     else
@@ -101,7 +129,7 @@ if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
   temporary="$(mktemp -d "$work/tools.XXXXXXXX")"
   trap 'rm -rf -- "$temporary"' EXIT
   tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$temporary"
-  [[ -x "$temporary/usr/bin/clang-20" && -x "$temporary/opt/pwsh/pwsh" ]] || fail 'The Linux toolchain is incomplete.'
+  check_tools "$temporary" || fail 'The Linux toolchain is incomplete or damaged.'
   touch "$temporary/.ready"
   if [[ -d "$tools" && ! -L "$tools" ]]; then rm -rf -- "$tools"; fi
   mv -T -- "$temporary" "$tools"
@@ -116,7 +144,7 @@ build=(/usr/bin/env -i HOME=/work LANG=C.UTF-8 PATH=/opt/cmake/bin:/usr/local/bi
 if command -v unshare >/dev/null && command -v curl >/dev/null &&
     unshare --user --map-root-user --map-auto --mount true 2>/dev/null; then
   mkdir -p "$tools/sys"
-  SSF2T_FOCAL="$work" /bin/bash "$kit/container-focal.sh" run "focal-$digest" \
+  SSF2T_FOCAL="$work" /bin/bash "$kit/container-focal.sh" run "${tools##*/}" \
     --ro "$kit" /kit --bind "$work" /work --ro "$data/game" /game --bind "$staging" /stage -- "${build[@]}"
 else
   PROOT_NO_SECCOMP=1 LD_LIBRARY_PATH="$kit/usr/lib/proot" "$kit/usr/bin/proot" -r "$tools" -w /work \

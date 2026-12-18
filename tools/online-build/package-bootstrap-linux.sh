@@ -135,8 +135,18 @@ for native in "$kit/usr/bin/"* "$local_sdk/bin/rexglue"; do
 done
 
 printf '%s\n' "$version" > "$kit/version"
-printf '%s https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/%s/%s-toolchain.tar.gz %s\n' \
-  "$toolchain_hash" "$release_tag" "$base" "$(stat -c %s "$toolchain/focal-toolchain.tar.gz")" > "$kit/toolchain.lock"
+toolchain_asset="$base-toolchain.tar.gz"
+toolchain_url="https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/$release_tag/$toolchain_asset"
+toolchain_out="$out"
+if [[ "$version" != 0.50.0 ]]; then
+  toolchain_asset="hdremix-focal-toolchain-$toolchain_hash.tar.gz"
+  toolchain_url="https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/download/dependencies-linux/$toolchain_asset"
+  toolchain_out="$out/dependencies"
+  mkdir -p -- "$toolchain_out"
+  cp -- "$toolchain/focal-toolchain-files.sha256" "$kit/toolchain-files.sha256"
+fi
+printf '%s %s %s\n' "$toolchain_hash" "$toolchain_url" \
+  "$(stat -c %s "$toolchain/focal-toolchain.tar.gz")" > "$kit/toolchain.lock"
 cp "$root/packaging/icons/app-icon-256.png" "$kit/$BIN_NAME.png"
 cp "$kit/$BIN_NAME.png" "$kit/.DirIcon"
 sed -e 's/^Name=.*/Name=HD Remix Enhanced/' -e "s/^Exec=.*/Exec=$desktop_exec/" \
@@ -168,9 +178,14 @@ PY
 
 ARCH=x86_64 "$appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$runtime" \
   "$kit" "$out/$base$appimage_suffix.AppImage"
-if [ ! -e "$out/$base-toolchain.tar.gz" ]; then
-  ln "$toolchain/focal-toolchain.tar.gz" "$out/$base-toolchain.tar.gz" 2>/dev/null || \
-    cp "$toolchain/focal-toolchain.tar.gz" "$out/$base-toolchain.tar.gz"
+if [[ ! -e "$toolchain_out/$toolchain_asset" ]]; then
+  ln "$toolchain/focal-toolchain.tar.gz" "$toolchain_out/$toolchain_asset" 2>/dev/null ||
+    cp "$toolchain/focal-toolchain.tar.gz" "$toolchain_out/$toolchain_asset"
 fi
-printf '%s  %s\n' "$toolchain_hash" "$out/$base-toolchain.tar.gz" | sha256sum -c --status
-(cd "$out" && sha256sum "$base$appimage_suffix.AppImage" "$base-toolchain.tar.gz" > "$base-bootstrap.sha256")
+printf '%s  %s\n' "$toolchain_hash" "$toolchain_out/$toolchain_asset" | sha256sum -c --status
+if [[ "$version" = 0.50.0 ]]; then
+  (cd "$out" && sha256sum "$base$appimage_suffix.AppImage" "$toolchain_asset" > "$base-bootstrap.sha256")
+else
+  (cd "$out" && sha256sum "$base$appimage_suffix.AppImage" > "$base-bootstrap.sha256")
+  (cd "$toolchain_out" && sha256sum "$toolchain_asset" > "$toolchain_asset.sha256")
+fi

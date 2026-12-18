@@ -59,7 +59,16 @@ function Sync-LocalBuildSource([string]$Kit, [string]$Work, $Catalog) {
     foreach ($old in $previous) {
         if ($names.Contains($old)) { continue }
         $obsolete = Get-LocalBuildPath (Join-Path $Work 'source') $old
-        if ([IO.File]::Exists($obsolete)) { [IO.File]::Delete($obsolete) }
+        if (![IO.File]::Exists($obsolete)) { continue }
+        # Keep the verified legacy kit's installer available to the new dependency cache.
+        if ($old -eq 'eos/EpicOnlineServicesInstaller.exe' -and $names.Contains('eos/redistributable.json')) {
+            $cached = Get-LocalBuildPath $Work 'EpicOnlineServicesInstaller.exe'
+            if (![IO.File]::Exists($cached)) {
+                [IO.File]::Move($obsolete, $cached)
+                continue
+            }
+        }
+        [IO.File]::Delete($obsolete)
     }
     $inventory = ConvertTo-Json -InputObject @($names | Sort-Object) -Compress
     Write-AtomicText $list $inventory
@@ -217,14 +226,9 @@ try {
         }
     }
     if ($eosChannel -eq 'live' -and $install -and !$ManagedSetup) {
-        $client = Get-Content -LiteralPath $liveClient -Raw | ConvertFrom-Json
-        $stamp = Join-Path $DataRoot "eos-redist-$($client.ProductId).ready"
-        if (![IO.File]::Exists($stamp)) {
-            Write-BuildProgress 0.95 'Installing Epic Online Services for Windows'
-            Invoke-LocalBuildCommand $ps @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-                (Join-Path $source 'tools/prepare-eos-runtime.ps1'), '-EosConfig', $liveClient, '-Destination', $eos)
-            Write-AtomicText $stamp "ready`n"
-        }
+        Invoke-LocalBuildCommand $ps @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+            (Join-Path $source 'tools/prepare-eos-runtime.ps1'), '-EosConfig', $liveClient, '-Destination', $eos,
+            '-BuildCache', $work, '-DownloadHelper', (Join-Path $kit 'bootstrap-tools.ps1'))
     }
     Copy-Item -LiteralPath (Join-Path $cmakeBuild 'assets/launcher/header-art.png') -Destination (Join-Path $StageDirectory 'assets/launcher')
     Copy-Item -LiteralPath (Join-Path $source 'LICENSE'),(Join-Path $source 'CREDITS.md') -Destination $StageDirectory

@@ -11,8 +11,13 @@ function Quote-BuildArgument([string]$Value) {
 
 function Get-PinnedArchive([string]$Root, [string]$Name, [string]$Url, [string]$Sha256) {
     $file = Join-Path $Root $Name
-    if ((Test-Path -LiteralPath $file -PathType Leaf) -and
-        (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $Sha256) { return $file }
+    $cached = Get-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    if ($cached) {
+        if ($cached.PSIsContainer -or ($cached.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Invalid cached download path for $Name."
+        }
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $Sha256) { return $file }
+    }
     $partial = "$file.partial"
     $partialItem = Get-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
     if ($partialItem -and ($partialItem.PSIsContainer -or
@@ -76,6 +81,11 @@ function Get-PinnedArchive([string]$Root, [string]$Name, [string]$Url, [string]$
                         $last = $watch.ElapsedMilliseconds
                     }
                 }
+                if ($total -ge 0 -and $output.Position -ne $total) {
+                    throw "The download for $Name ended early. Retry to resume."
+                }
+                $rate = [long](($output.Position - $offset) / [Math]::Max(0.001, $watch.Elapsed.TotalSeconds))
+                Write-Host "download $($output.Position) $total $rate"
             } finally {
                 $output.Dispose()
                 $stream.Dispose()
