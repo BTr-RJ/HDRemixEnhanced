@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0-beta.1 candidate
+## 0.50 Public Beta
 
 - First coordinated TU023 candidate for Windows x64, Linux x64 and Android ARM64.
 - Shared Marquee credits in six launcher languages and new HR app icon.

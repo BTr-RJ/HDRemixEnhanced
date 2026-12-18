@@ -33,7 +33,7 @@ jobs:
           python-version: "3.12"
       - name: Refuse anything but a draft
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)[0-9.]*)?$ ]] || { echo "bad tag $TAG"; exit 1; }
+          [[ "$TAG" = v0.50 || "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)[0-9.]*)?$ ]] || { echo "bad tag $TAG"; exit 1; }
           draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
           [ "$draft" = "true" ] || { echo "$TAG is not a draft release: nothing is signed"; exit 1; }
       - name: Download the packages
@@ -54,7 +54,11 @@ jobs:
             esac
           done
           ls dist/HDRemixEnhanced-v"$version"-* >/dev/null
-          if [[ "$version" =~ -(beta|rc) ]]; then
+          if [[ "$TAG" = v0.50 ]]; then
+            for asset in windows-x64.zip linux-x64.AppImage linux-x64-toolchain.tar.gz android-arm64.apk; do
+              test -f "dist/HDRemixEnhanced-v0.50-$asset" || { echo "Missing public beta asset: $asset"; exit 1; }
+            done
+          elif [[ "$version" =~ -(beta|rc) ]]; then
             for asset in windows-x64-bootstrap.zip linux-x64-bootstrap.AppImage linux-x64-toolchain.tar.gz android-arm64.apk; do
               test -f "dist/HDRemixEnhanced-v$version-$asset" || { echo "Missing beta asset: $asset"; exit 1; }
             done

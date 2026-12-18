@@ -11,7 +11,7 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 
 </div>
 
-[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases) | [Step-by-step installation](docs/INSTALLATION.md) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
+[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [Step-by-step installation](docs/INSTALLATION.md) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
 
 ![Marquee launcher running on Windows](docs/media/marquee-windows.png)
 
@@ -21,7 +21,7 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 
 ## Install and play
 
-**Public beta is being prepared.** The first candidate uses version **0.4.0-beta.1** and requires both your own **original XBLA package** and **Title Update #1 (TU023, game version 0.0.2.3)**. Distributable packages contain no original game files.
+The **0.50 public beta** requires both your own **original XBLA package** and **Title Update #1 (TU023, game version 0.0.2.3)**. Distributable packages contain no original game files.
 
 | Platform | Package | Start |
 | --- | --- | --- |
