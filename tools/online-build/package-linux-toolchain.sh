@@ -29,6 +29,8 @@ dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Ver
 # Keep headers, runtime libraries and license texts. Exclude host configuration, devices and user files.
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - \
     --exclude='usr/share/man' --exclude='usr/share/info' --exclude='usr/share/locale' \
+    --exclude='usr/lib/python3.8/test' \
+    --exclude='opt/cmake/share/cmake-3.31/Templates/Windows/Windows_TemporaryKey.pfx' \
     --exclude='usr/lib/debug' -C / bin lib lib64 usr opt/cmake etc/alternatives etc/ld.so.cache etc/ld.so.conf \
     etc/ld.so.conf.d etc/passwd etc/group etc/nsswitch.conf etc/hosts etc/os-release etc/localtime \
     -C "$parts" opt/pwsh dev proc work kit stage game tmp toolchain-packages.tsv |
