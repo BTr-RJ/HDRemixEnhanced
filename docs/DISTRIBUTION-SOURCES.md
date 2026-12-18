@@ -11,6 +11,8 @@ HD Remix Enhanced v0.50 uses the GPL-2.0-only license for the port and contains 
 | Linux toolchain | The archive includes `toolchain-packages.tsv`, matching source package names and versions to the installed binaries, and distribution copyright notices. `tools/online-build/package-linux-toolchain.sh` contains the build and archive recipe. |
 | Epic Online Services and Microsoft XAudio2 | Refer to the redistributable terms and the applicable end-user notices. These components have separate terms from the port. |
 
+[BTr-RJ's EOS linking permission for v0.50](BTR-RJ-EOS-LINKING-PERMISSION.md) covers the maintainer's contributions to the Windows, Linux, and Android builds.
+
 The v0.50 release draft stages these companion source materials for publication with the signed installable packages:
 
 - `HDRemixEnhanced-v0.50-corresponding-project-source.zip` contains the exact desktop and Android snapshots from the signed manifest, an annotated copy with dated notices, a modified-file index, and patches against SauloB's v0.4.0 tag. It includes both platforms' build scripts and license notices.
