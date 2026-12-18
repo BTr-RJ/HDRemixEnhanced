@@ -44,8 +44,9 @@ args=("--install=$data")
 '
 
 progress 0.12 'Preparing the pinned Linux toolchain'
-read -r digest url < "$kit/toolchain.lock"
+read -r digest url total < "$kit/toolchain.lock"
 [[ "$digest" =~ ^[0-9a-f]{64}$ && "$url" = https://* ]] || fail 'Invalid toolchain lock.'
+[[ "${total:-}" =~ ^[0-9]+$ ]] || total=-1
 archive="$work/focal-$digest.tar.gz"
 check() { printf '%s  %s\n' "$digest" "$1" | sha256sum -c --status; }
 tools="$work/focal-$digest"
@@ -57,16 +58,44 @@ if [[ ! -x "$tools/usr/bin/clang-20" || ! -f "$tools/.ready" ]]; then
       if [[ -f "$neighbor" ]]; then companion="$neighbor"; fi
     fi
     if [[ "$companion" ]]; then
-      cp -- "$companion" "$archive.partial"
+      check "$companion" || fail 'The toolchain SHA-256 does not match.'
+      archive="$companion"
+    elif check "$archive.partial" 2>/dev/null; then
+      mv -f -- "$archive.partial" "$archive"
     elif command -v curl >/dev/null; then
-      curl -fL --retry 2 --proto '=https' --proto-redir '=https' -o "$archive.partial" "$url"
+      partial="$archive.partial"
+      [[ ! -L "$partial" ]] || fail 'Invalid partial download path.'
+      initial="$(stat -c %s "$partial" 2>/dev/null || echo 0)"
+      started=$SECONDS
+      (
+        code=0
+        curl -fsSL --retry 2 --continue-at - --proto '=https' --proto-redir '=https' -o "$partial" "$url" || code=$?
+        # If a server does not implement Range, restart only that transfer.
+        if [[ "$code" = 33 ]]; then
+          curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' -o "$partial" "$url"
+        else
+          exit "$code"
+        fi
+      ) &
+      downloader=$!
+      while kill -0 "$downloader" 2>/dev/null; do
+        now="$(stat -c %s "$partial" 2>/dev/null || echo 0)"
+        if ((now < initial)); then initial=0; started=$SECONDS; fi
+        elapsed=$((SECONDS - started + 1))
+        printf 'download %s %s %s\n' "$now" "$total" "$(((now - initial) / elapsed))"
+        sleep 0.4
+      done
+      wait "$downloader"
+      check "$partial" || fail 'The toolchain SHA-256 does not match.'
+      mv -f -- "$partial" "$archive"
     elif command -v wget >/dev/null; then
-      wget --https-only -O "$archive.partial" "$url"
+      [[ ! -L "$archive.partial" ]] || fail 'Invalid partial download path.'
+      wget --https-only --continue -O "$archive.partial" "$url"
+      check "$archive.partial" || fail 'The toolchain SHA-256 does not match.'
+      mv -f -- "$archive.partial" "$archive"
     else
       fail 'No system HTTPS downloader is available.'
     fi
-    check "$archive.partial" || fail 'The toolchain SHA-256 does not match.'
-    mv -f -- "$archive.partial" "$archive"
   fi
   progress 0.23 'Extracting the Linux toolchain'
   temporary="$(mktemp -d "$work/tools.XXXXXXXX")"

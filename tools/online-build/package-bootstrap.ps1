@@ -135,17 +135,24 @@ if ($MarqueeDirectory) {
     Copy-Item -LiteralPath (Join-Path $root 'assets/launcher/header-art.png') -Destination $launcherAssets
 }
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-$app = Join-Path $stage 'HDRemixEnhanced-bootstrap.exe'
 $icon = Join-Path $root 'packaging/icons/app-icon.ico'
-& $csc /nologo /target:winexe /platform:x64 "/out:$app" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'Bootstrap.cs')
+$entry = 'HDRemixEnhanced-bootstrap.exe'
+$frontEnd = @('/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll')
+if ($MarqueeDirectory) {
+    $entry = 'tools/HDRemixEnhanced-sdk.exe'
+    New-Item -ItemType Directory -Force (Join-Path $stage 'tools') | Out-Null
+    $frontEnd = @('/define:HEADLESS')
+}
+$app = Join-Path $stage $entry
+& $csc /nologo /target:winexe /platform:x64 "/out:$app" "/win32icon:$icon" @frontEnd (Join-Path $PSScriptRoot 'Bootstrap.cs')
 if ($LASTEXITCODE) { throw 'The desktop setup front end could not be built.' }
 
 # This manifest applies to the Windows source kit; the existing binary ZIP/AppImage manifest stays unchanged.
 $launcher = Get-Content -Raw -LiteralPath (Join-Path $root 'recomplauncher.json') | ConvertFrom-Json
-$launcher.prepare.program = @('HDRemixEnhanced-bootstrap.exe')
+$launcher.prepare.program = @($entry)
 $launcher.prepare.args = @('--prepare','--install={data}','--game={input:game}','--title-update={input:update}')
 $launcher.prepare.done += "{data}/runtime/$version.ready"
-$launcher.start.program = @('HDRemixEnhanced-bootstrap.exe')
+$launcher.start.program = @($entry)
 $launcher.start.args = @('--play','--install={data}')
 [IO.File]::WriteAllText((Join-Path $stage 'recomplauncher.json'), ($launcher | ConvertTo-Json -Depth 20), $utf8)
 Add-Type -AssemblyName System.IO.Compression.FileSystem

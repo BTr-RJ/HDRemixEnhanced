@@ -14,7 +14,74 @@ function Get-PinnedArchive([string]$Root, [string]$Name, [string]$Url, [string]$
     if ((Test-Path -LiteralPath $file -PathType Leaf) -and
         (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $Sha256) { return $file }
     $partial = "$file.partial"
-    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $partial
+    $partialItem = Get-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+    if ($partialItem -and ($partialItem.PSIsContainer -or
+        ($partialItem.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "Invalid partial download path for $Name."
+    }
+    if (-not $partialItem -or (Get-FileHash -LiteralPath $partial).Hash -ne $Sha256) {
+        $uri = [Uri]::new($Url, [UriKind]::Absolute)
+        if ($uri.Scheme -ne 'https' -or $uri.UserInfo) { throw "Invalid download URL for $Name." }
+        $offset = if ($partialItem) { $partialItem.Length } else { 0L }
+        $response = $null
+        for ($redirect = 0; $redirect -le 5; $redirect++) {
+            $request = [Net.HttpWebRequest]::CreateHttp($uri)
+            $request.UserAgent = 'HDRemixEnhanced-Setup'
+            $request.AllowAutoRedirect = $false
+            $request.Timeout = 30000
+            $request.ReadWriteTimeout = 30000
+            if ($offset) { $request.AddRange([long]$offset) }
+            try {
+                $response = $request.GetResponse()
+            } catch [Net.WebException] {
+                if ($offset -and $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 416) {
+                    $_.Exception.Response.Dispose()
+                    $offset = 0
+                    continue
+                }
+                if ($_.Exception.Response) { $_.Exception.Response.Dispose() }
+                throw
+            }
+            if ([int]$response.StatusCode -notin 301,302,303,307,308) { break }
+            $location = $response.Headers['Location']
+            $response.Dispose()
+            $response = $null
+            if (!$location) { throw "Missing download redirect for $Name." }
+            $uri = [Uri]::new($uri, $location)
+            if ($uri.Scheme -ne 'https' -or $uri.UserInfo) { throw "Invalid download redirect for $Name." }
+        }
+        if (!$response) { throw "Could not open the download for $Name." }
+        try {
+            $status = [int]$response.StatusCode
+            $total = $response.ContentLength
+            if ($status -eq 200) {
+                $offset = 0
+            } elseif ($status -eq 206 -and $offset -gt 0 -and
+                $response.Headers['Content-Range'] -match '^bytes (\d+)-(\d+)/(\d+)$' -and
+                [long]$Matches[1] -eq $offset -and [long]$Matches[2] -lt [long]$Matches[3]) {
+                $total = [long]$Matches[3]
+            } else { throw "Invalid download response for $Name." }
+            $mode = if ($offset) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }
+            $stream = $response.GetResponseStream()
+            $output = [IO.File]::Open($partial, $mode, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+            try {
+                $bytes = [byte[]]::new(128KB)
+                $watch = [Diagnostics.Stopwatch]::StartNew()
+                $last = -1000L
+                while (($count = $stream.Read($bytes, 0, $bytes.Length)) -gt 0) {
+                    $output.Write($bytes, 0, $count)
+                    if ($watch.ElapsedMilliseconds - $last -ge 400) {
+                        $rate = [long](($output.Position - $offset) / [Math]::Max(0.001, $watch.Elapsed.TotalSeconds))
+                        Write-Host "download $($output.Position) $total $rate"
+                        $last = $watch.ElapsedMilliseconds
+                    }
+                }
+            } finally {
+                $output.Dispose()
+                $stream.Dispose()
+            }
+        } finally { $response.Dispose() }
+    }
     if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $Sha256) {
         Remove-Item -LiteralPath $partial
         throw "Checksum mismatch for $Name."

@@ -16,6 +16,7 @@ if [[ -n "${9:-}" ]]; then version="$version-$9"; fi
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)([0-9]+|\.[0-9]+(\.[0-9]+)*)?)?$ ]] || exit 1
 eos_runtime="${10:-}"
 live_client="${11:-}"
+marquee="${12:-}"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 . "$root/tools/linux-policy.sh"
@@ -110,23 +111,35 @@ for library in libstdc++.so.6 libgcc_s.so.1; do
 done
 cp /usr/share/doc/libstdc++6/copyright "$kit/usr/share/doc/libstdc++-copyright.txt"
 
-clang++-20 -O2 -std=c++20 -I "$sdk/include" -I "$imgui" -I "$imgui/backends" \
-  "$root/tools/online-build/bootstrap-linux-ui.cpp" \
-  "$imgui/"{imgui,imgui_draw,imgui_tables,imgui_widgets}.cpp \
-  "$imgui/backends/"{imgui_impl_sdl3,imgui_impl_sdlrenderer3}.cpp \
-  "$sdk/lib/libSDL3.a" -pthread -ldl -lm -Wl,-rpath,'$ORIGIN/../lib' -o "$kit/usr/bin/hdremix-setup-ui"
-strip --strip-debug "$kit/usr/bin/hdremix-setup-ui"
+if [[ "$marquee" ]]; then
+  install -m755 "$marquee" "$kit/usr/bin/HDRemixEnhanced"
+  for lib in librexruntime.so librexgpu-xenos.so; do
+    install -m755 "$local_sdk/lib/$lib" "$kit/usr/bin/$lib"
+  done
+  install -D -m644 "$root/assets/launcher/header-art.png" "$kit/usr/bin/assets/launcher/header-art.png"
+  install -m644 "$root/config/ssf2t_hd_remix.toml" "$kit/usr/bin/ssf2t_hd_remix.toml"
+  desktop_exec=HDRemixEnhanced
+else
+  clang++-20 -O2 -std=c++20 -I "$sdk/include" -I "$imgui" -I "$imgui/backends" \
+    "$root/tools/online-build/bootstrap-linux-ui.cpp" \
+    "$imgui/"{imgui,imgui_draw,imgui_tables,imgui_widgets}.cpp \
+    "$imgui/backends/"{imgui_impl_sdl3,imgui_impl_sdlrenderer3}.cpp \
+    "$sdk/lib/libSDL3.a" -pthread -ldl -lm -Wl,-rpath,'$ORIGIN/../lib' -o "$kit/usr/bin/hdremix-setup-ui"
+  strip --strip-debug "$kit/usr/bin/hdremix-setup-ui"
+  desktop_exec=hdremix-setup-ui
+fi
 cp "$imgui/LICENSE.txt" "$kit/usr/share/doc/ImGui-LICENSE.txt"
 for native in "$kit/usr/bin/"* "$local_sdk/bin/rexglue"; do
+  [[ -x "$native" && -f "$native" ]] || continue
   check_elf_glibc "$native" "$(readelf -V -W "$native" | elf_glibc_text)"
 done
 
 printf '%s\n' "$version" > "$kit/version"
-printf '%s https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/%s/%s-toolchain.tar.gz\n' \
-  "$toolchain_hash" "$release_tag" "$base" > "$kit/toolchain.lock"
+printf '%s https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/%s/%s-toolchain.tar.gz %s\n' \
+  "$toolchain_hash" "$release_tag" "$base" "$(stat -c %s "$toolchain/focal-toolchain.tar.gz")" > "$kit/toolchain.lock"
 cp "$root/packaging/icons/app-icon-256.png" "$kit/$BIN_NAME.png"
 cp "$kit/$BIN_NAME.png" "$kit/.DirIcon"
-sed -e 's/^Name=.*/Name=HD Remix Enhanced Setup/' -e 's/^Exec=.*/Exec=hdremix-setup-ui/' \
+sed -e 's/^Name=.*/Name=HD Remix Enhanced/' -e "s/^Exec=.*/Exec=$desktop_exec/" \
   "$root/packaging/linux/$APP_ID.desktop" > "$kit/$APP_ID.desktop"
 
 python3 - "$root/recomplauncher.json" "$kit" "$version" <<'PY'

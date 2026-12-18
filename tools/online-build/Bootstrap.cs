@@ -2,18 +2,26 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+#if !HEADLESS
 using System.Drawing;
 using System.Globalization;
+#endif
 using System.IO;
 using System.Text.RegularExpressions;
+#if !HEADLESS
 using System.Threading.Tasks;
 using System.Windows.Forms;
+#endif
 
 static class EnhancedBootstrap
 {
+#if HEADLESS
+    static readonly string Kit = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+#else
     static readonly string Kit = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string DefaultData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                                       "BTr-RJ", "HDRemixEnhanced");
+#endif
 
     [STAThread]
     static int Main(string[] args)
@@ -31,13 +39,19 @@ static class EnhancedBootstrap
                 }
                 return 2;
             }
+#if HEADLESS
+            return 2;
+#else
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new SetupWindow());
             return 0;
+#endif
         } catch (Exception e) {
-            if (args.Length != 0 && args[0] == "--prepare") Console.WriteLine(e.Message);
+            if (args.Length != 0) Console.Error.WriteLine(e.Message);
+#if !HEADLESS
             else MessageBox.Show(e.Message, "HD Remix Enhanced", MessageBoxButtons.OK, MessageBoxIcon.Error);
+#endif
             return 1;
         }
     }
@@ -103,6 +117,7 @@ static class EnhancedBootstrap
         });
     }
 
+#if !HEADLESS
     sealed class SetupWindow : Form
     {
         readonly TextBox game = new TextBox { ReadOnly = true, Dock = DockStyle.Fill };
@@ -194,4 +209,5 @@ static class EnhancedBootstrap
             }));
         }
     }
+#endif
 }

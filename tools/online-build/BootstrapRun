@@ -16,6 +16,11 @@ case "${1:-}" in
     unset APPIMAGE APPDIR OWD LD_LIBRARY_PATH
     exec "$active" "$@"
     ;;
-  '') exec "$here/usr/bin/hdremix-setup-ui" "$here/AppRun" "$data" ;;
+  '')
+    if [ -x "$here/usr/bin/HDRemixEnhanced" ]; then
+      exec "$here/usr/bin/HDRemixEnhanced"
+    fi
+    exec "$here/usr/bin/hdremix-setup-ui" "$here/AppRun" "$data"
+    ;;
   *) printf 'Unknown setup action: %s\n' "$1" >&2; exit 2 ;;
 esac
