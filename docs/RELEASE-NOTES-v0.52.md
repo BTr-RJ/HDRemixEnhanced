@@ -7,3 +7,5 @@
 Keep your installation and data folders when updating. On desktop, Marquee builds the updated game locally using your supplied XBLA package and Title Update 0.0.2.3 (TU023). On Android, install the new APK over the existing app. If RecompLauncher manages your desktop installation, use its update flow.
 
 [Official downloads and Epic Materials End User Terms](https://btr-recomps.com.br/hdremixenhanced/downloads/) · [Installation guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/INSTALLATION.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/tag/v0.52.0) · [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues)
+
+netplay-protocol: 1
