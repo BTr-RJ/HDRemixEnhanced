@@ -103,8 +103,12 @@ install -m755 "$kit/.dependencies/usr/bin/proot" "$kit/usr/bin/proot"
 install -m644 "$kit/.dependencies/usr/lib/x86_64-linux-gnu/libtalloc.so.2" "$kit/usr/lib/proot/libtalloc.so.2"
 mv "$kit/.dependencies/usr/share/doc/"{proot,libtalloc2} "$kit/usr/share/doc/"
 rm -rf "$kit/.dependencies"
-install -m755 "$root/tools/online-build/BootstrapRun" "$kit/AppRun"
-install -m644 "$root/tools/online-build/"{build-local-linux,build-linux-core,container-focal}.sh "$kit/"
+# Windows staging has previously left CRLF in a packaged build script.
+sed 's/\r$//' "$root/tools/online-build/BootstrapRun" > "$kit/AppRun"
+chmod 755 "$kit/AppRun"
+for script in build-local-linux.sh build-linux-core.sh container-focal.sh; do
+  sed 's/\r$//' "$root/tools/online-build/$script" > "$kit/$script"
+done
 install -m755 "$helper" "$kit/usr/bin/ssf2t-setup"
 for library in libstdc++.so.6 libgcc_s.so.1; do
   install -m644 "$(g++-13 -print-file-name="$library")" "$kit/usr/lib/$library"
