@@ -9,40 +9,35 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20Android%20ARM64-ffbe53?style=for-the-badge&labelColor=211525)
 ![Game revision](https://img.shields.io/badge/game%20revision-TU023-ffbe53?style=for-the-badge&labelColor=211525)
 
+<a href="https://recomplauncher.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+RecompLauncher SDK support for Windows and Linux. Catalog listing pending.
+
 </div>
 
-[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [Step-by-step installation](docs/INSTALLATION.md) | [RecompLauncher](#recomplauncher-support) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
+[v0.50 Public Beta](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [How to play](#how-to-play) | [RecompLauncher](#recomplauncher-support) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
 
-![Marquee launcher running on Windows](docs/media/marquee-windows.png)
+## How to play
 
-## Support the project
+You need your own **original Xbox Live Arcade package** for Super Street Fighter II Turbo HD Remix and **Title Update #1 (TU023, game version 0.0.2.3)**. Select both files when the installer asks for them.
 
-[![Support BTr-RJ on Ko-fi](docs/media/kofi-support-small.jpg)](https://ko-fi.com/btrrj)
+| Platform | Get started |
+| --- | --- |
+| **Windows x64** | Extract the ZIP, then open **HDRemixEnhanced-bootstrap.exe**. |
+| **Linux x64** | Keep the AppImage and its matching toolchain archive in the same folder. Allow the AppImage to run as a program, then open it. |
+| **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 
-## Install and play
-
-The **0.50 public beta** requires both your own **original XBLA package** and **Title Update #1 (TU023, game version 0.0.2.3)**. Distributable packages contain no original game files.
-
-| Platform | Package | Start |
-| --- | --- | --- |
-| Windows x64 | Bootstrap ZIP | Extract the ZIP and open **HDRemixEnhanced-bootstrap.exe** |
-| Linux x64 | Bootstrap AppImage and matching toolchain archive | Enable the AppImage to run as a program in file properties, then open it |
-| Android ARM64 | APK | Open it in Android’s file manager, allow installation from that app when prompted, then open **HD Remix Enhanced** |
-
-Follow the bootstrap prompts on Windows and Linux, or open **Installation** on Android, to select both packages. Install and wait for **Play** to become available. Windows and Linux build locally from your files. Android verifies and prepares them on-device using the ARM64 build. Use **Verify and repair** or the desktop installation repair flow if files are missing or damaged. See [installation and requirements](docs/INSTALLATION.md).
+Choose **Play** when setup is complete. Windows and Linux build the game locally from your files. Android verifies and prepares them on the device. See the [step-by-step guide](docs/INSTALLATION.md) for requirements and repair.
 
 ## RecompLauncher Support
 
-[![RecompLauncher SDK](https://img.shields.io/badge/RecompLauncher-SDK%20Support-ffbe53?style=for-the-badge&labelColor=211525)](https://recomplauncher.com/sdk)
+The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles. Once the beta is listed:
 
-The Windows x64 ZIP and Linux x64 AppImage ship with RecompLauncher setup, launch and language settings. When the v0.50 beta is available in RecompLauncher, install it as follows:
+1. Open [RecompLauncher](https://recomplauncher.com/get), select **HD Remix Enhanced**, and opt into the beta if prompted.
+2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup can fetch and verify the matching toolchain from the release.
+3. Select **Play** after setup. You can set the Marquee and game languages independently on the game's settings page. Use RecompLauncher to update the copy it manages.
 
-1. Open [RecompLauncher](https://recomplauncher.com/) and select **HD Remix Enhanced**. Opt into the beta if prompted.
-2. Choose your own original **Xbox Live Arcade package** and **Title Update #1 (TU023)** in Easy Setup. On Linux, keep the matching toolchain archive beside the AppImage for offline setup. With the public release available online, the kit can download and verify the archive.
-3. Wait for setup to build from your files, then choose **Play**. The game and Marquee languages can be set independently on the game's settings page.
-4. Update managed copies through RecompLauncher. Keep the same installation and data directory to retain saves and settings. Epic sign-in uses the game's persistent login on that device.
-
-See the [desktop integration and verification notes](docs/recomplauncher.md) or use the [standalone installation instructions](docs/INSTALLATION.md).
+[Official SDK guide](https://recomplauncher.com/sdk) | [Project integration notes](docs/recomplauncher.md)
 
 ## Features
 
@@ -52,6 +47,7 @@ See the [desktop integration and verification notes](docs/recomplauncher.md) or 
 - **Android controls** offer a customizable floating arcade stick, multitouch, size, position, opacity, handedness and gamepad support. Five graphics presets are available. Balanced is the Android default.
 - **Game and graphics** include enhanced character selection, CPU palettes, graphics and presentation options, and platform-specific performance improvements while retaining original TU023 simulation timing.
 - **Updates** use signed GitHub Releases. Automatic checking can be disabled. Desktop installation supports incremental rebuild, repair and recovery. Android asks for confirmation through the system installer.
+
 ## Online play and beta coverage
 
 Open **Online**, sign in with Epic, select a connection profile and enter **Multiplayer**. Use the same supported beta protocol on both sides. Player Match is Casual. Ranked records confirmed outcomes with EOS. Tournament has separate FT2 brackets.
@@ -61,6 +57,8 @@ All three platform pairs completed matches in EOS Live with matching checksums. 
 Ranked relies on player clients to report results and has no independent anti-cheat or server adjudication. Wider testing during beta includes four-player Tournament brackets, Ranked matchmaking across multiple real rooms, physical Steam Deck, more Android phones and additional gamepads. The first Android launch can take several seconds before the title menu is ready. See the [multiplayer guide](docs/MULTIPLAYER.md).
 
 ## Screenshots
+
+![Marquee launcher running on Windows](docs/media/marquee-windows.png)
 
 ![TU023 Training on Android with floating arcade controls](docs/media/android-training.png)
 
@@ -72,6 +70,10 @@ Ranked relies on player clients to report results and has no independent anti-ch
 - [Signed updates and repair](docs/release.md#updates-source-signature-and-channels)
 - [Changelog](CHANGELOG.md)
 - [Privacy policy](https://btr-recomps.com.br/hdremixenhanced/privacy/)
+
+## Support the project
+
+[![Support BTr-RJ on Ko-fi](docs/media/kofi-support-small.jpg)](https://ko-fi.com/btrrj)
 
 ## Special Thanks
 
