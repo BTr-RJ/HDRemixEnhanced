@@ -1,6 +1,6 @@
-# HD Remix Enhanced 0.50 — Epic Materials End User Terms
+# HD Remix Enhanced 0.52 — Epic Materials End User Terms
 
-These terms are between you and BTr-RJ and apply to your use of the Epic Materials included with HD Remix Enhanced 0.50. Epic Materials means the Epic Online Services runtime and related Epic binary components supplied as part of this release. You may use them as integrated into HD Remix Enhanced, subject to these terms and applicable law.
+These terms are between you and BTr-RJ and apply to your use of the Epic Materials included with HD Remix Enhanced 0.52. Epic Materials means the Epic Online Services runtime and related Epic binary components supplied as part of this release. You may use them as integrated into HD Remix Enhanced, subject to these terms and applicable law.
 
 ## Disclaimer concerning Epic Materials
 
