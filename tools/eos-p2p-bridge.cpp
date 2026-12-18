@@ -1068,30 +1068,43 @@ class EosBridge {
     return ConfigureRoute(route) && ExchangePuid(remote_, first) && ConnectPeer(route.empty() || first, "listening");
   }
 
-  bool ConnectPeer(bool initiate, const std::string& marker) {
-    // An open lobby has no side channel for the "listening" marker: both sides accept, which also requests.
-    if (open_) initiate = true;
-    const EOS_P2P_AddNotifyPeerConnectionRequestOptions request{
+  bool ListenForPeer() {
+    if (request_ != EOS_INVALID_NOTIFICATIONID) return true;
+    const EOS_P2P_AddNotifyPeerConnectionRequestOptions options{
         EOS_P2P_ADDNOTIFYPEERCONNECTIONREQUEST_API_LATEST, local_, &socket_id_};
+    request_ = EOS_P2P_AddNotifyPeerConnectionRequest(p2p_, &options, this, OnRequest);
+    return request_ != EOS_INVALID_NOTIFICATIONID || Fail("subscribe EOS P2P requests");
+  }
+
+  void StopListeningForPeer() {
+    if (request_ != EOS_INVALID_NOTIFICATIONID) EOS_P2P_RemoveNotifyPeerConnectionRequest(p2p_, request_);
+    request_ = EOS_INVALID_NOTIFICATIONID;
+    joining_owner_ = nullptr;
+    pending_owner_request_ = false;
+  }
+
+  bool ConnectPeer(bool initiate, const std::string& marker) {
+    if (open_ && !menu_started_) initiate = true;
+    if (!ListenForPeer()) return false;
     const EOS_P2P_AddNotifyPeerConnectionEstablishedOptions established{
         EOS_P2P_ADDNOTIFYPEERCONNECTIONESTABLISHED_API_LATEST, local_, &socket_id_};
-    request_ = EOS_P2P_AddNotifyPeerConnectionRequest(p2p_, &request, this, OnRequest);
     established_ = EOS_P2P_AddNotifyPeerConnectionEstablished(p2p_, &established, this, OnEstablished);
-    if (request_ == EOS_INVALID_NOTIFICATIONID || established_ == EOS_INVALID_NOTIFICATIONID)
-      return Fail("subscribe EOS P2P notifications");
+    if (established_ == EOS_INVALID_NOTIFICATIONID) return Fail("subscribe EOS P2P establishment");
     if (!open_ && (!Publish(marker, "1") ||
         !Wait("peer listening timeout", [&] { return fs::exists(peer_ / marker); }))) return false;
-    if (initiate) {
+    const bool accept_pending = std::exchange(pending_owner_request_, false) && joining_owner_ == remote_;
+    joining_owner_ = nullptr;
+    if (initiate || accept_pending) {
       if (!Accept()) return false;
-      log_ << "connection=initiated\n" << std::flush;
+      log_ << (initiate ? "connection=initiated\n" : "connection=accepted_pending\n") << std::flush;
     }
     return Wait("EOS P2P connection timeout", [&] { return route_ != EOS_NCT_NoConnection; });
   }
 
   bool ClosePeer() {
-    if (request_ != EOS_INVALID_NOTIFICATIONID) EOS_P2P_RemoveNotifyPeerConnectionRequest(p2p_, request_);
+    StopListeningForPeer();
     if (established_ != EOS_INVALID_NOTIFICATIONID) EOS_P2P_RemoveNotifyPeerConnectionEstablished(p2p_, established_);
-    request_ = established_ = EOS_INVALID_NOTIFICATIONID;
+    established_ = EOS_INVALID_NOTIFICATIONID;
     if (!p2p_ || !local_ || !remote_) return true;
     const EOS_P2P_CloseConnectionOptions options{EOS_P2P_CLOSECONNECTION_API_LATEST, local_, remote_, &socket_id_};
     const auto result = EOS_P2P_CloseConnection(p2p_, &options);
@@ -2370,11 +2383,28 @@ class EosBridge {
     return ad;
   }
 
-  bool MenuConnect(ssf2t::online::EosMenuMailbox& mailbox, uint16_t bridge_port) {
-    const auto match = GuestSessionId(lobby_id_);
-    const std::string socket_name = "SF2MENU" + match;
+  void SetMenuSocket(std::string_view match) {
+    const std::string socket_name = "SF2MENU" + std::string(match);
     std::memset(socket_id_.SocketName, 0, sizeof(socket_id_.SocketName));
     std::memcpy(socket_id_.SocketName, socket_name.data(), socket_name.size());
+  }
+
+  bool PrepareMenuJoin(EOS_HLobbyDetails details) {
+    const EOS_LobbyDetails_CopyInfoOptions options{EOS_LOBBYDETAILS_COPYINFO_API_LATEST};
+    EOS_LobbyDetails_Info* info = nullptr;
+    const auto copied = EOS_LobbyDetails_CopyInfo(details, &options, &info);
+    if (copied != EOS_Success || !info) return Fail("read EOS lobby before connecting", copied);
+    joining_owner_ = info->LobbyOwnerUserId;
+    SetMenuSocket(GuestSessionId(info->LobbyId));
+    EOS_LobbyDetails_Info_Release(info);
+    // The host can initiate as soon as EOS reports the new member. Bind before joining and
+    // accept any early request only after ReadLobbyPeer verifies the membership.
+    return ListenForPeer();
+  }
+
+  bool MenuConnect(ssf2t::online::EosMenuMailbox& mailbox, uint16_t bridge_port) {
+    const auto match = GuestSessionId(lobby_id_);
+    SetMenuSocket(match);
     if (!ConnectPeer(lobby_owner_, match + "-listening")) return false;
     const auto expected_route = Env("SSF2T_EOS_ROUTE");
     if (!expected_route.empty() && expected_route != "auto" &&
@@ -2458,6 +2488,10 @@ class EosBridge {
   }
 
   bool JoinLobby(EOS_HLobbyDetails details, const char* operation, bool overlay = false) {
+    if (open_ && menu_started_ && !PrepareMenuJoin(details)) {
+      EOS_LobbyDetails_Release(details);
+      return false;
+    }
     EOS_Lobby_JoinLobbyOptions join{};
     join.ApiVersion = EOS_LOBBY_JOINLOBBY_API_LATEST;
     join.LobbyDetailsHandle = details;
@@ -2472,7 +2506,9 @@ class EosBridge {
         ? Wait(operation, [&] { return lobby_result_ != EOS_RequestInProgress; }) && lobby_result_ == EOS_Success
         : WaitLobby(operation);
     EOS_LobbyDetails_Release(details);
-    return joined && CheckNewLobby();
+    if (joined && CheckNewLobby()) return true;
+    if (open_ && menu_started_) StopListeningForPeer();
+    return false;
   }
 
   bool CheckNewLobby() {
@@ -2993,7 +3029,12 @@ class EosBridge {
 
   static void EOS_CALL OnRequest(const EOS_P2P_OnIncomingConnectionRequestInfo* info) {
     auto& self = *static_cast<EosBridge*>(info->ClientData);
-    if (self.Matches(info->RemoteUserId, info->SocketId)) self.Accept();
+    if (self.Matches(info->RemoteUserId, info->SocketId)) {
+      if (self.Accept()) self.log_ << "connection=accepted\n" << std::flush;
+    } else if (self.joining_owner_ && self.joining_owner_ == info->RemoteUserId && info->SocketId &&
+               std::strncmp(info->SocketId->SocketName, self.socket_id_.SocketName, sizeof(self.socket_id_.SocketName)) == 0) {
+      self.pending_owner_request_ = true;
+    }
   }
 
   static void EOS_CALL OnEstablished(const EOS_P2P_OnPeerConnectionEstablishedInfo* info) {
@@ -3085,6 +3126,8 @@ class EosBridge {
   EOS_ProductUserId local_ = nullptr, remote_ = nullptr;
   EOS_P2P_SocketId socket_id_{};
   EOS_NotificationId request_ = EOS_INVALID_NOTIFICATIONID, established_ = EOS_INVALID_NOTIFICATIONID;
+  EOS_ProductUserId joining_owner_ = nullptr;
+  bool pending_owner_request_ = false;
   EOS_HLobby lobby_ = nullptr;
   EOS_NotificationId invite_notify_ = EOS_INVALID_NOTIFICATIONID;
   EOS_ProductUserId invite_peer_ = nullptr;
