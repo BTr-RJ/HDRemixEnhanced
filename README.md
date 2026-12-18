@@ -33,6 +33,16 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 
 Choose **Play** when setup is complete. Windows and Linux build the game locally from your files. Android verifies and prepares them on the device. See the [step-by-step guide](docs/INSTALLATION.md) for requirements and repair.
 
+### v0.51 downloads and first setup
+
+| Platform | Initial download | Additional download when required |
+| --- | ---: | --- |
+| Windows x64 | 32.89 MiB | The official Epic Online Services installer is 245.42 MiB. Marquee reuses a compatible installation. A clean system may also need build tools. |
+| Linux x64 | 44.61 MiB | Marquee fetches the 360.35 MiB Linux toolchain when its verified cache is missing. |
+| Android ARM64 | 41.59 MiB | Import your own XBLA and TU023 files. |
+
+Desktop setup needs additional disk space for the extracted game files, the runtime and its local build cache. See the [v0.51 release notes](docs/RELEASE-NOTES-v0.51.md) and [installation requirements](docs/INSTALLATION.md).
+
 ### Android testing
 
 The Android version was developed and tested on a **Motorola Edge 50 Pro** with a **Snapdragon 7 Gen 3**, **12 GB of RAM**, and an **Adreno 720** GPU. The beta needs more testing across Android devices with different chipsets, drivers, and memory configurations. Please include your phone model and Android version when [reporting an issue](https://github.com/BTr-RJ/HDRemixEnhanced/issues).
@@ -42,7 +52,7 @@ The Android version was developed and tested on a **Motorola Edge 50 Pro** with 
 The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles.
 
 1. Open [RecompLauncher](https://recomplauncher.com/get), select **HD Remix Enhanced**, and opt into the beta if prompted.
-2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup can fetch and verify the matching toolchain from the release.
+2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup checks the local toolchain cache and fetches the required tools automatically when needed.
 3. Select **Play** after setup. You can set the Marquee and game languages independently on the game's settings page. Use RecompLauncher to update the copy it manages.
 
 [Official SDK guide](https://recomplauncher.com/sdk) | [Project integration notes](docs/recomplauncher.md)

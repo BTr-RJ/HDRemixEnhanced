@@ -10,6 +10,8 @@ The public v0.50 release uses the bootstrap described below. Open **HDRemixEnhan
 | Linux x64 | glibc 2.31 or newer, Vulkan graphics and space for the matching toolchain and local build. |
 | Android ARM64 | Android 11 or newer, ARM64 and Vulkan. Tested on the Moto Edge 50 Pro. |
 
+Desktop setup uses more space than the initial download. In the v0.51 test installations, the extracted game files occupied about 367 MiB. The build cache used about 6 GiB on Windows and 3.5 GiB on Linux. These measurements include cached tools and build artifacts. Actual usage depends on the tools already available and the install path.
+
 ## Windows
 
 In v0.51, Marquee checks for a compatible Epic Online Services installation. When required, it downloads and verifies the signed Epic installer and opens the Windows confirmation for installation. The official overlay opens with **Shift+F3** after sign-in.
@@ -40,3 +42,5 @@ For v0.50:
 ## Update and repair
 
 Close the game before applying an update. Use **Updates** to check the release, see its notes and install it. Android asks for permission if needed and always presents the system install confirmation. Accept only an update for the same app and keep the same installation folder or Android app to retain settings, saves and Epic sign-in. Use **Installation** for missing original game files. When RecompLauncher manages a desktop copy, use its update flow.
+
+The v0.51 technical GitHub tag is `v0.51.0`. Marquee displays 0.51.

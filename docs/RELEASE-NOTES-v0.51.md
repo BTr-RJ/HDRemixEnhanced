@@ -1,0 +1,21 @@
+# HD Remix Enhanced v0.51
+
+Public beta for Windows x64, Linux x64 and Android ARM64.
+
+- Windows and Linux open Marquee directly. Pick your own original XBLA game package and Title Update #1 (TU023), then select **Install**. Marquee handles missing dependencies, reports measured progress, and lets you cancel, resume or repair.
+- Android graphics presets use Vulkan FIFO. This fixes a menu that could keep playing audio while displaying an old frame on the Motorola Edge 50 Pro. The Custom preset still offers manual presentation settings.
+- Windows and Linux can use RecompLauncher Easy Setup. RecompLauncher manages updates for the copy it installs.
+
+| Platform | Initial download | First-time prerequisites |
+| --- | ---: | --- |
+| Windows x64 | 32.89 MiB ZIP | A compatible Epic Online Services installation is reused. The official installer is 245.42 MiB when needed. Missing build tools may require further downloads. |
+| Linux x64 | 44.61 MiB AppImage | Marquee downloads the 360.35 MiB Focal toolchain when no compatible cache is available. |
+| Android ARM64 | 41.59 MiB APK | Import your own XBLA and TU023. Setup extracts them on your device. |
+
+Windows requires Windows 10 or 11 and DirectX 12. Linux requires glibc 2.31 or newer, Vulkan, and a filesystem with enough space for the cached toolchain and local build. Android requires Android 11 or newer, ARM64 and Vulkan. The Android version was developed and tested on a Motorola Edge 50 Pro (Snapdragon 7 Gen 3, Adreno 720 and 12 GB RAM). Compatibility on more Android devices needs beta testing.
+
+Use the same installation and data folders when updating. If RecompLauncher manages your copy, update through RecompLauncher. The technical GitHub tag is `v0.51.0`, which the v0.50 updater recognizes. The displayed version is 0.51.
+
+[Installation guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/INSTALLATION.md) · [Terms for Epic components](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/EOS-END-USER-TERMS.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources) · [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues)
+
+netplay-protocol: 1
