@@ -9,9 +9,9 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20Android%20ARM64-ffbe53?style=for-the-badge&labelColor=211525)
 ![Game revision](https://img.shields.io/badge/game%20revision-TU023-ffbe53?style=for-the-badge&labelColor=211525)
 
-<a href="https://recomplauncher.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/hdremixenhanced"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-RecompLauncher SDK support for Windows and Linux. Catalog listing pending.
+RecompLauncher SDK support for Windows and Linux.
 
 </div>
 
@@ -28,14 +28,18 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 | Platform | Get started |
 | --- | --- |
 | **Windows x64** | In the public v0.50 ZIP, open **HDRemixEnhanced-bootstrap.exe**. In v0.51 development packages, open **HDRemixEnhanced.exe** to install from Marquee. |
-| **Linux x64** | Allow the AppImage to run as a program, then open it. Keep the matching toolchain archive beside it to install without downloading the toolchain during setup. |
+| **Linux x64** | Allow the AppImage to run as a program, then open it. In v0.51, Marquee checks the toolchain cache and downloads the required tools during setup if needed. |
 | **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 
 Choose **Play** when setup is complete. Windows and Linux build the game locally from your files. Android verifies and prepares them on the device. See the [step-by-step guide](docs/INSTALLATION.md) for requirements and repair.
 
+### Android testing
+
+The Android version was developed and tested on a **Motorola Edge 50 Pro** with a **Snapdragon 7 Gen 3**, **12 GB of RAM**, and an **Adreno 720** GPU. The beta needs more testing across Android devices with different chipsets, drivers, and memory configurations. Please include your phone model and Android version when [reporting an issue](https://github.com/BTr-RJ/HDRemixEnhanced/issues).
+
 ## RecompLauncher Support
 
-The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles. Once the beta is listed:
+The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles.
 
 1. Open [RecompLauncher](https://recomplauncher.com/get), select **HD Remix Enhanced**, and opt into the beta if prompted.
 2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup can fetch and verify the matching toolchain from the release.
