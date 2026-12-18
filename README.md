@@ -27,8 +27,8 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 
 | Platform | Get started |
 | --- | --- |
-| **Windows x64** | Extract the ZIP, then open **HDRemixEnhanced-bootstrap.exe**. |
-| **Linux x64** | Keep the AppImage and its matching toolchain archive in the same folder. Allow the AppImage to run as a program, then open it. |
+| **Windows x64** | In the public v0.50 ZIP, open **HDRemixEnhanced-bootstrap.exe**. In v0.51 development packages, open **HDRemixEnhanced.exe** to install from Marquee. |
+| **Linux x64** | Allow the AppImage to run as a program, then open it. Keep the matching toolchain archive beside it to install without downloading the toolchain during setup. |
 | **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 
 Choose **Play** when setup is complete. Windows and Linux build the game locally from your files. Android verifies and prepares them on the device. See the [step-by-step guide](docs/INSTALLATION.md) for requirements and repair.

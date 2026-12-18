@@ -2,6 +2,8 @@
 
 Bring your own original Xbox Live Arcade game package for Title ID `584108A4` and Title Update #1 for the same title (TU023, game version 0.0.2.3). Keep both packages available for repair. Play becomes available after the installer verifies the originals.
 
+The public v0.50 release uses the bootstrap described below. In the v0.51 development packages, Windows opens Marquee through **HDRemixEnhanced.exe**, and Linux opens Marquee through the AppImage. In **Installation**, select your XBLA file and TU023, choose **Install**, and stay in Marquee while it prepares the game. The page shows progress and offers cancellation. To inspect technical output, choose **Open logs folder**.
+
 | Platform | Requirements |
 | --- | --- |
 | Windows x64 | Windows 10 or 11, compatible DirectX 12 graphics, space for the local build and internet access for missing tools. The installer can ask for Windows administrator consent to install dependencies. |
