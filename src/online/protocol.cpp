@@ -274,6 +274,7 @@ std::optional<ServerMessage> DecodeServerMessage(std::string_view text) {
     message.code = StringOf(root->Find("code"));
     if (message.code.empty()) return std::nullopt;
     message.friend_code = StringOf(root->Find("friend_code"));
+    message.name = StringOf(root->Find("name"));
     message.invite_id = StringOf(root->Find("invite"));
     message.state = StringOf(root->Find("state"));
     message.sessions = ReadPlayerMatches(root->Find("sessions"));

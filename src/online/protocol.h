@@ -148,6 +148,7 @@ struct ServerMessage {
   int seq = 0;
   std::string code;  // responses: "ok" or an error code
   std::string friend_code;
+  std::string name;
   std::optional<std::vector<Friend>> friends;
   std::optional<std::vector<Request>> incoming;
   std::optional<std::vector<Request>> outgoing;

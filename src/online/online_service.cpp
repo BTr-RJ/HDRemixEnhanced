@@ -429,7 +429,11 @@ void OnlineService::OnGreeted(const ServerMessage& message, double now) {
   connection_text_ = Tr("Online");
   retry_delay_ = 1.0;
   friend_code_ = message.friend_code.empty() ? identity_.player_id : message.friend_code;
-  greeted_name_ = SessionName();
+  if (config_.url == "eos-menu") {
+    greeted_name_ = (message.name.empty() ? friend_code_ : message.name).substr(0, 15);
+  } else {
+    greeted_name_ = SessionName();
+  }
   Log(std::string("online signed in") + (was_reconnecting ? " (reconnected)" : "") + " name=" + greeted_name_ +
       " code=" + friend_code_);
   capabilities_ = message.capabilities.value_or(ServiceCapabilities{});
