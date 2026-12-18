@@ -1,4 +1,4 @@
-# HD Remix Enhanced v0.50 ? Public Beta
+# HD Remix Enhanced v0.50 — Public Beta
 
 netplay-protocol: 1
 
