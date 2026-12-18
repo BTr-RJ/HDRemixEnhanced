@@ -19,6 +19,8 @@ Windows requires Windows 10 or 11 and DirectX 12. Linux requires glibc 2.31 or n
 
 Use the same installation and data folders when updating. If RecompLauncher manages your copy, update through RecompLauncher. The technical GitHub tag is `v0.51.0`, which the v0.50 updater recognizes. The displayed version is 0.51.
 
-[Installation guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/INSTALLATION.md) · [Terms for Epic components](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/EOS-END-USER-TERMS.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources) · [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues)
+The Android update was checked against the public v0.50 package identity, signing certificate, updater and data paths. A direct on-device upgrade from v0.50 remains untested. For online character selection, use v0.51 on both sides. Optional Ultra fighter resources are supplied by players. The Android build supports Akuma, and the desktop [optional fighters guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/ULTRA-PLAYER-SETUP.md) covers Evil Ryu and Violent Ken. The public RecompLauncher catalog may still offer v0.50 while its desktop file filters are updated.
+
+[Installation guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/INSTALLATION.md) · [Terms for Epic components](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/EOS-END-USER-TERMS.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/tag/v0.51.0) · [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues)
 
 netplay-protocol: 1

@@ -19,7 +19,7 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.50 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and source materials](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50).
+**v0.51 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.51.0).
 
 ## How to play
 
@@ -27,7 +27,7 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 
 | Platform | Get started |
 | --- | --- |
-| **Windows x64** | In the public v0.50 ZIP, open **HDRemixEnhanced-bootstrap.exe**. In v0.51 development packages, open **HDRemixEnhanced.exe** to install from Marquee. |
+| **Windows x64** | Extract the ZIP and open **HDRemixEnhanced.exe** to install from Marquee. |
 | **Linux x64** | Allow the AppImage to run as a program, then open it. In v0.51, Marquee checks the toolchain cache and downloads the required tools during setup if needed. |
 | **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 

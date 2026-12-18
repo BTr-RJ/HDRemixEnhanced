@@ -2,7 +2,7 @@
 
 Bring your own original Xbox Live Arcade game package for Title ID `584108A4` and Title Update #1 for the same title (TU023, game version 0.0.2.3). Keep both packages available for repair. Play becomes available after the installer verifies the originals.
 
-The public v0.50 release uses the bootstrap described below. Open **HDRemixEnhanced.exe** on Windows or run the AppImage on Linux to start Marquee in v0.51. In **Installation**, select your XBLA file and TU023 and choose **Install**. Marquee shows the current step, measured download and build progress, and a **Cancel** button. Reopen **Installation** to resume or repair. Choose **Open logs folder** to inspect technical output.
+Open **HDRemixEnhanced.exe** on Windows or run the AppImage on Linux to start Marquee. In **Installation**, select your XBLA file and TU023 and choose **Install**. Marquee shows the current step, measured download and build progress, and a **Cancel** button. Reopen **Installation** to resume or repair. Choose **Open logs folder** to inspect technical output. Instructions for existing v0.50 copies are below.
 
 | Platform | Requirements |
 | --- | --- |
