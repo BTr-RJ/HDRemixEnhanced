@@ -168,7 +168,9 @@ void OnlineService::Update(double now) {
   PumpPlayerMatch();
   PumpSecret();
   PumpLobby();
-  if (SessionName() != greeted_name_ && !match_ && now - name_since_ >= kNameSettleSeconds) {
+  // Only the legacy service lets a local name change replace the signed-in display name.
+  if (config_.url != "eos-menu" && SessionName() != greeted_name_ && !match_ &&
+      now - name_since_ >= kNameSettleSeconds) {
     Log("online name changed, signing in again");
     if (channel_) channel_->Close();
     channel_.reset();
