@@ -17,6 +17,7 @@ final class MarqueeVersion implements Comparable<MarqueeVersion> {
     }
 
     static MarqueeVersion parse(String text) {
+        if (text.equals("0.50") || text.equals("v0.50")) text = "0.50.0";
         Matcher match = VERSION.matcher(text);
         if (!match.matches()) return null;
         MarqueeVersion version = new MarqueeVersion(match.group(1), match.group(2));

@@ -125,7 +125,9 @@ final class MarqueeUpdates {
             JSONObject item = releases.getJSONObject(i);
             String tag = item.optString("tag_name");
             MarqueeVersion version = MarqueeVersion.parse(tag);
-            if (item.optBoolean("draft") || version == null || !version.acceptedBy(channel, item.optBoolean("prerelease")) ||
+            boolean prerelease = item.optBoolean("prerelease");
+            boolean publicBeta = tag.equals("v0.50") && prerelease && (channel.equals("beta") || channel.equals("dev"));
+            if (item.optBoolean("draft") || version == null || (!publicBeta && !version.acceptedBy(channel, prerelease)) ||
                 version.compareTo(installed) <= 0 || (best != null && version.compareTo(best.version) <= 0)) continue;
             JSONArray assets = item.optJSONArray("assets");
             String apk = "HDRemixEnhanced-" + (tag.startsWith("v") ? tag : "v" + tag) + "-android-arm64.apk";

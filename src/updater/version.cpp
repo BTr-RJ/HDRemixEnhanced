@@ -137,6 +137,7 @@ std::optional<SemanticVersion> ParseVersion(std::string_view text) {
   if (!text.empty() && (text.front() == 'v' || text.front() == 'V')) {
     text.remove_prefix(1);
   }
+  if (text == "0.50") text = "0.50.0";
   if (text.empty()) {
     return std::nullopt;
   }

@@ -1,0 +1,6 @@
+#pragma once
+
+#include <string_view>
+
+inline constexpr std::string_view kPortDisplayVersion =
+    std::string_view(SSF2T_PORT_VERSION) == "0.50.0" ? "0.50" : SSF2T_PORT_VERSION;

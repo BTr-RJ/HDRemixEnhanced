@@ -50,6 +50,7 @@
 #include "localization/active_language.h"
 #include "localization/ui_text.h"
 #include "local_player_name.h"
+#include "port_display_version.h"
 #include "netplay/packet.h"
 #include "netplay_setting.h"
 #include "online_page.h"
@@ -385,7 +386,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   BugReportContext BugContext() {
     if (!bug_facts_) {
       ReportFacts facts;
-      facts.launcher_version = SSF2T_PORT_VERSION;
+      facts.launcher_version = kPortDisplayVersion;
       facts.guest = game_check_.guest == GuestVersion::kTitleUpdate023 ? online::kGuestTu023 : online::kGuestBase013;
       facts.platform = OnlinePlatformName();
       facts.operating_system = OsDescription();
@@ -567,7 +568,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     c.branding.title = "SUPER STREET FIGHTER II TURBO HD REMIX";
     c.branding.subtitle_segments = {
         {"PC PORT   \xC2\xB7   ", ""},
-        {"v" SSF2T_PORT_VERSION "   \xC2\xB7   ", ""},
+        {std::string(kPortDisplayVersion) + "   \xC2\xB7   ", ""},
         {"BY SAULOB", kAuthorUrl},
     };
     const float art_aspect =
@@ -1175,7 +1176,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     if (ui.ButtonRow("Logs folder", "Open the folder containing session and crash logs", "Open logs folder")) {
       OpenLogsFolder();
     }
-    ui.Info("Port version", SSF2T_PORT_VERSION);
+    ui.Info("Port version", kPortDisplayVersion.data());
     ui.Info("Libraries", "ReXGlue SDK " REXGLUE_VERSION_STRING "   \xC2\xB7   TRG Launcher " SSF2T_TRG_VERSION);
     const std::string game_info = std::string(Tr("Xbox Live Arcade, title 584108A4, game version ")) +
                                   GuestExecutableVersion(game_check_.guest) +
