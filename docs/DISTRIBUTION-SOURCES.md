@@ -11,4 +11,10 @@ HD Remix Enhanced v0.50 uses the GPL-2.0-only license for the port and contains 
 | Linux toolchain | The archive includes `toolchain-packages.tsv`, matching source package names and versions to the installed binaries, and distribution copyright notices. `tools/online-build/package-linux-toolchain.sh` contains the build and archive recipe. |
 | Epic Online Services and Microsoft XAudio2 | Refer to the redistributable terms and the applicable end-user notices. These components have separate terms from the port. |
 
-The project maintains release-specific source preparation alongside the signed artifacts. A dependency index records provenance and helps retrieve source. The complete corresponding source and any required relinking materials are part of the distribution review. [Third-party notices](../packaging/licenses/THIRD-PARTY-LICENSES.txt) · [Linux notices](../packaging/licenses/THIRD-PARTY-LICENSES-LINUX.txt) · [Build instructions](BUILDING.md).
+The v0.50 release draft stages these companion source materials for publication with the signed installable packages:
+
+- `HDRemixEnhanced-v0.50-corresponding-project-source.zip` contains the exact desktop and Android snapshots from the signed manifest, an annotated copy with dated notices, a modified-file index, and patches against SauloB's v0.4.0 tag. It includes both platforms' build scripts and license notices.
+- The ReXGlue corresponding-source archives and runtime relink kits provide patched runtime sources, retained objects, and instructions for replacing FFmpeg and libmspack.
+- `HDRemixEnhanced-v0.50-focal-toolchain-sources.zip` contains the indexed Ubuntu source versions for the distributed Linux toolchain, plus the PRoot and libtalloc sources used by the AppImage.
+
+The exact source snapshots and build instructions describe the player-supplied game and Title Update inputs. Downloads for the compiled packages begin on the [official v0.50 page](https://btr-recomps.com.br/hdremixenhanced/downloads/). [Third-party notices](../packaging/licenses/THIRD-PARTY-LICENSES.txt) · [Linux notices](../packaging/licenses/THIRD-PARTY-LICENSES-LINUX.txt) · [Build instructions](BUILDING.md).

@@ -19,7 +19,7 @@ RecompLauncher SDK support for Windows and Linux. Catalog listing pending.
 
 **Availability**
 
-The source code is available here. The v0.50 installable packages will appear on GitHub Releases when the beta is published.
+The source code is available here. The [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/) shows the status of the v0.50 packages and the terms for their Epic components.
 
 ## How to play
 
