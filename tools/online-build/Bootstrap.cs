@@ -77,7 +77,12 @@ static class EnhancedBootstrap
         string shell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
                                     "WindowsPowerShell", "v1.0", "powershell.exe");
         var args = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-            Quote(Path.Combine(Kit, "build-local.ps1")), "-DataRoot", Quote(data), "-AllowToolInstall" };
+            Quote(Path.Combine(Kit, "build-local.ps1")), "-DataRoot", Quote(data) };
+#if !HEADLESS
+        args.Add("-AllowToolInstall");
+#else
+        args.Add("-ManagedSetup");
+#endif
         if (!String.IsNullOrWhiteSpace(game)) { args.Add("-GamePackage"); args.Add(Quote(game)); }
         if (!String.IsNullOrWhiteSpace(titleUpdate)) { args.Add("-TitleUpdate"); args.Add(Quote(titleUpdate)); }
         var start = new ProcessStartInfo(shell, String.Join(" ", args)) {
