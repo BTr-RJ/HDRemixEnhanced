@@ -84,7 +84,7 @@ $inventory = @(
     if ($EosSdkArchive) {
         $redist = Join-Path $stage 'eos-redist'
         & (Join-Path $PSScriptRoot 'prepare-eos-runtime.ps1') -Destination $redist -SdkArchive $EosSdkArchive | Out-Host
-        foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini','EpicOnlineServicesInstaller.exe') {
+        foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini','EpicOnlineServicesInstaller.exe','xaudio2_9redist.dll') {
             Copy-SourceKitFile (Join-Path $redist $file) "eos/$file"
             [IO.File]::Delete((Join-Path $redist $file))
         }

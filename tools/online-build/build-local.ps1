@@ -206,6 +206,8 @@ try {
         foreach ($file in 'ssf2t-eos-bridge.dll','EOSSDK-Win64-Shipping.dll') {
             Copy-Item -LiteralPath (Join-Path $eos $file) -Destination $bridge.FullName
         }
+        $audio = Join-Path $eos 'xaudio2_9redist.dll'
+        if ([IO.File]::Exists($audio)) { Copy-Item -LiteralPath $audio -Destination $bridge.FullName }
         foreach ($file in 'EOSBootstrapper.exe','EOSBootstrapper.ini') {
             $item = Join-Path $eos $file
             if ([IO.File]::Exists($item)) { Copy-Item -LiteralPath $item -Destination $StageDirectory }

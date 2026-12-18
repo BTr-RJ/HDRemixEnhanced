@@ -17,6 +17,7 @@ function Confirm-EpicInstaller([string]$Path) {
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 $installerName = 'EpicOnlineServicesInstaller.exe'
 $bootstrapperName = 'EOSBootstrapper.exe'
+$audioName = 'xaudio2_9redist.dll'
 $installerPath = Join-Path $destinationPath $installerName
 
 if ($PSCmdlet.ParameterSetName -eq 'Install') {
@@ -49,10 +50,10 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 try {
     $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $SdkArchive).Path)
     try {
-        foreach ($name in @($installerName, $bootstrapperName)) {
-            $entry = $archive.GetEntry("SDK/Tools/$name")
-            if (!$entry) { throw "EOS SDK entry missing: $name" }
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $stage $name))
+        foreach ($path in "SDK/Tools/$installerName", "SDK/Tools/$bootstrapperName", "SDK/Bin/x64/$audioName") {
+            $entry = $archive.GetEntry($path)
+            if (!$entry) { throw "EOS SDK entry missing: $path" }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $stage $entry.Name))
         }
     } finally {
         $archive.Dispose()
@@ -62,12 +63,12 @@ try {
     $iniLines = @('ApplicationPath=ssf2t_hd_remix.exe', 'WorkingDirectory=', 'NoOperation=0', 'WaitForExit=1')
     [IO.File]::WriteAllLines((Join-Path $stage $ini), $iniLines, [Text.Encoding]::ASCII)
     New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
-    foreach ($name in @($installerName, $bootstrapperName, $ini)) {
+    foreach ($name in @($installerName, $bootstrapperName, $audioName, $ini)) {
         Copy-Item -LiteralPath (Join-Path $stage $name) -Destination (Join-Path $destinationPath $name) -Force
     }
     Write-Output 'Official EOS installer, bootstrapper, and game configuration staged.'
 } finally {
-    foreach ($name in @($installerName, $bootstrapperName, 'EOSBootstrapper.ini')) {
+    foreach ($name in @($installerName, $bootstrapperName, $audioName, 'EOSBootstrapper.ini')) {
         $path = Join-Path $stage $name
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path }
     }
