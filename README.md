@@ -45,7 +45,7 @@ Follow the bootstrap prompts on Windows and Linux, or open **Installation** on A
 
 Open **Online**, sign in with Epic, select a connection profile and enter **Multiplayer**. Use the same supported beta protocol on both sides. Player Match is Casual. Ranked records confirmed outcomes with EOS. Tournament has separate FT2 brackets.
 
-Pre-release validation covered crossplay among Windows, Linux and Android in EOS Dev, including direct P2P, Relay, Results, lobby return, Ranked, chat and invitations. It also covered a Tournament lobby pilot and an on-device Android update using controlled HTTPS. The public beta uses a separate EOS Live deployment. An external Epic account sign-in and integrated Live validation are pending before release.
+Pre-release validation covered crossplay among Windows, Linux and Android in EOS Dev, including direct P2P, Relay, Results, lobby return, Ranked, chat and invitations. It also covered a Tournament lobby pilot and an on-device Android update using controlled HTTPS. The public beta uses a separate EOS Live deployment. Epic published the HD Remix Enhanced brand on December 17, 2026. External account sign-in and integrated Live validation are in progress.
 
 Ranked relies on player clients to report results and has no independent anti-cheat or server adjudication. Wider testing during beta includes audible two-way voice, four-player Tournament brackets, Ranked matchmaking across multiple real rooms, physical Steam Deck, more Android phones and additional gamepads. See the [multiplayer guide](docs/MULTIPLAYER.md).
 
@@ -57,6 +57,8 @@ Ranked relies on player clients to report results and has no independent anti-ch
 
 - [Build and release process](docs/BUILDING.md)
 - [FAQ and troubleshooting](docs/FAQ.md)
+- [Project support](https://btr-recomps.com.br/support/)
+- [Signed updates and repair](docs/release.md#updates-source-signature-and-channels)
 - [Changelog](CHANGELOG.md)
 - [Privacy policy](https://btr-recomps.com.br/hdremixenhanced/privacy/)
 

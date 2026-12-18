@@ -30,3 +30,5 @@ Use `SHA256SUMS.txt` and its Ed25519 signature to verify the downloads. The rele
 - The Moto Edge 50 Pro is the Android test reference. Lower-powered phones, more physical controllers and a physical Steam Deck need further testing. Desktop RecompLauncher metadata is included.
 
 Special thanks to **SauloB — SSF2T-HDREMIX-RECOMPILED 0.4.0** and **irregularthanis — GGPO-NEXT 1.0**. [Credits and project links](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/CREDITS.md)
+
+[Project website](https://btr-recomps.com.br/hdremixenhanced/) · [Support](https://btr-recomps.com.br/support/) · [Privacy policy](https://btr-recomps.com.br/hdremixenhanced/privacy/)
