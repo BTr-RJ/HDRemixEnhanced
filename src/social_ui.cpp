@@ -919,7 +919,8 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     }
 
     const float button_height = ImGui::GetFrameHeight() * 1.6f;
-    ImGui::SetNextWindowPos(ImVec2(button_height * 0.15f, io.DisplaySize.y * 0.14f), ImGuiCond_Always);
+    const float top = in_fight ? io.DisplaySize.y * 0.14f : io.DisplaySize.y * 0.09f;
+    ImGui::SetNextWindowPos(ImVec2(button_height * 0.15f, top), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.85f);
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.07f, 0.11f, 0.16f, 0.95f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.29f, 0.44f, 1.0f));
