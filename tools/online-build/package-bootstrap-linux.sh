@@ -164,7 +164,8 @@ manifest['prepare'].update(program=['AppRun'], args=[
     '--prepare', '--install={data}', '--game={input:game}', '--title-update={input:update}',
 ])
 manifest['prepare']['done'].append('{data}/runtime/' + version + '.ready')
-manifest['start'].update(program=['AppRun'], args=['--play', '--install={data}'])
+args = [] if (kit / 'usr/bin/HDRemixEnhanced').is_file() else ['--play', '--install={data}']
+manifest['start'].update(program=['AppRun'], args=args)
 (kit / 'recomplauncher.json').write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
 
 for path in kit.rglob('*'):

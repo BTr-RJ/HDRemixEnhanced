@@ -174,12 +174,17 @@ $app = Join-Path $stage $entry
 if ($LASTEXITCODE) { throw 'The desktop setup front end could not be built.' }
 
 # This manifest applies to the Windows source kit; the existing binary ZIP/AppImage manifest stays unchanged.
-$launcher = Get-Content -Raw -LiteralPath (Join-Path $root 'recomplauncher.json') | ConvertFrom-Json
+$launcher = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'recomplauncher.json') | ConvertFrom-Json
 $launcher.prepare.program = @($entry)
 $launcher.prepare.args = @('--prepare','--install={data}','--game={input:game}','--title-update={input:update}')
 $launcher.prepare.done += "{data}/runtime/$version.ready"
-$launcher.start.program = @($entry)
-$launcher.start.args = @('--play','--install={data}')
+if ($MarqueeDirectory) {
+    $launcher.start.program = @('HDRemixEnhanced.exe')
+    $launcher.start.args = @()
+} else {
+    $launcher.start.program = @($entry)
+    $launcher.start.args = @('--play','--install={data}')
+}
 [IO.File]::WriteAllText((Join-Path $stage 'recomplauncher.json'), ($launcher | ConvertTo-Json -Depth 20), $utf8)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)

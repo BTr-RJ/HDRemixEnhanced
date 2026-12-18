@@ -26,10 +26,22 @@ std::filesystem::path InstallDirectory() {
 #ifdef _WIN32
   wchar_t* value = nullptr;
   size_t length = 0;
+  if (ManagedByRecompLauncher()) {
+    if (_wdupenv_s(&value, &length, L"RECOMPLAUNCHER_DATA") != 0 || !value) return {};
+    std::unique_ptr<wchar_t, decltype(&std::free)> managed(value, &std::free);
+    const std::filesystem::path data(managed.get());
+    return data.is_absolute() && data.has_relative_path() ? data : std::filesystem::path{};
+  }
   if (_wdupenv_s(&value, &length, L"LOCALAPPDATA") != 0 || !value) return {};
   std::unique_ptr<wchar_t, decltype(&std::free)> app_data(value, &std::free);
   return length > 1 ? std::filesystem::path(app_data.get()) / L"BTr-RJ/HDRemixEnhanced" : std::filesystem::path{};
 #else
+  if (ManagedByRecompLauncher()) {
+    const char* managed = std::getenv("RECOMPLAUNCHER_DATA");
+    if (!managed) return {};
+    const std::filesystem::path data(managed);
+    return data.is_absolute() && data.has_relative_path() ? data : std::filesystem::path{};
+  }
   const char* data = std::getenv("XDG_DATA_HOME");
   if (data && std::filesystem::path(data).is_absolute()) return std::filesystem::path(data) / "btr-rj/hdremixenhanced";
   const char* home = std::getenv("HOME");
