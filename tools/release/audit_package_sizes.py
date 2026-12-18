@@ -18,7 +18,7 @@ SDK_VARIANT = re.compile(
 )
 
 
-def component(path):
+def component(path, paths=()):
     name = path.rsplit("/", 1)[-1]
     if name.lower().endswith((".pdb", ".debug", ".dwp")) or "/debug/" in path:
         return "símbolos de depuração"
@@ -32,7 +32,11 @@ def component(path):
         return "GGPO-Next"
     if "/tools/rexglue/" in "/" + path:
         if SDK_VARIANT.fullmatch(name) or re.search(r"targets-(debug|relwithdebinfo)\.cmake$", name, re.I):
-            return "ReXGlue: configurações extras do Windows"
+            return "ReXGlue: variantes de desenvolvimento"
+        if "/linux-amd64/lib/" in path:
+            variant = re.fullmatch(r"(.*?)(rd|d)\.(a|so)", path)
+            if variant and variant[1] + "." + variant[3] in paths:
+                return "ReXGlue: variantes de desenvolvimento"
         if name in ("rexglue", "rexglue.exe"):
             return "ReXGlue: gerador"
         if name.endswith((".dll", ".so")):
@@ -116,11 +120,15 @@ def squashfs_rows(package, unsquashfs):
         raise ValueError(f"Superbloco SquashFS inválido: {package}")
     command = [str(unsquashfs), "-lln", "-offset", str(offset), package.resolve().as_posix()]
     output = subprocess.check_output(command, text=True, encoding="utf-8")
+    entries = []
     for line in output.splitlines():
         match = re.match(r"^-\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+squashfs-root/(.+)$", line)
         if match:
             size, path = match.groups()
-            yield path, int(size), None, component(path)
+            entries.append((path, int(size)))
+    paths = {path for path, _ in entries}
+    for path, size in entries:
+        yield path, size, None, component(path, paths)
 
 
 def inventory(package, unsquashfs):
