@@ -642,6 +642,16 @@ bool UpdateController::BeginInstall() {
     Fail(error, RetryKind::kInstall, false);
     return false;
   }
+  if (!config_.runtime_version_file.empty() && release_) {
+    auto pending = config_.runtime_version_file;
+    pending += ".update-" + std::to_string(CurrentProcessId());
+    std::ofstream version_file(pending, std::ios::binary | std::ios::trunc);
+    version_file << release_->version.ToString() << '\n';
+    version_file.close();
+    std::error_code marker_error;
+    if (version_file) std::filesystem::rename(pending, config_.runtime_version_file, marker_error);
+    if (!version_file || marker_error) Log(config_, "Could not record the installed runtime version.");
+  }
   Log(config_, "Updated AppImage started");
   return true;
 }

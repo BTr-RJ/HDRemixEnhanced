@@ -248,7 +248,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     launcher_ = std::make_unique<trg::Launcher>(MakeConfig());
     if (cb_.prepare_runtime && !playable_) launcher_->GoToPage(int(LauncherPage::kInstallation));
     updater_ = std::make_unique<trg::update::UpdateController>(
-        cb_.prepare_runtime ? trg::update::UpdateConfig{} : MakeUpdateConfig(PortFolder()));
+        cb_.runtime_update_config ? cb_.runtime_update_config() : MakeUpdateConfig(PortFolder()));
     auto_update_ = settings_.Get("ssf2t_auto_update", "true") != "false";
     if (auto_update_) updater_->StartCheck();
     if (WindowFullscreen()) {
@@ -401,7 +401,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       updater_->Poll();
       // Automatic updates download what the startup check found once; installing still waits for the player.
       const trg::update::UpdateSnapshot& update = updater_->snapshot();
-      if (auto_update_ && !auto_download_started_ && update.state == trg::update::UpdateState::kAvailable &&
+      if (!InstallBusy() && auto_update_ && !auto_download_started_ && update.state == trg::update::UpdateState::kAvailable &&
           update.install_supported) {
         auto_download_started_ = true;
         updater_->StartDownload();
@@ -898,6 +898,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   }
 
   void StartInstall(GameInstallSources sources, std::optional<InstallKind> legacy = std::nullopt) {
+    if (cb_.prepare_runtime && updater_->Busy()) {
+      launcher_->SetStatus("Wait for the current install to finish.", 5.0);
+      return;
+    }
     install_failure_.clear();
     install_failure_text_.clear();
     achievements_.reset();
@@ -967,6 +971,11 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       SetGameFiles(CheckAndLogGameFiles(paths_.game_dir));
       if (state == trg::Task::State::kDone && playable_) {
         install_sources_ = {};
+        if (cb_.runtime_update_config) {
+          updater_ = std::make_unique<trg::update::UpdateController>(cb_.runtime_update_config());
+          auto_download_started_ = false;
+          if (auto_update_) updater_->StartCheck();
+        }
         launcher_->SetStatus("Press Play to start the game.", 6.0);
       } else if (state != trg::Task::State::kCancelled && !error.empty()) {
         install_failure_ = "Installation failed";
@@ -1528,6 +1537,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       ui.Help("This version changes online play: you meet online only players on the same version.");
     }
     if (!updater_->Configured()) return;
+    if (InstallBusy()) return;
     if (update.state == UpdateState::kReadyToRestart) {
       if (ui.AccentButton("RESTART TO UPDATE", ImVec2(0, 0))) HandleUpdateAction(UpdateUiAction::kRestart);
     } else if (update.state == UpdateState::kAvailable && update.install_supported) {
@@ -1558,7 +1568,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       ui.Info("Installation", IntegrityText(integrity_).c_str());
     }
     if (updater_ && updater_->Configured() && updater_->snapshot().install_supported) {
-      ImGui::BeginDisabled(updater_->Busy() || updater_->snapshot().state == trg::update::UpdateState::kReadyToRestart);
+      ImGui::BeginDisabled(InstallBusy() || updater_->Busy() ||
+                           updater_->snapshot().state == trg::update::UpdateState::kReadyToRestart);
       if (ui.ButtonRow("Repair installation", "Downloads this version again and replaces the port's files. Saves, "
                        "settings, the Epic sign-in and the game files are kept.", "Repair")) {
         updater_->StartRepair();

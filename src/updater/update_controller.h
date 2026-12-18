@@ -52,6 +52,7 @@ struct UpdateConfig {
   std::filesystem::path install_dir;
   std::filesystem::path appimage_path;
   std::filesystem::path local_build_data;  // Windows source-kit installations only
+  std::filesystem::path runtime_version_file;  // Linux local AppImage version, read by the standalone Marquee
   std::filesystem::path restart_executable;
   std::vector<std::string> restart_arguments;
   std::vector<std::string> required_staged_files;

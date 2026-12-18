@@ -5,6 +5,7 @@
 #include <string>
 
 #include "game_files.h"
+#include "updater/update_controller.h"
 #include "user_data.h"
 
 struct ImFont;
@@ -43,6 +44,7 @@ struct LauncherCallbacks {
   std::function<std::string(const GameInstallSources&, trg::Task&)> prepare_runtime;
   std::function<bool()> runtime_ready;
   std::function<bool()> launch_runtime;
+  std::function<trg::update::UpdateConfig()> runtime_update_config;
 };
 
 // `density` is the window's display scale, so text is rasterized for its real pixel size.

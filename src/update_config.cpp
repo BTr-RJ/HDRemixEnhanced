@@ -61,12 +61,13 @@ std::optional<std::string> TestVariable(const char* name) {
   return Environment(name);
 }
 
-void ReadLocalKitVersion(const std::filesystem::path& marker_path, std::string& current_version) {
+void ReadLocalKitVersion(const std::filesystem::path& marker_path, std::string& current_version,
+                         bool match_running_version = true) {
   std::ifstream marker(marker_path);
   std::string kit_version;
   if (std::getline(marker, kit_version)) {
     const auto version = trg::update::ParseVersion(kit_version);
-    if (version && version->CoreString() == SSF2T_PORT_VERSION) {
+    if (version && (!match_running_version || version->CoreString() == SSF2T_PORT_VERSION)) {
       current_version = version->ToString();
     }
   }
@@ -81,7 +82,8 @@ bool ManagedByRecompLauncher() {
   return value && *value == "1";
 }
 
-trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_dir) {
+trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_dir,
+                                           const std::filesystem::path& installed_program) {
   using trg::update::SemanticVersion;
   using trg::update::UpdatePackageKind;
 
@@ -109,7 +111,7 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
   if (!ManagedByRecompLauncher() && runtime_dir.filename() == "runtime" &&
       std::filesystem::is_regular_file(local_build_marker, ec)) {
     config.local_build_data = runtime_dir.parent_path();
-    ReadLocalKitVersion(local_build_marker, config.current_version);
+    ReadLocalKitVersion(local_build_marker, config.current_version, installed_program.empty());
   }
   const bool local_build = !config.local_build_data.empty();
   config.package_kind = UpdatePackageKind::kZip;
@@ -132,7 +134,19 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
 #else
   config.package_kind = UpdatePackageKind::kAppImage;
   std::filesystem::path appimage;
-  if (trg::update::HasOriginalAppImage(appimage)) {
+  if (!installed_program.empty() && installed_program.filename() == "HDRemixEnhanced.AppImage" &&
+      installed_program.parent_path().filename() == "runtime" && !ManagedByRecompLauncher()) {
+    config.appimage_path = installed_program;
+    config.restart_executable = installed_program;
+    config.local_build_data = installed_program.parent_path().parent_path();
+    config.runtime_version_file = installed_program.parent_path() / "active-version";
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(installed_program.parent_path() / "0.50.0.ready", ec)) {
+      config.current_version = "0.50.0";
+    }
+    ReadLocalKitVersion(config.runtime_version_file, config.current_version, false);
+    config.install_supported = true;
+  } else if (trg::update::HasOriginalAppImage(appimage)) {
     config.appimage_path = appimage;
     config.restart_executable = appimage;
     config.install_supported = true;
@@ -144,6 +158,7 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
       const auto marker = PathFromUtf8(*mount) / "hdremix-local-build";
       if (std::filesystem::is_regular_file(marker, ec)) {
         config.local_build_data = runtime.parent_path();
+        config.runtime_version_file = runtime / "active-version";
         ReadLocalKitVersion(marker, config.current_version);
       }
     }

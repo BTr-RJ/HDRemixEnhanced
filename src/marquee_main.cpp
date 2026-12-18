@@ -16,6 +16,7 @@
 #include "launcher.h"
 #include "platform.h"
 #include "settings.h"
+#include "update_config.h"
 #include "updater/update_platform.h"
 
 namespace ssf2t {
@@ -154,6 +155,14 @@ class MarqueeApp final : public rex::ReXApp {
       return std::string{};
     };
     callbacks.launch_runtime = [this] { return Play(); };
+    callbacks.runtime_update_config = [this] {
+      const auto runtime = InstalledProgram(data_);
+      if (runtime.empty()) return trg::update::UpdateConfig{};
+      auto config = MakeUpdateConfig(runtime.parent_path(), runtime);
+      config.restart_arguments = {"--game_data_root=" + Utf8(data_ / "game"),
+                                  "--user_data_root=" + Utf8(data_ / "user")};
+      return config;
+    };
     callbacks.window_handle = [this] { return window()->GetNativeWindowHandle(); };
     callbacks.window_fullscreen = [this] { return window()->IsFullscreen(); };
     callbacks.set_window_fullscreen = [this](bool fullscreen) { window()->SetFullscreen(fullscreen); };

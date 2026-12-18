@@ -141,6 +141,8 @@ else
     mv -Tf -- "$data/runtime/.previous.AppImage.new" "$data/runtime/previous.AppImage"
   fi
   mv -Tf -- "$target" "$active"
+  printf '%s\n' "$version" > "$data/runtime/.active-version.new"
+  mv -Tf -- "$data/runtime/.active-version.new" "$data/runtime/active-version"
   printf '%s\n' "$version" > "$data/runtime/.ready.new"
   mv -Tf -- "$data/runtime/.ready.new" "$data/runtime/$version.ready"
 fi

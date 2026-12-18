@@ -4,7 +4,8 @@ param(
     [string]$TitleUpdate,
     [string]$StageDirectory,
     [string]$ExpectedVersion,
-    [switch]$AllowToolInstall
+    [switch]$AllowToolInstall,
+    [switch]$ManagedSetup
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -118,7 +119,7 @@ if ($catalog.format -ne 1 -or
     ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
 $coreVersion = $Matches.core
 $updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
-if ($catalog.version -eq '0.50.0') { $updateChannel = 'beta' }
+if ($catalog.version -in '0.50.0','0.51.0') { $updateChannel = 'beta' }
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
@@ -215,7 +216,7 @@ try {
             if ([IO.File]::Exists($item)) { Copy-Item -LiteralPath $item -Destination $StageDirectory }
         }
     }
-    if ($eosChannel -eq 'live' -and $install) {
+    if ($eosChannel -eq 'live' -and $install -and !$ManagedSetup) {
         $client = Get-Content -LiteralPath $liveClient -Raw | ConvertFrom-Json
         $stamp = Join-Path $DataRoot "eos-redist-$($client.ProductId).ready"
         if (![IO.File]::Exists($stamp)) {
