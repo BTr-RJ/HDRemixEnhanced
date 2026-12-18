@@ -123,21 +123,23 @@ final class AndroidGameOptions {
 
     void appendGraphicsArguments(List<String> args) {
         int profile = choice("profile", BALANCED, PROFILES);
+        // MAILBOX can leave the menu showing stale frames on the Edge 50 Pro
+        // while the game continues running. Keep the preset swapchains in FIFO.
+        // Custom still lets the player explicitly select Automatic.
+        if (profile != CUSTOM || choice("present", 0, PRESENT_LABELS) == 1) {
+            args.add("--vulkan_allow_present_mode_immediate=false");
+            args.add("--vulkan_allow_present_mode_mailbox=false");
+            args.add("--vulkan_allow_present_mode_fifo_relaxed=false");
+        }
         // Preserve the player's existing TOML values in the default profile.
         if (profile == BALANCED) return;
         int scale = profile == 0 ? 0 : profile == 1 ? 1 : profile == 3 ? 3 :
             choice("scale", 1, SCALE_LABELS);
         int filter = profile == CUSTOM ? choice("filter", 1, FILTER_LABELS) : profile == 3 ? 3 : 1;
         int effect = profile == CUSTOM ? choice("effect", 0, EFFECT_LABELS) : 0;
-        boolean fifo = profile == CUSTOM ? choice("present", 0, PRESENT_LABELS) == 1 : profile == 0;
         args.add("--ssf2t_internal_render_scale=" + SCALES[scale]);
         args.add("--anisotropic_override=" + FILTERS[filter]);
         args.add("--swap_post_effect=" + EFFECTS[effect]);
-        if (fifo) {
-            args.add("--vulkan_allow_present_mode_immediate=false");
-            args.add("--vulkan_allow_present_mode_mailbox=false");
-            args.add("--vulkan_allow_present_mode_fifo_relaxed=false");
-        }
     }
 
     void show(Context context, Runnable updated) {
