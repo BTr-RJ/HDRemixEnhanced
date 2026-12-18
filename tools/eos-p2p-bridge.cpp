@@ -2135,8 +2135,7 @@ class EosBridge {
     return PublishMemberAttribute("name", name, "publish EOS display name");
   }
 
-  bool PublishSecret() {
-    const std::string value = std::to_string(secret_supports_) + "/" + std::to_string(secret_enabled_);
+  bool PublishSecret(const std::string& value) {
     if (!PublishMemberAttribute("secret", value, "publish EOS secret characters")) return false;
     secret_published_ = value;
     return true;
@@ -2169,25 +2168,34 @@ class EosBridge {
       secret_lobby_ = lobby_id_;
       secret_published_.clear();
       secret_peer_.clear();
+      secret_effective_ = -1;
       secret_next_ = {};
     }
     const auto now = std::chrono::steady_clock::now();
     if (lobby_id_.empty() || !secret_known_ || now < secret_next_) return true;
     secret_next_ = now + 400ms;
-    if (secret_published_ != std::to_string(secret_supports_) + "/" + std::to_string(secret_enabled_) && !PublishSecret()) {
+    const int enabled_here = menu_ranked_ ? 0 : secret_enabled_;
+    const std::string value = std::to_string(secret_supports_) + "/" + std::to_string(enabled_here);
+    if (secret_published_ != value && !PublishSecret(value)) {
       log_ << "secret_publish=failed\n" << std::flush;
       return !failed_;
     }
-    if (!remote_) return true;
+    if (!remote_ || peer_gone_) {
+      secret_peer_.clear();
+      secret_effective_ = -1;
+      return true;
+    }
     const std::string peer = ReadPeerSecret();
     int supports = 0, enabled = 0;
     char slash = 0;
     std::istringstream parse(peer);
-    if (peer == secret_peer_ || !(parse >> supports >> slash >> enabled) || slash != '/') return true;
-    secret_peer_ = peer;
+    if (!(parse >> supports >> slash >> enabled) || slash != '/') return true;
     supports &= 7;
     enabled &= supports;
-    const int effective = secret_supports_ & secret_enabled_ & supports & enabled;
+    const int effective = secret_supports_ & enabled_here & enabled;
+    if (peer == secret_peer_ && effective == secret_effective_) return true;
+    secret_peer_ = peer;
+    secret_effective_ = effective;
     log_ << "secret_peer=" << peer << " effective=" << effective << '\n' << std::flush;
     return MenuEvent(mailbox, "{\"ev\":\"match.secret\",\"match\":\"" + GuestSessionId(lobby_id_) + "\",\"secret\":{\"peer\":{\"supports\":" +
                                   SecretSetJson(supports) + ",\"enabled\":" + SecretSetJson(enabled) + "},\"effective\":" +
@@ -3176,6 +3184,7 @@ class EosBridge {
   social::Privacy social_privacy_ = social::Privacy::kFull;
   unsigned menu_mode_received_ = 1, menu_board_asked_ = 1, menu_board_sent_ = 1;
   int secret_supports_ = 0, secret_enabled_ = 0;
+  int secret_effective_ = -1;
   bool secret_known_ = false;
   std::string secret_lobby_, secret_published_, secret_peer_;
   std::chrono::steady_clock::time_point secret_next_{};

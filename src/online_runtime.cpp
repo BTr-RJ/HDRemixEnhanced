@@ -63,6 +63,15 @@ constexpr int kLockAttempts = 12;
 constexpr auto kLockRetry = std::chrono::milliseconds(250);
 constexpr double kBindRetrySeconds = 5.0;
 
+std::string SecretSetText(const trg::update::json::Value* set) {
+  const auto flag = [set](const char* key) {
+    const auto* value = set ? set->Find(key) : nullptr;
+    return value && value->IsBool() && value->AsBool() ? "true" : "false";
+  };
+  return std::string("{\"akuma\":") + flag("akuma") + ",\"evil_ryu\":" + flag("evil_ryu") +
+         ",\"violent_ken\":" + flag("violent_ken") + "}";
+}
+
 class EosMenuChannel final : public online::LobbyChannel {
  public:
   explicit EosMenuChannel(const std::filesystem::path& directory) : mailbox_(directory) {}
@@ -91,8 +100,12 @@ class EosMenuChannel final : public online::LobbyChannel {
     const auto* op = request ? request->Find("op") : nullptr;
     const auto* seq = request ? request->Find("seq") : nullptr;
     if (op && op->AsString() == "hello" && seq && seq->AsInt64()) {
-      // The sidecar has already signed in with Dev Auth. The legacy service identity must not leave the game.
-      write_failed_ = !mailbox_.Send("request", "{\"op\":\"hello\",\"seq\":" + std::to_string(*seq->AsInt64()) + "}", sent_);
+      // EOS supplies the identity. Forward only the fighter capabilities needed by the room.
+      const auto* secret = request->Find("secret");
+      write_failed_ = !mailbox_.Send(
+          "request", "{\"op\":\"hello\",\"seq\":" + std::to_string(*seq->AsInt64()) +
+                         ",\"secret\":{\"supports\":" + SecretSetText(secret ? secret->Find("supports") : nullptr) +
+                         ",\"enabled\":" + SecretSetText(secret ? secret->Find("enabled") : nullptr) + "}}", sent_);
     } else {
       write_failed_ = !mailbox_.Send("request", text, sent_);
     }
