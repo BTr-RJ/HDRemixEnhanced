@@ -77,6 +77,7 @@ Ranked relies on player clients to report results and has no independent anti-ch
 - [Project support](https://btr-recomps.com.br/support/)
 - [Signed updates and repair](docs/release.md#updates-source-signature-and-channels)
 - [Changelog](CHANGELOG.md)
+- [v0.50 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.50.md)
 - [Epic Materials end user terms](docs/EOS-END-USER-TERMS.md)
 - [Privacy policy](https://btr-recomps.com.br/hdremixenhanced/privacy/)
 
