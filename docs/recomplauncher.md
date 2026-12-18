@@ -39,6 +39,10 @@ Not declared, on purpose:
 
 ## Which manager owns the installation
 
+In v0.51, RecompLauncher starts Marquee directly and provides its persistent directory through
+`RECOMPLAUNCHER_DATA`. Setup and play use the same directory, including both language settings.
+Windows keeps the preparation helper windowless. Linux checks the Focal cache or downloads the pinned archive during setup.
+
 RecompLauncher starts every game with `RECOMPLAUNCHER=1`, and its SDK asks games never to update themselves then.
 With it set, the port's own updater checks nowhere (`ManagedByRecompLauncher()` in `src/update_config.cpp`) and the
 About page says that RecompLauncher installs the updates. Without it, the port's signed updater runs as described in
@@ -50,4 +54,5 @@ The Linux AppImage's `AppRun` works from an unpacked folder and passes the manag
 
 The Windows launcher uses the same entry point for setup and play. It starts the built game as a child process. The RecompLauncher client's session tracking and stop behavior still need a check against the public build.
 
-After the repository and v0.50 prerelease are public, use RecompLauncher's Developer tools to confirm asset selection, Easy Setup, managed updates, preservation of user data, and same-device Epic sign-in. The beta channel and catalog entry are enabled by RecompLauncher after review. [Submit the project](https://recomplauncher.com/submit?platform=pc) after public release. The official catalog listing is confirmed separately.
+The [HD Remix Enhanced catalog entry](https://recomplauncher.com/game/hdremixenhanced) lists the public v0.50.
+Managed updates and the v0.51 Marquee launch path require validation against the candidate.

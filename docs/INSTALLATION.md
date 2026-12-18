@@ -2,7 +2,7 @@
 
 Bring your own original Xbox Live Arcade game package for Title ID `584108A4` and Title Update #1 for the same title (TU023, game version 0.0.2.3). Keep both packages available for repair. Play becomes available after the installer verifies the originals.
 
-The public v0.50 release uses the bootstrap described below. In the v0.51 development packages, Windows opens Marquee through **HDRemixEnhanced.exe**, and Linux opens Marquee through the AppImage. In **Installation**, select your XBLA file and TU023, choose **Install**, and stay in Marquee while it prepares the game. The page shows progress and offers cancellation. To inspect technical output, choose **Open logs folder**.
+The public v0.50 release uses the bootstrap described below. Open **HDRemixEnhanced.exe** on Windows or run the AppImage on Linux to start Marquee in v0.51. In **Installation**, select your XBLA file and TU023 and choose **Install**. Marquee shows the current step, measured download and build progress, and a **Cancel** button. Reopen **Installation** to resume or repair. Choose **Open logs folder** to inspect technical output.
 
 | Platform | Requirements |
 | --- | --- |
@@ -12,11 +12,19 @@ The public v0.50 release uses the bootstrap described below. In the v0.51 develo
 
 ## Windows
 
+In v0.51, Marquee checks for a compatible Epic Online Services installation. When required, it downloads and verifies the signed Epic installer and opens the Windows confirmation for installation. The official overlay opens with **Shift+F3** after sign-in.
+
+For v0.50:
+
 1. Extract the complete Windows bootstrap ZIP to a writable folder.
 2. Open **HDRemixEnhanced-bootstrap.exe**. Select your XBLA package, TU023 and an installation folder.
 3. Install and allow the Windows prerequisites the setup requests. When the local build finishes, use **Play**. The official Epic overlay uses the Epic Online Services redistributable and opens with **Shift+F3** after sign-in.
 
 ## Linux
+
+In v0.51, start with the AppImage. Marquee verifies and reuses the cached Focal toolchain or downloads the required archive during setup. The cache is shared with later installs and repairs in the same data directory.
+
+For v0.50:
 
 1. Keep the matching toolchain archive next to the AppImage for a local package set. Enable execution for the AppImage in your file manager.
 2. Open the AppImage, select the two packages and a writable installation folder, then install. Open the built game from the bootstrap.
