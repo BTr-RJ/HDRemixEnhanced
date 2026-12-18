@@ -88,6 +88,11 @@ final class MarqueeUpdates {
         }
     }
 
+    String installedDisplayVersion() {
+        String version = installedVersion();
+        return version.equals("0.51.0") ? "0.51" : version;
+    }
+
     void check() {
         if (!configured() || busy || blocksPlay()) return;
         busy = true;

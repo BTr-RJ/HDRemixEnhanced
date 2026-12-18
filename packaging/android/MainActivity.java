@@ -89,14 +89,20 @@ public final class MainActivity extends SDLActivity {
     private void configureMarqueeGame() {
         if (new File(getFilesDir(), "dev-args.txt").isFile()) return;
         android.content.SharedPreferences prefs = AndroidOnline.choices(this);
+        java.util.Map<String, ?> saved = prefs.getAll();
         try {
             for (String[] entry : new String[][]{
                 {MarqueeActivity.GAME_LANGUAGE, "SSF2T_ANDROID_LANG"},
                 {"audio_mute", "SSF2T_ANDROID_MUTE"},
+                {"skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
+                {"enable_akuma", "SSF2T_ANDROID_AKUMA"},
+                {"akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
+                {"cpu_palette", "SSF2T_ANDROID_CPU_PALETTE"},
+                {"frame_counter", "SSF2T_ANDROID_FRAME_COUNTER"},
                 {"infinite_time", "SSF2T_ANDROID_TIME"},
                 {"ultra", "SSF2T_ANDROID_ULTRA"},
                 {"show_ping", "SSF2T_ANDROID_PING"}}) {
-                Object value = prefs.getAll().get(entry[0]);
+                Object value = saved.get(entry[0]);
                 if (value == null) android.system.Os.unsetenv(entry[1]);
                 else android.system.Os.setenv(entry[1], value.toString(), true);
             }

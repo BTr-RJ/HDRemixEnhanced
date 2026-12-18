@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
@@ -92,6 +93,7 @@ public final class MarqueeActivity extends Activity {
         buildShell();
         drawPage(false);
         checkGame();
+        loadHeaderArt();
         if (preferences.getBoolean("automatic_updates", true) && updates.configured()) updates.check();
     }
 
@@ -139,11 +141,6 @@ public final class MarqueeActivity extends Activity {
         root.addView(header, rowParams(-1, dp(88)));
         headerArt = new ImageView(this);
         headerArt.setScaleType(ImageView.ScaleType.FIT_END);
-        try (InputStream input = getAssets().open("marquee-header.png")) {
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = 2;
-            headerArt.setImageBitmap(BitmapFactory.decodeStream(input, null, options));
-        } catch (IOException ignored) {}
         header.addView(headerArt, new FrameLayout.LayoutParams(-1, -1, Gravity.END));
         LinearLayout wordmark = column();
         wordmark.setGravity(Gravity.CENTER_VERTICAL);
@@ -174,6 +171,23 @@ public final class MarqueeActivity extends Activity {
         root.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         configureBars();
+    }
+
+    private void loadHeaderArt() {
+        io.execute(() -> {
+            final Bitmap image;
+            try (InputStream input = getAssets().open("marquee-header.png")) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = 2;
+                image = BitmapFactory.decodeStream(input, null, options);
+            } catch (IOException ignored) {
+                return;
+            }
+            if (image == null) return;
+            runOnUiThread(() -> {
+                if (!isDestroyed()) headerArt.setImageBitmap(image);
+            });
+        });
     }
 
     private void drawPage(boolean focus) {
@@ -219,8 +233,17 @@ public final class MarqueeActivity extends Activity {
                 break;
             case AUDIO: showAudio(); break;
             case ENHANCED:
-                toggle(card(content, "Gameplay"), "Infinite Time", "infinite_time", false);
-                toggle(card(content, "Characters"), "Enable Ultra fighters", "ultra", false);
+                LinearLayout gameplay = card(content, "Gameplay");
+                toggle(gameplay, "Skip intro", "skip_intro", false);
+                toggle(gameplay, "Frame counter", "frame_counter", false);
+                toggle(gameplay, "Infinite Time", "infinite_time", false);
+                choose(gameplay, "CPU opponent colors",
+                    new String[]{"HD Remix Default", "Classic SFII Colors", "Random Colors"},
+                    new String[]{"remix", "classic", "random"}, "cpu_palette", "remix", false);
+                LinearLayout characters = card(content, "Characters");
+                toggle(characters, "Enable Akuma", "enable_akuma", false);
+                toggle(characters, "Akuma bug fixes", "akuma_bug_fixes", false);
+                toggle(characters, "Enable Ultra fighters", "ultra", false);
                 break;
             case INSTALLATION: showInstallation(); break;
             case UPDATES: showUpdates(); break;
@@ -317,7 +340,7 @@ public final class MarqueeActivity extends Activity {
 
     private void showUpdates() {
         LinearLayout update = card(content, "Version status");
-        body(update, tr("Installed version") + " · " + updates.installedVersion());
+        body(update, tr("Installed version") + " · " + updates.installedDisplayVersion());
         body(update, updateStatus.isEmpty() ? tr(updates.configured() ? "Ready to check for updates" :
             "No signed Android update channel configured.") : tr(updateStatus));
         if (updates.available()) {
