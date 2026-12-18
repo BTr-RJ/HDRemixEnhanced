@@ -72,10 +72,12 @@ class Task {
     total_ = total;
   }
   void SetLabel(std::string label);
+  void SetDetail(std::string detail);
 
   // 0..1, or negative while the total is unknown.
   float fraction() const;
   std::string label() const;
+  std::string detail() const;
 
   // After the job ends: returns its final state once, joins the thread and
   // resets to kIdle. Returns kIdle while running or when there was no job.
@@ -87,7 +89,7 @@ class Task {
   std::atomic<bool> cancel_{false};
   std::atomic<long long> done_{0}, total_{0};
   mutable std::mutex mu_;
-  std::string label_, error_;
+  std::string label_, detail_, error_;
 };
 
 // Copies a file on a Task, through `<to>.part`, reporting progress. For "copy

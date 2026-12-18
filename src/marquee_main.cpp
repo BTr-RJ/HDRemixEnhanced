@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <format>
+#include <sstream>
 #include <string_view>
 
 #include <rex/filesystem.h>
@@ -51,12 +53,28 @@ std::filesystem::path InstalledProgram(const std::filesystem::path& data) {
 }
 
 void DisplayBuildOutput(trg::Task& task, std::string_view line) {
-  if (line.starts_with("progress ")) {
+  if (line.starts_with("download ")) {
+    long long done = 0, total = 0, rate = 0;
+    std::istringstream fields(std::string(line.substr(9)));
+    if (!(fields >> done >> total >> rate) || done < 0 || (total > 0 && done > total) || rate < 0) return;
+    const auto mib = [](long long value) { return double(value) / (1024 * 1024); };
+    std::string detail = std::format("{:.1f}", mib(done));
+    if (total > 0) detail += std::format(" / {:.1f}", mib(total));
+    detail += std::format(" MiB · {:.1f} MiB/s", mib(rate));
+    if (total > done && rate > 0) {
+      const auto eta = (total - done) / rate;
+      detail += std::format(" · ~{}:{:02}", eta / 60, eta % 60);
+    }
+    task.SetLabel("Downloading installation files");
+    task.SetDetail(std::move(detail));
+    task.Progress(done, total);
+  } else if (line.starts_with("progress ")) {
     const auto separator = line.find(' ', 9);
     if (separator != std::string_view::npos) {
       // Phase announcements have no measurable total. Ninja supplies counts
       // separately, so displaying a phase does not invent a percentage.
       task.SetLabel(std::string(line.substr(separator + 1)));
+      task.SetDetail({});
       if (!line.substr(separator + 1).starts_with("Compiling")) task.Progress(0, 0);
     }
   } else if (line.starts_with("[")) {

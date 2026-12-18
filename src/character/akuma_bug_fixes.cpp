@@ -16,6 +16,8 @@ REX_EXTERN(tu023_sub_821C5110);
 
 namespace ssf2t::character {
 
+REXCVAR_DECLARE(bool, ssf2t_akuma_bug_fixes);
+
 namespace {
 
 constexpr uint32_t kFighterState = 3;

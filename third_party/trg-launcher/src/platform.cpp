@@ -297,6 +297,7 @@ bool Task::Start(std::string label, Job job) {
   {
     std::lock_guard<std::mutex> lock(mu_);
     label_ = std::move(label);
+    detail_.clear();
     error_.clear();
   }
   cancel_ = false;
@@ -324,6 +325,16 @@ bool Task::Start(std::string label, Job job) {
 void Task::SetLabel(std::string label) {
   std::lock_guard<std::mutex> lock(mu_);
   label_ = std::move(label);
+}
+
+void Task::SetDetail(std::string detail) {
+  std::lock_guard<std::mutex> lock(mu_);
+  detail_ = std::move(detail);
+}
+
+std::string Task::detail() const {
+  std::lock_guard<std::mutex> lock(mu_);
+  return detail_;
 }
 
 std::string Task::label() const {

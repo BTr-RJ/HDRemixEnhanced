@@ -308,6 +308,18 @@ The game executable loaded as version 	O executável do jogo foi carregado como 
 . Reinstall the game package from the launcher's Play page.	. Reinstale o pacote do jogo pela página Jogar do launcher.
 Checking for updates	Verificando atualizações
 Update available	Atualização disponível
+Downloading installation files	Baixando arquivos de instalação
+Elapsed time	Tempo decorrido
+Installation failed	A instalação falhou
+Could not start the installed game. Open Installation to repair it.	Não foi possível iniciar o jogo instalado. Abra Instalação para repará-lo.
+Compiling HD Remix Enhanced	Compilando HD Remix Enhanced
+Validating your original game and Title Update	Validando o jogo original e o Title Update
+Generating recompiled code from your game	Gerando código a partir dos seus arquivos
+Preparing the pinned Linux toolchain	Preparando o kit de compilação Linux
+Extracting the Linux toolchain	Extraindo o kit de compilação Linux
+Preparing CMake and Ninja	Preparando CMake e Ninja
+Preparing LLVM 20.1.8	Preparando LLVM 20.1.8
+Build ready	Compilação concluída
 Downloading update	Baixando atualização
 Verifying update	Verificando atualização
 Update ready	Atualização pronta

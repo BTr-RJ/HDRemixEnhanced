@@ -246,6 +246,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     localization::SetActiveLanguage(LauncherLanguage());
     launcher_ = std::make_unique<trg::Launcher>(MakeConfig());
+    if (cb_.prepare_runtime && !playable_) launcher_->GoToPage(int(LauncherPage::kInstallation));
     updater_ = std::make_unique<trg::update::UpdateController>(
         cb_.prepare_runtime ? trg::update::UpdateConfig{} : MakeUpdateConfig(PortFolder()));
     auto_update_ = settings_.Get("ssf2t_auto_update", "true") != "false";
@@ -677,7 +678,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
         ImGui::PopFont();
         ImGui::SetCursorPosX(27 * s);
         ImGui::PushFont(ui.fonts().bold, 21);
+        ImGui::BeginDisabled(!playable_ || install_.running());
         if (ui.AccentButton("PLAY", ImVec2(125 * s, 48 * s))) launcher_->RequestPlay();
+        ImGui::EndDisabled();
         ImGui::PopFont();
         ImGui::SetCursorPosX(27 * s);
         ui.Paragraph(play_card_.title.c_str());
@@ -743,6 +746,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       MarqueeCard(ui, "##repair_description", [&] {
         MarqueeLabel(ui, "Repair");
         ui.Paragraph("Checks the installed game files and reuses verified files.");
+        if (cb_.prepare_runtime && ImGui::Button(Tr("Open logs folder"))) OpenLogsFolder();
       });
     };
     if (ImGui::GetContentRegionAvail().x >= 730 * ui.scale() &&
@@ -763,7 +767,12 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   void DrawInstallationStatus(trg::Ui& ui) {
     MarqueeLabel(ui, "Installation status");
     if (install_.running()) {
-      ui.StatusCard(trg::Status::kBusy, "Installing game files", nullptr, std::max(0.0f, install_.fraction()));
+      const auto detail = install_.detail();
+      ui.StatusCard(trg::Status::kBusy, "Installing game files", detail.empty() ? nullptr : detail.c_str());
+      const auto elapsed = static_cast<unsigned>(std::max(0.0, ImGui::GetTime() - install_started_));
+      char formatted[32];
+      std::snprintf(formatted, sizeof formatted, "%u:%02u", elapsed / 60, elapsed % 60);
+      ui.Info("Elapsed time", formatted);
     } else {
       const trg::Status status = playable_ ? trg::Status::kReady : trg::Status::kAttention;
       ui.StatusCard(status, play_card_.title.c_str(), play_card_.detail.empty() ? nullptr : play_card_.detail.c_str());
@@ -792,7 +801,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
         MarqueeCard(ui, "##install_actions", [&] {
           const bool has_source = !install_sources_.game.empty() || !install_sources_.title_update.empty();
           ImGui::BeginDisabled(!has_source && !(cb_.prepare_runtime && SelectGuest(game_check_)));
-          if (ui.AccentButton("Install or repair", ImVec2(0, 0))) StartInstall(install_sources_);
+          const char* install_label = cb_.prepare_runtime && !SelectGuest(game_check_) ? "Install" : "Install or repair";
+          if (ui.AccentButton(install_label, ImVec2(0, 0))) StartInstall(install_sources_);
           ImGui::EndDisabled();
           const float validation_width = ImGui::CalcTextSize(Tr("Validate installation")).x +
                                          ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().ItemSpacing.x;
@@ -891,6 +901,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     install_failure_.clear();
     install_failure_text_.clear();
     achievements_.reset();
+    install_started_ = ImGui::GetTime();
     if (cb_.prepare_runtime) {
       install_.Start("Reading package...", [prepare = cb_.prepare_runtime, sources = std::move(sources)](trg::Task& task) {
         return prepare(sources, task);
@@ -940,6 +951,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     playable_ = SelectGuest(check).has_value() && (!cb_.runtime_ready || cb_.runtime_ready());
     game_files_problem_ = DescribeGameFilesProblem(check);
     play_card_ = DescribePlayCard(check);
+    if (cb_.runtime_ready && SelectGuest(check) && !playable_) {
+      play_card_ = {Tr("Install or repair"), Tr("Checks the installed game files and reuses verified files.")};
+    }
   }
 
   // Runs every frame so a finished install is picked up whichever page is open.
@@ -954,7 +968,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       if (state == trg::Task::State::kDone && playable_) {
         install_sources_ = {};
         launcher_->SetStatus("Press Play to start the game.", 6.0);
-      } else if (!error.empty()) {
+      } else if (state != trg::Task::State::kCancelled && !error.empty()) {
         install_failure_ = "Installation failed";
         install_failure_text_ = std::move(error);
       }
@@ -1654,6 +1668,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   InstallKind picking_{};  // what the pending file dialog was opened for
   GameInstallSources install_sources_;
   std::shared_ptr<InstallOutcome> outcome_;
+  double install_started_ = 0;
   trg::Task install_;
   std::unique_ptr<LauncherAchievements> achievements_;
   std::unique_ptr<trg::update::UpdateController> updater_;
