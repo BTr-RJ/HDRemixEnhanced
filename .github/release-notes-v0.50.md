@@ -6,6 +6,8 @@ The first public beta of HD Remix Enhanced brings the TU023 native recompilation
 
 ## Downloads and installation
 
+Use of the integrated Epic Materials is subject to the [Epic Materials End User Terms](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/EOS-END-USER-TERMS.md).
+
 | Platform | Asset | Start here |
 | --- | --- | --- |
 | Windows x64 | `HDRemixEnhanced-v0.50-windows-x64.zip` | Extract the ZIP and open **HDRemixEnhanced-bootstrap.exe**. |

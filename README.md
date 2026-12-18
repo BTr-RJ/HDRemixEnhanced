@@ -15,7 +15,11 @@ RecompLauncher SDK support for Windows and Linux. Catalog listing pending.
 
 </div>
 
-[v0.50 Public Beta](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [How to play](#how-to-play) | [What changed](#what-changed-in-enhanced) | [RecompLauncher](#recomplauncher-support) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
+[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases) | [How to play](#how-to-play) | [What changed](#what-changed-in-enhanced) | [RecompLauncher](#recomplauncher-support) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
+
+**Availability**
+
+The source code is available here. The v0.50 installable packages will appear on GitHub Releases when the beta is published.
 
 ## How to play
 
@@ -73,6 +77,7 @@ Ranked relies on player clients to report results and has no independent anti-ch
 - [Project support](https://btr-recomps.com.br/support/)
 - [Signed updates and repair](docs/release.md#updates-source-signature-and-channels)
 - [Changelog](CHANGELOG.md)
+- [Epic Materials end user terms](docs/EOS-END-USER-TERMS.md)
 - [Privacy policy](https://btr-recomps.com.br/hdremixenhanced/privacy/)
 
 ## Support the project
