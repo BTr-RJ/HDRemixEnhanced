@@ -1,0 +1,32 @@
+# HD Remix Enhanced 0.4.0-beta.1
+
+netplay-protocol: 1
+
+The first public beta of HD Remix Enhanced brings the TU023 native recompilation to Windows x64, Linux x64 and Android ARM64. Installation requires your own original Xbox Live Arcade game package and Title Update #1 (TU023, game version 0.0.2.3). The downloadable packages contain the port and its tools.
+
+## Downloads and installation
+
+| Platform | Asset | Start here |
+| --- | --- | --- |
+| Windows x64 | `HDRemixEnhanced-v0.4.0-beta.1-windows-x64-bootstrap.zip` | Extract the ZIP and open **HDRemixEnhanced-bootstrap.exe**. |
+| Linux x64 | `HDRemixEnhanced-v0.4.0-beta.1-linux-x64-bootstrap.AppImage` and `HDRemixEnhanced-v0.4.0-beta.1-linux-x64-toolchain.tar.gz` | Keep both files together. Enable execution for the AppImage in your file manager and open it. |
+| Android ARM64 | `HDRemixEnhanced-v0.4.0-beta.1-android-arm64.apk` | Open the APK from your Android file manager and confirm installation. |
+
+Follow the bootstrap prompts on Windows and Linux, or open **Installation** on Android, to select both files. The Windows and Linux bootstraps build the game locally. Android verifies and prepares the game files on-device. See the [installation and repair guide](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/docs/INSTALLATION.md).
+
+Use `SHA256SUMS.txt` and its Ed25519 signature to verify the downloads. The release also includes a signed JSON manifest. All three platforms use TU023, packet protocol 1, lobby protocol 3 and netplay build 3.
+
+## In this beta
+
+- Cross-platform Casual and Ranked use GGPO-Next rollback and Epic Online Services. The automatic route attempts direct P2P and falls back to Relay. Rankings are shared across platforms.
+- The Windows build uses the official Epic overlay. Linux and Android use the in-game social panel. Friends, presence, invitations, text chat and EOS RTC voice controls are available.
+- Marquee includes six launcher languages, installation and repair, signed update checks and a new HR icon. Android includes customizable floating arcade controls and five graphics presets.
+- Tournament includes separate FT2 single-elimination brackets for four or eight players.
+
+## Beta limitations
+
+- Ranked relies on player clients to report results and has no independent anti-cheat or server adjudication.
+- Wider coverage of audible two-way voice, a full four-player Tournament, and matchmaking across multiple real Ranked rooms is planned during beta.
+- The Moto Edge 50 Pro is the Android test reference. Lower-powered phones, more physical controllers and a physical Steam Deck need further testing. Desktop RecompLauncher metadata is included.
+
+Special thanks to **SauloB — SSF2T-HDREMIX-RECOMPILED 0.4.0** and **irregularthanis — GGPO-NEXT 1.0**. [Credits and project links](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/CREDITS.md)

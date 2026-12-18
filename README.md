@@ -11,7 +11,7 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 
 </div>
 
-[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases) | [Step-by-step installation](docs/INSTALLATION.md) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues)
+[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases) | [Step-by-step installation](docs/INSTALLATION.md) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
 
 ![Marquee launcher running on Windows](docs/media/marquee-windows.png)
 
@@ -29,7 +29,7 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 | Linux x64 | Bootstrap AppImage and matching toolchain archive | Enable the AppImage to run as a program in file properties, then open it |
 | Android ARM64 | APK | Open it in Android’s file manager, allow installation from that app when prompted, then open **HD Remix Enhanced** |
 
-Select both packages in **Installation**, choose **Install**, and wait for **Play** to become available. Windows and Linux build locally from your files. Android verifies and prepares them on-device using the ARM64 build. Use **Verify and repair** or the desktop installation repair flow if files are missing or damaged. See [installation and requirements](docs/INSTALLATION.md).
+Follow the bootstrap prompts on Windows and Linux, or open **Installation** on Android, to select both packages. Install and wait for **Play** to become available. Windows and Linux build locally from your files. Android verifies and prepares them on-device using the ARM64 build. Use **Verify and repair** or the desktop installation repair flow if files are missing or damaged. See [installation and requirements](docs/INSTALLATION.md).
 
 ## Features
 
@@ -45,7 +45,9 @@ Select both packages in **Installation**, choose **Install**, and wait for **Pla
 
 Open **Online**, sign in with Epic, select a connection profile and enter **Multiplayer**. Use the same supported beta protocol on both sides. Player Match is Casual. Ranked records confirmed outcomes with EOS. Tournament has separate FT2 brackets.
 
-Windows, Linux and Android crossplay, Direct and Relay, Results and lobby return were exercised in EOS Dev. There are additional Dev results for Ranked, chat and invitations, a real Tournament lobby pilot and an on-device Android update using controlled HTTPS. The first public release still needs an external Epic account sign-in and a final integrated check of the Live deployment. Wider validation of audible two-way voice, full live Tournament brackets, multiple real Ranked rooms, physical Steam Deck and more Android devices is planned during beta. See the [multiplayer guide](docs/MULTIPLAYER.md).
+Pre-release validation covered crossplay among Windows, Linux and Android in EOS Dev, including direct P2P, Relay, Results, lobby return, Ranked, chat and invitations. It also covered a Tournament lobby pilot and an on-device Android update using controlled HTTPS. The public beta uses a separate EOS Live deployment. An external Epic account sign-in and integrated Live validation are pending before release.
+
+Ranked relies on player clients to report results and has no independent anti-cheat or server adjudication. Wider testing during beta includes audible two-way voice, four-player Tournament brackets, Ranked matchmaking across multiple real rooms, physical Steam Deck, more Android phones and additional gamepads. See the [multiplayer guide](docs/MULTIPLAYER.md).
 
 ## Screenshots
 
