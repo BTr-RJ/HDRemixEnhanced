@@ -50,6 +50,8 @@
 #include "localization/active_language.h"
 #include "localization/ui_text.h"
 #include "local_player_name.h"
+#include "port_display_version.h"
+#include "port_display_version.h"
 #include "netplay/packet.h"
 #include "netplay_setting.h"
 #include "online_page.h"
@@ -1414,7 +1416,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     if (ui.ButtonRow("Logs folder", "Open the folder containing session and crash logs", "Open logs folder")) {
       OpenLogsFolder();
     }
-    ui.Info("Port version", SSF2T_PORT_VERSION);
+    ui.Info("Port version", kPortDisplayVersion.data());
     ui.Info("Libraries", "ReXGlue SDK " REXGLUE_VERSION_STRING "   \xC2\xB7   TRG Launcher " SSF2T_TRG_VERSION);
     const std::string game_info = std::string(Tr("Xbox Live Arcade, title 584108A4, game version ")) +
                                   GuestExecutableVersion(game_check_.guest) +
@@ -1427,7 +1429,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     const auto status = [&] {
       MarqueeCard(ui, "##update_status", [&] {
         MarqueeLabel(ui, "Version status");
-        ui.Info("Installed version", update.current_version.c_str());
+        ui.Info("Installed version", (update.current_version == "0.50.0" ? kPortDisplayVersion.data() : update.current_version.c_str()));
         if (!update.latest_version.empty()) ui.Info("Available version", update.latest_version.c_str());
         ui.Info("Update channel", update.channel.empty() ? UpdateChannelLabel() : update.channel.c_str());
         ui.Info("Update status", UpdateStatusText(update).c_str());

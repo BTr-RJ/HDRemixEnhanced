@@ -28,4 +28,5 @@ struct SemanticVersion {
 
 std::optional<SemanticVersion> ParseVersion(std::string_view text);
 
+std::string ReleaseTag(const SemanticVersion& version);
 }  // namespace trg::update

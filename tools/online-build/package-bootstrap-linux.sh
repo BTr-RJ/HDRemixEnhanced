@@ -31,7 +31,13 @@ printf '%s  %s\n' "$APPIMAGETOOL_SHA256" "$appimagetool" | sha256sum -c --status
 toolchain_hash="$(cut -d' ' -f1 "$toolchain/focal-toolchain.tar.gz.sha256")"
 
 mkdir -p "$out"
-base="HDRemixEnhanced-v$version-linux-x64"
+release_tag="v$version"
+appimage_suffix="-bootstrap"
+if [[ "$version" = 0.50.0 ]]; then
+  release_tag=v0.50
+  appimage_suffix=""
+fi
+base="HDRemixEnhanced-$release_tag-linux-x64"
 kit="$(mktemp -d "$out/.bootstrap.XXXXXXXX")"
 trap 'rm -rf -- "$kit"' EXIT
 source="$kit/source"
@@ -103,8 +109,8 @@ for native in "$kit/usr/bin/"* "$local_sdk/bin/rexglue"; do
 done
 
 printf '%s\n' "$version" > "$kit/version"
-printf '%s https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/v%s/%s-toolchain.tar.gz\n' \
-  "$toolchain_hash" "$version" "$base" > "$kit/toolchain.lock"
+printf '%s https://github.com/BTr-RJ/HDRemixEnhanced/releases/download/%s/%s-toolchain.tar.gz\n' \
+  "$toolchain_hash" "$release_tag" "$base" > "$kit/toolchain.lock"
 cp "$root/packaging/icons/app-icon-256.png" "$kit/$BIN_NAME.png"
 cp "$kit/$BIN_NAME.png" "$kit/.DirIcon"
 sed -e 's/^Name=.*/Name=HD Remix Enhanced Setup/' -e 's/^Exec=.*/Exec=hdremix-setup-ui/' \
@@ -135,7 +141,7 @@ for path in kit.rglob('*'):
 PY
 
 ARCH=x86_64 "$appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$runtime" \
-  "$kit" "$out/$base-bootstrap.AppImage"
+  "$kit" "$out/$base$appimage_suffix.AppImage"
 if [ ! -e "$out/$base-toolchain.tar.gz" ]; then
   ln "$toolchain/focal-toolchain.tar.gz" "$out/$base-toolchain.tar.gz" 2>/dev/null || \
     cp "$toolchain/focal-toolchain.tar.gz" "$out/$base-toolchain.tar.gz"

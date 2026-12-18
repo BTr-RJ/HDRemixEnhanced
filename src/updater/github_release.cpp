@@ -223,7 +223,8 @@ const char* ReleaseChannelName(ReleaseChannel channel) {
 bool IsInstallableRelease(const Release& release, ReleaseChannel channel) {
   if (release.draft) return false;
   if (IsInstallableRelease(release)) return true;
-  if (channel == ReleaseChannel::kStable || release.version.stable()) return false;
+  if (channel == ReleaseChannel::kStable) return false;
+  if (release.version.stable()) return release.prerelease && release.tag == "v0.50";
   if (channel == ReleaseChannel::kDev) return true;
   const std::string& kind = release.version.prerelease.front();
   return kind.rfind("beta", 0) == 0 || kind.rfind("rc", 0) == 0;

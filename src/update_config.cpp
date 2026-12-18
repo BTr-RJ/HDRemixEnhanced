@@ -113,7 +113,8 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
   }
   const bool local_build = !config.local_build_data.empty();
   config.package_kind = UpdatePackageKind::kZip;
-  config.asset_name = [local_build](const SemanticVersion& version) {
+  config.asset_name = [local_build](const SemanticVersion& version) -> std::string {
+    if (local_build && trg::update::ReleaseTag(version) == "v0.50") return "HDRemixEnhanced-v0.50-windows-x64.zip";
     return "HDRemixEnhanced-v" + (local_build ? version.ToString() + "-windows-x64-bootstrap.zip"
                                              : version.CoreString() + "-windows-x64.zip");
   };
@@ -150,7 +151,8 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
     config.install_unsupported_reason = "Automatic installation is available in the AppImage build.";
   }
   const bool local_build = !config.local_build_data.empty();
-  config.asset_name = [local_build](const SemanticVersion& version) {
+  config.asset_name = [local_build](const SemanticVersion& version) -> std::string {
+    if (local_build && trg::update::ReleaseTag(version) == "v0.50") return "HDRemixEnhanced-v0.50-linux-x64.AppImage";
     return "HDRemixEnhanced-v" + (local_build ? version.ToString() + "-linux-x64-bootstrap.AppImage"
                                              : version.CoreString() + "-linux-x64.AppImage");
   };

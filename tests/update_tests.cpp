@@ -172,6 +172,14 @@ void TestReleases() {
     "tag_name":"v0.5.1","draft":true,"prerelease":false,"assets":[]
   })");
   CHECK(draft && !IsInstallableRelease(*draft));
+  const auto public_beta = ParseRelease(R"({
+    "tag_name":"v0.50","draft":false,"prerelease":true,"assets":[]
+  })");
+  CHECK(public_beta && public_beta->version.ToString() == "0.50.0");
+  CHECK(public_beta && ReleaseTag(public_beta->version) == "v0.50");
+  CHECK(public_beta && IsInstallableRelease(*public_beta, ReleaseChannel::kBeta));
+  CHECK(public_beta && IsInstallableRelease(*public_beta, ReleaseChannel::kDev));
+  CHECK(public_beta && !IsInstallableRelease(*public_beta, ReleaseChannel::kStable));
   const std::optional<Release> prerelease = ParseRelease(R"({
     "tag_name":"v0.5.1-rc1","draft":false,"prerelease":true,"assets":[]
   })");

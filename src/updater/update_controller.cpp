@@ -198,7 +198,7 @@ void UpdateController::StartCheckForVersion(bool manual, bool repair) {
     } else {
       const bool list = !repair && config.channel != ReleaseChannel::kStable && !config.releases_list_url.empty();
       const std::string url = repair ? (config.releases_tag_url.empty() ? std::string()
-                                                                         : config.releases_tag_url + "v" + current.ToString())
+                                                                         : config.releases_tag_url + ReleaseTag(current))
                                      : list ? config.releases_list_url : config.releases_url;
       if (url.empty()) {
         return std::string("This build has no update source.");

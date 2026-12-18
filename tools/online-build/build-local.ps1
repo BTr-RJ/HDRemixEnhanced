@@ -118,6 +118,7 @@ if ($catalog.format -ne 1 -or
     ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
 $coreVersion = $Matches.core
 $updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
+if ($catalog.version -eq '0.50.0') { $updateChannel = 'beta' }
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')

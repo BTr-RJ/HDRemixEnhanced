@@ -137,6 +137,7 @@ std::optional<SemanticVersion> ParseVersion(std::string_view text) {
   if (!text.empty() && (text.front() == 'v' || text.front() == 'V')) {
     text.remove_prefix(1);
   }
+  if (text == "0.50") text = "0.50.0";
   if (text.empty()) {
     return std::nullopt;
   }
@@ -196,6 +197,11 @@ std::optional<SemanticVersion> ParseVersion(std::string_view text) {
     }
   }
   return version;
+}
+
+std::string ReleaseTag(const SemanticVersion& version) {
+  const auto full = version.ToString();
+  return full == "0.50.0" ? "v0.50" : "v" + full;
 }
 
 }  // namespace trg::update

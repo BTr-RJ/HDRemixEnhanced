@@ -29,7 +29,8 @@ if ($EosLiveConfig -and (!$EosRuntimeDirectory -or !$EosSdkArchive)) {
 }
 $name = "HDRemixEnhanced-v$version-windows-x64-bootstrap"
 $stage = Join-Path ([IO.Path]::GetFullPath($StagingDirectory)) $name
-$zip = Join-Path $OutputDirectory "$name.zip"
+$zipName = if ($version -eq "0.50.0") { "HDRemixEnhanced-v0.50-windows-x64" } else { $name }
+$zip = Join-Path $OutputDirectory "$zipName.zip"
 if ((Test-Path -LiteralPath $stage) -or (Test-Path -LiteralPath $zip)) { throw "Choose an output path without an existing $name." }
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $stage 'source') | Out-Null
@@ -126,5 +127,5 @@ $launcher.start.args = @('--play','--install={data}')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 $sha = (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
-[IO.File]::WriteAllText((Join-Path $OutputDirectory "$name.sha256"), "$sha  $name.zip`n", $utf8)
+[IO.File]::WriteAllText((Join-Path $OutputDirectory "$zipName.sha256"), "$sha  $zipName.zip`n", $utf8)
 Write-Host "Windows source kit (local): $zip"
