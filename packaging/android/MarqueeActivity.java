@@ -65,6 +65,7 @@ public final class MarqueeActivity extends Activity {
     private Page page = Page.PLAY;
     private int gameState = -1;
     private boolean busy;
+    private boolean openingGame;
     private boolean watchingAccount;
     private String task = "";
     private String updateStatus = "";
@@ -99,6 +100,7 @@ public final class MarqueeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        openingGame = false;
         EosBridgeHost.setForeground(true);
         configureBars();
         if (page == Page.ONLINE) updateAccount();
@@ -553,9 +555,10 @@ public final class MarqueeActivity extends Activity {
             open(Page.UPDATES, false);
             return;
         }
-        if (busy || gameState != AndroidLauncherFiles.READY) return;
+        if (busy || openingGame || gameState != AndroidLauncherFiles.READY) return;
         Intent game = new Intent(this, MainActivity.class);
         game.putExtra(OPEN_SOCIAL, social);
+        openingGame = true;
         startActivity(game);
     }
 
