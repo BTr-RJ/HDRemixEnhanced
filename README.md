@@ -37,9 +37,9 @@ Choose **Play** when setup is complete. Windows and Linux build the game locally
 
 | Platform | Initial download | Additional download when required |
 | --- | ---: | --- |
-| Windows x64 | 32.89 MiB | The official Epic Online Services installer is 245.42 MiB. Marquee reuses a compatible installation. A clean system may also need build tools. |
+| Windows x64 | 33.70 MiB | The official Epic Online Services installer is 245.42 MiB. Marquee reuses a compatible installation. A clean system may also need build tools. |
 | Linux x64 | 44.61 MiB | Marquee fetches the 360.35 MiB Linux toolchain when its verified cache is missing. |
-| Android ARM64 | 41.59 MiB | Import your own XBLA and TU023 files. |
+| Android ARM64 | 41.60 MiB | Import your own XBLA and TU023 files. |
 
 Desktop setup needs additional disk space for the extracted game files, the runtime and its local build cache. See the [v0.51 release notes](docs/RELEASE-NOTES-v0.51.md) and [installation requirements](docs/INSTALLATION.md).
 

@@ -11,9 +11,9 @@ Public beta for Windows x64, Linux x64 and Android ARM64.
 
 | Platform | Initial download | First-time prerequisites |
 | --- | ---: | --- |
-| Windows x64 | 32.89 MiB ZIP | A compatible Epic Online Services installation is reused. The official installer is 245.42 MiB when needed. Missing build tools may require further downloads. |
+| Windows x64 | 33.70 MiB ZIP | A compatible Epic Online Services installation is reused. The official installer is 245.42 MiB when needed. Missing build tools may require further downloads. |
 | Linux x64 | 44.61 MiB AppImage | Marquee downloads the 360.35 MiB Focal toolchain when no compatible cache is available. |
-| Android ARM64 | 41.59 MiB APK | Import your own XBLA and TU023. Setup extracts them on your device. |
+| Android ARM64 | 41.60 MiB APK | Import your own XBLA and TU023. Setup extracts them on your device. |
 
 Windows requires Windows 10 or 11 and DirectX 12. Linux requires glibc 2.31 or newer, Vulkan, and a filesystem with enough space for the cached toolchain and local build. Android requires Android 11 or newer, ARM64 and Vulkan. The Android version was developed and tested on a Motorola Edge 50 Pro (Snapdragon 7 Gen 3, Adreno 720 and 12 GB RAM). Compatibility on more Android devices needs beta testing.
 
