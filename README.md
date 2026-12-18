@@ -11,7 +11,7 @@ Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live
 
 </div>
 
-[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [Step-by-step installation](docs/INSTALLATION.md) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
+[Releases](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.50) | [Step-by-step installation](docs/INSTALLATION.md) | [RecompLauncher](#recomplauncher-support) | [Report a problem](https://github.com/BTr-RJ/HDRemixEnhanced/issues) | [Project website](https://btr-recomps.com.br/hdremixenhanced/)
 
 ![Marquee launcher running on Windows](docs/media/marquee-windows.png)
 
@@ -31,6 +31,19 @@ The **0.50 public beta** requires both your own **original XBLA package** and **
 
 Follow the bootstrap prompts on Windows and Linux, or open **Installation** on Android, to select both packages. Install and wait for **Play** to become available. Windows and Linux build locally from your files. Android verifies and prepares them on-device using the ARM64 build. Use **Verify and repair** or the desktop installation repair flow if files are missing or damaged. See [installation and requirements](docs/INSTALLATION.md).
 
+## RecompLauncher Support
+
+[![RecompLauncher SDK](https://img.shields.io/badge/RecompLauncher-SDK%20Support-ffbe53?style=for-the-badge&labelColor=211525)](https://recomplauncher.com/sdk)
+
+The Windows x64 ZIP and Linux x64 AppImage ship with RecompLauncher setup, launch and language settings. When the v0.50 beta is available in RecompLauncher, install it as follows:
+
+1. Open [RecompLauncher](https://recomplauncher.com/) and select **HD Remix Enhanced**. Opt into the beta if prompted.
+2. Choose your own original **Xbox Live Arcade package** and **Title Update #1 (TU023)** in Easy Setup. On Linux, keep the matching toolchain archive beside the AppImage for offline setup. With the public release available online, the kit can download and verify the archive.
+3. Wait for setup to build from your files, then choose **Play**. The game and Marquee languages can be set independently on the game's settings page.
+4. Update managed copies through RecompLauncher. Keep the same installation and data directory to retain saves and settings. Epic sign-in uses the game's persistent login on that device.
+
+See the [desktop integration and verification notes](docs/recomplauncher.md) or use the [standalone installation instructions](docs/INSTALLATION.md).
+
 ## Features
 
 - **Marquee launcher** with gamepad, keyboard and mouse support on desktop and touch controls on Android. Select the launcher and game languages independently. The launcher has six languages, with English as the default.
@@ -39,8 +52,6 @@ Follow the bootstrap prompts on Windows and Linux, or open **Installation** on A
 - **Android controls** offer a customizable floating arcade stick, multitouch, size, position, opacity, handedness and gamepad support. Five graphics presets are available. Balanced is the Android default.
 - **Game and graphics** include enhanced character selection, CPU palettes, graphics and presentation options, and platform-specific performance improvements while retaining original TU023 simulation timing.
 - **Updates** use signed GitHub Releases. Automatic checking can be disabled. Desktop installation supports incremental rebuild, repair and recovery. Android asks for confirmation through the system installer.
-- **RecompLauncher** metadata supports desktop installation and launch. See [integration notes](docs/recomplauncher.md).
-
 ## Online play and beta coverage
 
 Open **Online**, sign in with Epic, select a connection profile and enter **Multiplayer**. Use the same supported beta protocol on both sides. Player Match is Casual. Ranked records confirmed outcomes with EOS. Tournament has separate FT2 brackets.
