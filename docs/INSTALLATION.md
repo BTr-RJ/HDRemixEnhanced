@@ -43,8 +43,8 @@ For v0.50:
 
 Close the game before applying an update. Use **Updates** to check the release, see its notes and install it. Android asks for permission if needed and always presents the system install confirmation. Accept only an update for the same app and keep the same installation folder or Android app to retain settings, saves and Epic sign-in. Use **Installation** for missing original game files. When RecompLauncher manages a desktop copy, use its update flow.
 
-The v0.51 technical GitHub tag is `v0.51.0`. Marquee displays 0.51.
+The v0.52 technical GitHub tag is `v0.52.0`. Marquee displays 0.52.
 
 ## Optional fighters
 
-Enable Akuma in **Enhanced**. Akuma uses the original HD Remix game data. Evil Ryu and Violent Ken use additional files generated from your own game data. The [local setup guide](ULTRA-PLAYER-SETUP.md) lists where to put them on Windows and Linux. You can install, update and play v0.51 without those files.
+Enable Akuma in **Enhanced**. Akuma uses the original HD Remix game data. Evil Ryu and Violent Ken use additional files generated from your own game data. The [local setup guide](ULTRA-PLAYER-SETUP.md) lists where to put them on Windows and Linux. You can install, update and play without those files.
