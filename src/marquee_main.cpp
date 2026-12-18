@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string_view>
 
+#include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/rex_app.h>
@@ -14,6 +15,7 @@
 #include <trg/platform.h>
 
 #include "launcher.h"
+#include "log_path.h"
 #include "platform.h"
 #include "settings.h"
 #include "update_config.h"
@@ -122,6 +124,15 @@ class MarqueeApp final : public rex::ReXApp {
   void OnConfigurePaths(rex::PathConfig& paths) override {
     paths.game_data_root = data_ / "game";
     paths.user_data_root = data_ / "user";
+#ifndef _WIN32
+    // ReXGlue initializes logging before the launcher can open its window.
+    // The executable directory is read-only when the AppImage is mounted.
+    if (!data_.empty() && rex::cvar::GetFlagByName("log_file").empty()) {
+      if (const auto log = NextLogFile(paths.user_data_root / "logs", "marquee"); !log.empty()) {
+        rex::cvar::SetFlagByName("log_file", Utf8(log));
+      }
+    }
+#endif
   }
 
   void OnPostInitLogging() override {

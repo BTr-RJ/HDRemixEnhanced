@@ -37,6 +37,12 @@ On standalone installs, files are kept in `${XDG_DATA_HOME:-$HOME/.local/share}/
 RecompLauncher uses its `{data}` directory. Setup runs the Focal compiler in an unprivileged namespace when available.
 The fallback uses PRoot and needs tracing of its own build processes. The setup window uses SDL and the session's file chooser.
 
+### If the v0.51 AppImage closes on startup
+
+The published v0.51 AppImage can exit when Marquee tries to create its logs on the read-only AppImage mount.
+Run the same AppImage with `--appimage-extract-and-run` to start it from a writable temporary directory.
+You can also append that option to the command of your existing desktop shortcut.
+
 ### Existing locally packaged AppImage
 
 1. Download **HDRemixEnhanced-v…-linux-x64.AppImage** and put it in a folder you can write to.
