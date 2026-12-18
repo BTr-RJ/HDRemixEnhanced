@@ -23,10 +23,15 @@ Use `SHA256SUMS.txt` and its Ed25519 signature to verify the downloads. The rele
 - Marquee includes six launcher languages, installation and repair, signed update checks and a new HR icon. Android includes customizable floating arcade controls and five graphics presets.
 - Tournament includes separate FT2 single-elimination brackets for four or eight players.
 
+## EOS Live validation
+
+Windows–Linux completed a Ranked match over Relay. Windows–Android completed a Casual match over direct P2P. Linux–Android completed a Casual match over Relay. All three pairs finished with matching checksums. Two-way voice between Windows and Android was also confirmed.
+
 ## Beta limitations
 
 - Ranked relies on player clients to report results and has no independent anti-cheat or server adjudication.
-- Wider coverage of audible two-way voice, a full four-player Tournament, and matchmaking across multiple real Ranked rooms is planned during beta.
+- A full four-player Tournament and matchmaking across multiple real Ranked rooms are planned for wider beta testing.
+- Android can take several seconds to reach the title menu after a cold launch.
 - The Moto Edge 50 Pro is the Android test reference. Lower-powered phones, more physical controllers and a physical Steam Deck need further testing. Desktop RecompLauncher metadata is included.
 
 Special thanks to **SauloB — SSF2T-HDREMIX-RECOMPILED 0.4.0** and **irregularthanis — GGPO-NEXT 1.0**. [Credits and project links](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/CREDITS.md)
