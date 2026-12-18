@@ -25,6 +25,7 @@ param(
     [string]$Config = 'Release',
     [string]$Staged,
     [switch]$UseRecordedCompiler, # verify the pinned inputs and hashes of a trusted prebuilt runtime
+    [switch]$ReleaseKit,  # distributed single-config SDK, which contains only Release binaries
     [switch]$Restore,     # reinstall the stock runtime and GPU plugin from the SDK download and exit
     [int]$Jobs = 0
 )
@@ -42,9 +43,10 @@ $StampPath = Join-Path $Sdk $RuntimeStampName
 if (-not (Test-Path (Join-Path $Sdk 'lib\cmake\rexglue'))) { throw 'Missing tools\rexglue (run tools\codegen.ps1 first)' }
 
 if ($Check) {
+    if ($ReleaseKit -and $Config -ne 'Release') { throw 'The distributed SDK supports only Release.' }
     # The Debug files stay stock, so only their staged copies are checked.
     $problems = @()
-    if ($Config -ne 'Debug') { $problems += @(Test-PatchedRuntime $Sdk -UseRecordedCompiler:$UseRecordedCompiler) }
+    if ($Config -ne 'Debug') { $problems += @(Test-PatchedRuntime $Sdk -UseRecordedCompiler:$UseRecordedCompiler -ReleaseOnly:$ReleaseKit) }
     if ($Staged) {
         $stagedDir = if ([IO.Path]::IsPathRooted($Staged)) { $Staged } else { Join-Path $Root $Staged }
         $problems += @(Test-StagedRuntime $Sdk $stagedDir $Config)

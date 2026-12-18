@@ -44,12 +44,25 @@ source="$kit/source"
 mkdir -p "$source" "$kit/usr/lib/proot" "$kit/usr/bin" "$kit/usr/share/doc"
 for path in CMakeLists.txt LICENSE CREDITS.md recomplauncher.json assets/launcher cmake config packaging \
     patches/rexglue-sdk src tests third_party/trg-launcher third_party/nanosvg tools/codegen.ps1 tools/guest-code.ps1 \
-    tools/check-guest-code.sh tools/build-patched-rexruntime.sh tools/linux-policy.sh; do
+    tools/check-guest-code.sh tools/build-patched-rexruntime.sh tools/check-release-rexruntime.sh tools/linux-policy.sh; do
   rsync -ar --exclude=.git --relative "$root/./$path" "$source/"
 done
 local_sdk="$source/tools/rexglue/linux-amd64"
 mkdir -p "$local_sdk/bin" "$source/tools/appimage" "$source/dependencies/ggpo"
 cp -a "$sdk/include" "$sdk/lib" "$sdk/share" "$sdk/rexruntime-patch.txt" "$local_sdk/"
+# Drop variants only where a same-family Release binary exists. The SDK exports
+# configurations in separate CMake files, so remove those registrations as well.
+for library in "$local_sdk/lib/"*; do
+  case "$library" in
+    *rd.so|*rd.a) release="${library%rd.*}.${library##*.}" ;;
+    *d.so|*d.a) release="${library%d.*}.${library##*.}" ;;
+    *) continue ;;
+  esac
+  if [[ -f "$release" && "$release" != "$library" ]]; then rm -f -- "$library"; fi
+done
+find "$local_sdk" -type f \( -iname '*targets-debug.cmake' -o -iname '*targets-relwithdebinfo.cmake' \) -delete
+printf 'Release\n' > "$local_sdk/release-only"
+bash "$root/tools/check-release-rexruntime.sh" "$local_sdk" --config Release
 install -m755 "$generator" "$local_sdk/bin/rexglue"
 patchelf --set-rpath '$ORIGIN/../lib' "$local_sdk/bin/rexglue"
 cp -a "$ggpo/include" "$ggpo/lib" "$source/dependencies/ggpo/"
@@ -147,4 +160,4 @@ if [ ! -e "$out/$base-toolchain.tar.gz" ]; then
     cp "$toolchain/focal-toolchain.tar.gz" "$out/$base-toolchain.tar.gz"
 fi
 printf '%s  %s\n' "$toolchain_hash" "$out/$base-toolchain.tar.gz" | sha256sum -c --status
-(cd "$out" && sha256sum "$base-bootstrap.AppImage" "$base-toolchain.tar.gz" > "$base-bootstrap.sha256")
+(cd "$out" && sha256sum "$base$appimage_suffix.AppImage" "$base-toolchain.tar.gz" > "$base-bootstrap.sha256")

@@ -26,15 +26,23 @@ chmod 755 "$parts/opt/pwsh/pwsh"
 "$parts/opt/pwsh/pwsh" -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' | grep -Fx "$pwsh_version"
 dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > "$parts/toolchain-packages.tsv"
 
-# Keep headers, runtime libraries and license texts. Exclude host configuration, devices and user files.
+# The source-kit build uses Clang and lld. Keep GCC's driver, headers, CRT and
+# linker libraries, which Clang and the AppImage packager still locate.
+# Leave the development container intact. Limit only the exported toolchain.
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - \
     --exclude='usr/share/man' --exclude='usr/share/info' --exclude='usr/share/locale' \
     --exclude='usr/lib/python3.8/test' \
     --exclude='opt/cmake/share/cmake-3.31/Templates/Windows/Windows_TemporaryKey.pfx' \
+    --exclude='usr/libexec/gcc/*/cc1' --exclude='usr/libexec/gcc/*/cc1plus' \
+    --exclude='usr/libexec/gcc/*/lto1' --exclude='usr/bin/*lto-dump*' \
+    --exclude='usr/lib/llvm-*/bin/llvm-exegesis' \
+    --exclude='opt/cmake/bin/cmake-gui' --exclude='opt/cmake/bin/ccmake' \
+    --exclude='opt/cmake/bin/cpack' --exclude='opt/cmake/bin/ctest' \
+    --exclude='opt/cmake/doc' \
     --exclude='usr/lib/debug' -C / bin lib lib64 usr opt/cmake etc/alternatives etc/ld.so.cache etc/ld.so.conf \
     etc/ld.so.conf.d etc/passwd etc/group etc/nsswitch.conf etc/hosts etc/os-release etc/localtime \
     -C "$parts" opt/pwsh dev proc work kit stage game tmp toolchain-packages.tsv |
-  gzip -1n > "$out/focal-toolchain.tar.gz.partial"
+  gzip -6n > "$out/focal-toolchain.tar.gz.partial"
 mv -f "$out/focal-toolchain.tar.gz.partial" "$out/focal-toolchain.tar.gz"
 (cd "$out" && sha256sum focal-toolchain.tar.gz > focal-toolchain.tar.gz.sha256)
 

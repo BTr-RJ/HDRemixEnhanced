@@ -4,6 +4,8 @@ param(
     [Parameter(Mandatory)][string]$GgpoRoot,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$StagingDirectory = $OutputDirectory,
+    [string]$MarqueeDirectory,
+    [string]$VcRedistDirectory,
     [ValidatePattern('^(beta|rc|dev)([0-9]+|\.[0-9]+(\.[0-9]+)*)?$')][string]$Prerelease,
     [string]$EosRuntimeDirectory,
     [string]$EosSdkArchive,
@@ -26,6 +28,9 @@ $version = $Matches[1]
 if ($Prerelease) { $version += "-$Prerelease" }
 if ($EosLiveConfig -and (!$EosRuntimeDirectory -or !$EosSdkArchive)) {
     throw 'Live requires the Windows EOS bridge and the pinned Epic SDK archive.'
+}
+if ($MarqueeDirectory -and !$VcRedistDirectory) {
+    throw 'Specify the x64 Visual C++ redistributable folder for the standalone launcher.'
 }
 $name = "HDRemixEnhanced-v$version-windows-x64-bootstrap"
 $stage = Join-Path ([IO.Path]::GetFullPath($StagingDirectory)) $name
@@ -64,18 +69,23 @@ function Copy-SourceKitFile([string]$From, [string]$Relative) {
     return @{ path = $Relative; sha256 = (Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant() }
 }
 
-function Copy-Dependency([string]$Directory, [string]$Prefix) {
+function Copy-Dependency([string]$Directory, [string]$Prefix, [switch]$ReleaseSdk) {
     $base = (Get-Item -LiteralPath $Directory).FullName
+    # These SDK binary families are emitted as <name>, <name>d and <name>rd.
+    # Match by whole family: the letter d can also end a legitimate library name.
+    $sdkVariants = '^(aes128|disasm|fmt|libavcodec|libavutil|mspack|o1heap|rexgpu-xenos|rexruntime|SDL3-static|SDL3_test|spdlog|TracyClient|xxhash)(d|rd)\.(dll|lib)$'
     foreach ($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
         if ($file.Extension -eq '.pdb') { continue }
         $relative = $file.FullName.Substring($base.Length + 1).Replace('\','/')
+        if ($ReleaseSdk -and ($relative -match '^(bin|lib)/[^/]+$' -and $file.Name -match $sdkVariants -or
+            $file.Name -match '(Targets|targets)-(debug|relwithdebinfo)\.cmake$')) { continue }
         Copy-SourceKitFile $file.FullName "$Prefix/$relative"
     }
 }
 
 $inventory = @(
     foreach ($file in $files) { Copy-SourceKitFile (Join-Path $root $file) $file }
-    Copy-Dependency $SdkRoot 'tools/rexglue/win-amd64'
+    Copy-Dependency $SdkRoot 'tools/rexglue/win-amd64' -ReleaseSdk
     Copy-Dependency $GgpoRoot 'dependencies/ggpo'
     if ($EosRuntimeDirectory) {
         foreach ($file in 'ssf2t-eos-bridge.dll','EOSSDK-Win64-Shipping.dll') {
@@ -105,11 +115,25 @@ $inventory = @(
     }
 )
 $utf8 = [Text.UTF8Encoding]::new($false)
-$catalog = @{ format = 1; version = $version; files = $inventory } | ConvertTo-Json -Depth 5
+$catalog = @{ format = 1; version = $version; release_sdk = $true; files = $inventory } | ConvertTo-Json -Depth 5
 [IO.File]::WriteAllText((Join-Path $stage 'build-kit.json'), $catalog, $utf8)
 Copy-Item -LiteralPath $SetupExe -Destination (Join-Path $stage 'ssf2t-setup.exe')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'bootstrap-tools.ps1'),
     (Join-Path $PSScriptRoot 'build-local.ps1') -Destination $stage
+if ($MarqueeDirectory) {
+    $primary = Join-Path $MarqueeDirectory 'HDRemixEnhanced.exe'
+    if ((Get-Item -LiteralPath $primary).VersionInfo.ProductVersion -ne ($version -replace '-.*$')) {
+        throw 'The standalone Marquee has an unexpected version.'
+    }
+    Copy-Item -LiteralPath $primary,(Join-Path $MarqueeDirectory 'ssf2t_hd_remix.toml') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $SdkRoot 'bin/rexruntime.dll'),(Join-Path $SdkRoot 'bin/rexgpu-xenos.dll') -Destination $stage
+    foreach ($dll in 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
+        Copy-Item -LiteralPath (Join-Path $VcRedistDirectory $dll) -Destination $stage
+    }
+    $launcherAssets = Join-Path $stage 'assets/launcher'
+    New-Item -ItemType Directory -Force $launcherAssets | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root 'assets/launcher/header-art.png') -Destination $launcherAssets
+}
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $app = Join-Path $stage 'HDRemixEnhanced-bootstrap.exe'
 $icon = Join-Path $root 'packaging/icons/app-icon.ico'

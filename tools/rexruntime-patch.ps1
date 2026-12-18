@@ -140,7 +140,7 @@ function Get-RuntimeInputsChange($StampValues, [string]$Compiler = (Get-RuntimeC
 
 # Returns the problems found; an empty list means $SdkDir holds the project's patched runtime and GPU plugin,
 # built from the current baseline and patches.
-function Test-PatchedRuntime([string]$SdkDir, [switch]$UseRecordedCompiler) {
+function Test-PatchedRuntime([string]$SdkDir, [switch]$UseRecordedCompiler, [switch]$ReleaseOnly) {
     $problems = New-Object System.Collections.Generic.List[string]
     $baseline = Read-RuntimeBaseline
     $stamp = Read-RuntimeStamp $SdkDir
@@ -153,7 +153,8 @@ function Test-PatchedRuntime([string]$SdkDir, [switch]$UseRecordedCompiler) {
     if ($stamp.Values['sdk_commit'] -ne $baseline.SDK_COMMIT) { $problems.Add("runtime was not built from ReXGlue $($baseline.SDK_TAG) ($($baseline.SDK_COMMIT))") }
     if ($stamp.Values['inputs_sha256'] -ne (Get-RuntimeInputsSha256 $compiler)) { $problems.Add("runtime was built from other inputs than the current ones ($(Get-RuntimeInputsChange $stamp.Values $compiler))") }
     $official = Get-OfficialRuntimeHashes $baseline
-    foreach ($leaf in $RuntimeFiles) {
+    $requiredFiles = if ($ReleaseOnly) { $RuntimeFiles | Where-Object { $_ -notmatch 'rd\.' } } else { $RuntimeFiles }
+    foreach ($leaf in $requiredFiles) {
         $path = Join-Path $SdkDir $leaf
         if (-not $stamp.Hashes.ContainsKey($leaf)) { $problems.Add("$leaf is not in $RuntimeStampName"); continue }
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $problems.Add("missing: $leaf"); continue }

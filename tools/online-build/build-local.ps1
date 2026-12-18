@@ -174,7 +174,8 @@ try {
         "-DCMAKE_CXX_COMPILER=$($tools.Clang)", "-DCMAKE_MAKE_PROGRAM=$($tools.Ninja)",
         '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG', '-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG',
         '-DSSF2T_TITLE_UPDATE_IMAGE=ON', '-DSSF2T_REQUIRE_TITLE_UPDATE=ON', '-DSSF2T_GGPO_SYNCTEST=ON',
-        "-DGGPO_DIR=$ggpo", '-DSSF2T_USE_RECORDED_RUNTIME_COMPILER=ON', "-DSSF2T_WINDOWS_POWERSHELL=$ps",
+        "-DGGPO_DIR=$ggpo", '-DSSF2T_USE_RECORDED_RUNTIME_COMPILER=ON',
+        "-DSSF2T_RELEASE_KIT=$(if ($catalog.release_sdk -eq $true) { 'ON' } else { 'OFF' })", "-DSSF2T_WINDOWS_POWERSHELL=$ps",
         "-DSSF2T_UPDATE_CHANNEL=$updateChannel", "-DSSF2T_EOS_CHANNEL=$eosChannel", "-DSSF2T_EOS_CONFIG_LIVE=$eosConfig")
     $jobs = [Math]::Max(1, [Math]::Min(8, [Environment]::ProcessorCount))
     Invoke-LocalBuildCommand $tools.CMake @('--build', $cmakeBuild, '--parallel', "$jobs", '--target', 'ssf2t_hd_remix') 'Compile'
