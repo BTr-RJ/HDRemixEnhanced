@@ -183,10 +183,7 @@ if ($TitleUpdate) {
     $resourceArguments = @((Join-Path $work 'drawable-nodpi_hdremix_icon.png.flat'))
     $gameManifest = $gameManifest.Replace('<uses-permission android:name="android.permission.RECORD_AUDIO" />',
         '<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />')
-    # Open the Marquee explicitly when the player taps the icon, including
-    # after an Account Portal tab outlives the game process.
-    $gameManifest = $gameManifest.Replace('android:name=".MainActivity"',
-        'android:name=".MarqueeActivity" android:launchMode="singleTask"')
+    $gameManifest = $gameManifest.Replace('android:name=".MainActivity"', 'android:name=".MarqueeActivity"')
     $activities = @'
         <activity android:name=".MainActivity" android:exported="false"
             android:screenOrientation="sensorLandscape"
