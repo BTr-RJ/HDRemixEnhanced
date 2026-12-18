@@ -68,6 +68,26 @@ if ($EosClientConfig) {
 }
 if ($TitleUpdate -and -not $GameLibrary) { throw 'Provide an explicit TU023 game library with -GameLibrary.' }
 $apkVersion = if ($TitleUpdate) { '0.4.0-tu023' } else { '0.4.0-base013' }
+if ($EosChannel -eq 'live') {
+    $cmakeText = Get-Content -LiteralPath (Join-Path $root 'CMakeLists.txt') -Raw
+    if ($cmakeText -notmatch 'project\(ssf2t_hd_remix VERSION (\d+)\.(\d+)\.(\d+)') {
+        throw 'The Android release must use the version declared by the project.'
+    }
+    $apkVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
+    if (!$PSBoundParameters.ContainsKey('VersionCode')) {
+        $major = [int]$Matches[1]
+        $minor = [int]$Matches[2]
+        $patch = [int]$Matches[3]
+        if ($major -gt 2099 -or $minor -gt 999 -or $patch -gt 999) {
+            throw 'Specify an Android VersionCode for this version.'
+        }
+        $VersionCode = $major * 1000000 + $minor * 1000 + $patch
+    }
+    if ($apkVersion -eq '0.51.0' -and $VersionCode -le 50000) {
+        throw 'The v0.51 Android versionCode must be greater than the public v0.50 versionCode.'
+    }
+    if (!$PSBoundParameters.ContainsKey('ReleaseChannel')) { $ReleaseChannel = 'beta' }
+}
 if ($VersionName) { $apkVersion = $VersionName }
 if ($VersionCode -lt 1) { throw 'Invalid Android version code.' }
 if ($EosBucket -and ($EosBucket -notmatch '^[A-Za-z0-9._-]{1,64}$' -or !$loginScheme)) {
