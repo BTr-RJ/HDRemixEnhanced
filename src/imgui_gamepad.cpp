@@ -170,6 +170,30 @@ ImGuiGamepad::~ImGuiGamepad() {
 #endif
 }
 
+bool ImGuiGamepad::BackDown() {
+#if defined(_WIN32)
+  if (!ProgramInForeground()) return false;
+  bool down = false;
+  scan_.Poll(ImGui::GetTime(), [&down](int slot) {
+    XINPUT_STATE state{};
+    if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
+    down |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+    return true;
+  });
+  return down;
+#else
+  int count = 0;
+  SDL_JoystickID* ids = SDL_GetGamepads(&count);
+  bool down = false;
+  for (int i = 0; ids && i < count && !down; ++i) {
+    if (SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]))
+      down = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
+  }
+  SDL_free(ids);
+  return down;
+#endif
+}
+
 void ImGuiGamepad::Update(ImGuiIO& io) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
   // is in front, which is what releases the keys of a pad that was unplugged or is in use elsewhere.

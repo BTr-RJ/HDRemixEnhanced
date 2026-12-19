@@ -39,6 +39,8 @@ class ImGuiGamepad {
 
   void Update(ImGuiIO& io);
   void Release(ImGuiIO& io);
+  // Reads Back/Select without feeding navigation or taking SDL events from the game.
+  bool BackDown();
 
  private:
   struct Input {

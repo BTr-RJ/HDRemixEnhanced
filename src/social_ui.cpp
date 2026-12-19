@@ -527,7 +527,7 @@ class FriendsList final : public ModalDialog {
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6",
+    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6 / Back (Select)",
                          SocialPanelFont(io, 32.0f))) {
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
@@ -605,6 +605,13 @@ class FriendsList final : public ModalDialog {
   char name_[33];
   bool focused_ = false;
 };
+
+void OpenFriends() {
+  g_post([] {
+    if (g_key_window && g_key_window->HasFocus() && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured())
+      new FriendsList(g_drawer);
+  });
+}
 
 class LobbyChat final : public ModalDialog {
  public:
@@ -736,6 +743,13 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
+    if (g_key_window && g_key_window->HasFocus()) {
+      const bool down = shortcuts_.BackDown();
+      if (down && !back_held_ && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured()) OpenFriends();
+      back_held_ = down;
+    } else {
+      back_held_ = true;
+    }
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
@@ -806,6 +820,8 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
   }
 
  private:
+  ImGuiGamepad shortcuts_;
+  bool back_held_ = true;
   double next_ = 0;
   bool talk_sent_ = false;
 };
@@ -837,9 +853,8 @@ class FriendsKey final : public rex::ui::WindowInputListener {
       return;
     }
     if (e.virtual_key() != rex::ui::VirtualKey::kF6) return;
-    g_post([] {
-      if (!ModalDialog::AnyOpen()) new FriendsList(g_drawer);
-    });
+    e.set_handled(true);
+    OpenFriends();
   }
 
   void OnKeyUp(rex::ui::KeyEvent& e) override {
