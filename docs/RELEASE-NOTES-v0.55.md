@@ -4,7 +4,7 @@
 
 - Fixed an early desynchronization when a player rejoins an Android-hosted match. Both players now start from the same character-select seed and a fresh afterimage history.
 - Fixed a crash in character selection when an alternate portrait is unavailable.
-- When the online roster excludes Akuma, pressing Up on E. Honda keeps E. Honda selected without previewing another fighter.
+- When the online roster excludes Akuma, pressing Up on E. Honda wraps to Fei Long in the same column.
 - For online play, both players need v0.55.
 - Casual and Tournament matches use the optional roster that both players enable and support. Ranked keeps its standard roster.
 - Failed match starts and lost synchronization now close the failed connection and show a message so players can join another match.

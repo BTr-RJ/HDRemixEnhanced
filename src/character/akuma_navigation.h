@@ -71,19 +71,18 @@ constexpr uint16_t kSelectUp = 0x8;
 constexpr uint16_t kSelectDirectionMask = 0xF;
 constexpr uint32_t kTitleUpdate023SelectPads = 0x83C13430;
 
-constexpr uint32_t RosterPreviewIndex(uint8_t hover, uint32_t preview, uint16_t pad) {
-  // Negative indexes from the guest represent portraits that are hidden.
-  if (preview <= kAkumaSelect && BlocksNativeAkumaMove(SelectLayout::kVersus, hover, (pad & kSelectUp) != 0))
-    return hover;
-  return preview;
+constexpr int LockedAkumaWrap(uint8_t hover, uint8_t pad) {
+  return BlocksNativeAkumaMove(SelectLayout::kVersus, hover, (pad & kSelectUp) != 0)
+             ? BottomRowAt(SelectLayout::kVersus, kHondaColumn) : kNoColumn;
 }
 
-// The shared TU023 handler applies the combined direction to both hovers.
-// Up has priority over the other directions, including diagonal input.
-constexpr bool BlocksSharedAkumaMove(SelectLayout layout, uint8_t first, uint8_t second,
-                                    uint16_t combined) {
-  const bool up = (combined & kSelectUp) != 0;
-  return BlocksNativeAkumaMove(layout, first, up) || BlocksNativeAkumaMove(layout, second, up);
+constexpr uint32_t RosterPreviewIndex(uint8_t hover, uint32_t preview, uint16_t pad) {
+  // Negative indexes from the guest represent portraits that are hidden.
+  if (preview <= kAkumaSelect && (pad & kSelectUp) &&
+      (hover == TopRowAt(SelectLayout::kVersus, kHondaColumn) ||
+       hover == BottomRowAt(SelectLayout::kVersus, kHondaColumn)))
+    return hover;
+  return preview;
 }
 
 inline int TopRowColumn(SelectLayout layout, uint8_t live) {
