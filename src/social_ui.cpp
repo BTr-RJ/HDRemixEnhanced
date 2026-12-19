@@ -94,7 +94,7 @@ constexpr ImVec4 kPanelAccent{1.0f, 0.70f, 0.40f, 1.0f};
 constexpr ImVec4 kPanelFocus{0.49f, 0.78f, 1.0f, 1.0f};
 constexpr ImVec4 kPanelFill{0.09f, 0.07f, 0.11f, 0.98f};
 
-enum class PanelPlacement { kMenu, kFriends, kLobby, kPrompt };
+enum class PanelPlacement { kMenu, kFriends, kLobby, kVoice, kPrompt };
 
 float SocialPanelFont(const ImGuiIO& io, float size_at_1080p) {
   return std::clamp(size_at_1080p * io.DisplaySize.y / 1080.0f, 18.0f, 52.0f);
@@ -109,11 +109,13 @@ bool BeginOnlinePanel(const char* id, const char* title, const ImGuiIO& io, bool
   const float width = std::min(width_in_fonts * font, width_limit);
   const bool friends = placement == PanelPlacement::kFriends;
   const bool menu = friends || placement == PanelPlacement::kMenu;
-  const float center_y = menu ? 0.53f : placement == PanelPlacement::kLobby ? 0.63f : 0.48f;
+  const bool lobby = placement == PanelPlacement::kLobby;
+  const bool voice = placement == PanelPlacement::kVoice;
+  const float center_y = menu ? 0.53f : lobby ? 0.63f : voice ? 0.50f : 0.48f;
   const float menu_left = std::min(io.DisplaySize.x * 0.065f, (io.DisplaySize.x - width) * 0.5f);
   ImGui::SetNextWindowPos({menu ? menu_left : io.DisplaySize.x * 0.5f, io.DisplaySize.y * center_y},
                           ImGuiCond_Always, {menu ? 0.0f : 0.5f, 0.5f});
-  const float height_fraction = friends ? 0.62f : placement == PanelPlacement::kLobby ? 0.54f : 0.82f;
+  const float height_fraction = friends ? 0.62f : lobby || voice ? 0.54f : 0.82f;
   const float max_height = io.DisplaySize.y * height_fraction;
   ImGui::SetNextWindowSizeConstraints({width, 0}, {width, max_height});
   if (!*focused) {
@@ -709,8 +711,8 @@ class LobbyVoice final : public ModalDialog {
       return;
     }
 
-    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 40.0f, PanelPlacement::kLobby, "F9",
-                         SocialPanelFont(io, 36.0f))) {
+    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 31.0f, PanelPlacement::kVoice, "F9",
+                         std::min(SocialPanelFont(io, 28.0f), 36.0f))) {
       const auto& voice = g_client->Voice();
       if (voice.status.empty() || voice.status == "unavailable") {
         Hint(Tr("Voice is unavailable in this lobby."));
