@@ -599,9 +599,8 @@ REX_HOOK_RAW(tu023_sub_8217AC20) {
   });
 }
 REX_HOOK_RAW(tu023_sub_82381458) {
-  // All TU023 fight setup paths clear both fighters' round wins here.
-  ssf2t::character::cpu_fight_palette.reset();
-  ssf2t::character::cpu_fight_palette_pending = true;
+  // TU023 clears both fighters' round wins here for a new bout.
+  ssf2t::character::BeginCpuFightPalette();
   __imp__tu023_sub_82381458(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_82179EF8);
