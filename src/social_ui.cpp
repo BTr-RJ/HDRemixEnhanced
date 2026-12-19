@@ -527,7 +527,12 @@ class FriendsList final : public ModalDialog {
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6 / Back (Select)",
+#if defined(_WIN32)
+    constexpr const char* shortcut = "F6 / Back (Select)";
+#else
+    constexpr const char* shortcut = "F6 / X";
+#endif
+    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, shortcut,
                          SocialPanelFont(io, 32.0f))) {
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
@@ -743,6 +748,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
+#if defined(_WIN32)
     if (g_key_window && g_key_window->HasFocus()) {
       const bool down = shortcuts_.BackDown();
       if (down && !back_held_ && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured()) OpenFriends();
@@ -750,6 +756,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     } else {
       back_held_ = true;
     }
+#endif
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
@@ -820,8 +827,10 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
   }
 
  private:
+#if defined(_WIN32)
   ImGuiGamepad shortcuts_;
   bool back_held_ = true;
+#endif
   double next_ = 0;
   bool talk_sent_ = false;
 };
@@ -904,10 +913,14 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   g_client = std::make_unique<online::SocialClient>(control);
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
+#if defined(__linux__) && !defined(__ANDROID__)
+    OpenFriends();
+#else
     g_post([] {
       if (ModalDialog::AnyOpen() || online::DesktopEosInputCaptured()) return;
       if (!online::ShowDesktopEosFriends()) new InvitePicker(g_drawer);
     });
+#endif
   });
   if (window) {
     g_key = std::make_unique<FriendsKey>(window);

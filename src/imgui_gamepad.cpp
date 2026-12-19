@@ -170,8 +170,8 @@ ImGuiGamepad::~ImGuiGamepad() {
 #endif
 }
 
-bool ImGuiGamepad::BackDown() {
 #if defined(_WIN32)
+bool ImGuiGamepad::BackDown() {
   if (!ProgramInForeground()) return false;
   bool down = false;
   scan_.Poll(ImGui::GetTime(), [&down](int slot) {
@@ -181,18 +181,8 @@ bool ImGuiGamepad::BackDown() {
     return true;
   });
   return down;
-#else
-  int count = 0;
-  SDL_JoystickID* ids = SDL_GetGamepads(&count);
-  bool down = false;
-  for (int i = 0; ids && i < count && !down; ++i) {
-    if (SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i]))
-      down = SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
-  }
-  SDL_free(ids);
-  return down;
-#endif
 }
+#endif
 
 void ImGuiGamepad::Update(ImGuiIO& io) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
