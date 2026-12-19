@@ -94,7 +94,7 @@ constexpr ImVec4 kPanelAccent{1.0f, 0.70f, 0.40f, 1.0f};
 constexpr ImVec4 kPanelFocus{0.49f, 0.78f, 1.0f, 1.0f};
 constexpr ImVec4 kPanelFill{0.09f, 0.07f, 0.11f, 0.98f};
 
-enum class PanelPlacement { kMenu, kLobby, kPrompt };
+enum class PanelPlacement { kMenu, kFriends, kLobby, kPrompt };
 
 float SocialPanelFont(const ImGuiIO& io, float size_at_1080p) {
   return std::clamp(size_at_1080p * io.DisplaySize.y / 1080.0f, 18.0f, 52.0f);
@@ -107,12 +107,14 @@ bool BeginOnlinePanel(const char* id, const char* title, const ImGuiIO& io, bool
   const bool wide = io.DisplaySize.x >= io.DisplaySize.y * 1.55f;
   const float width_limit = io.DisplaySize.x * (wide ? 0.69f : 0.88f);
   const float width = std::min(width_in_fonts * font, width_limit);
-  const bool menu = placement == PanelPlacement::kMenu;
+  const bool friends = placement == PanelPlacement::kFriends;
+  const bool menu = friends || placement == PanelPlacement::kMenu;
   const float center_y = menu ? 0.53f : placement == PanelPlacement::kLobby ? 0.63f : 0.48f;
   const float menu_left = std::min(io.DisplaySize.x * 0.065f, (io.DisplaySize.x - width) * 0.5f);
   ImGui::SetNextWindowPos({menu ? menu_left : io.DisplaySize.x * 0.5f, io.DisplaySize.y * center_y},
                           ImGuiCond_Always, {menu ? 0.0f : 0.5f, 0.5f});
-  const float max_height = io.DisplaySize.y * (placement == PanelPlacement::kLobby ? 0.54f : 0.82f);
+  const float height_fraction = friends ? 0.62f : placement == PanelPlacement::kLobby ? 0.54f : 0.82f;
+  const float max_height = io.DisplaySize.y * height_fraction;
   ImGui::SetNextWindowSizeConstraints({width, 0}, {width, max_height});
   if (!*focused) {
     *focused = true;
@@ -532,8 +534,8 @@ class FriendsList final : public ModalDialog {
 #else
     constexpr const char* shortcut = "F6 / X";
 #endif
-    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, shortcut,
-                         SocialPanelFont(io, 32.0f))) {
+    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 28.0f, PanelPlacement::kFriends, shortcut,
+                         std::min(SocialPanelFont(io, 25.0f), 34.0f))) {
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
