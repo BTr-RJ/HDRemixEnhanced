@@ -635,7 +635,7 @@ class FriendsList final : public SocialPanelDialog {
           std::memset(name_, 0, sizeof(name_));
         }
 #else
-        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Launcher on Windows."));
+        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
 #endif
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {

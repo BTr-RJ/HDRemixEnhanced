@@ -15,7 +15,7 @@
 - In the lobby, X opens Friends on Linux and the official Epic overlay on Windows. Desktop panels support SDL-mapped controllers, including non-XInput gamepads.
 - In the Windows Epic Social Overlay, navigate with the directional pad or left stick, select with A, and close with B.
 - A separate press of B in the Windows game lobby opens the normal leave confirmation. The directional pad and A work in this dialog and the menus after leaving.
-- On Linux and Android, Friends lets you invite existing Epic friends to a match. Add new Epic friends in the Epic Games Launcher on Windows.
+- On Linux and Android, Friends lets you invite existing Epic friends to a match. Add new Epic friends in the Epic Games Mobile App or in the Epic Games Launcher on Windows.
 - Open Multiplayer → Tournament to start a tournament. The Friends panel hides its tournament shortcut while a regular lobby is open.
 - The Linux EOS bridge leaves its lobby when the game process is terminated.
 
