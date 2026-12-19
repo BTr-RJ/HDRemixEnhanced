@@ -32,7 +32,7 @@ struct TitleUpdate023Move {
   static constexpr uint32_t kMode = 0x83CA2E67;
   static constexpr uint32_t kHdStyle = 0x83A387E5;
   static constexpr uint32_t kSelected = 0x83CD57E6;
-  static constexpr uint32_t kSharedSelectPads = 0x83C13430;
+  static constexpr uint32_t kSharedSelectPads = kTitleUpdate023SelectPads;
   static constexpr uint32_t kOnlineMoves = 0x83A2D210;
   static constexpr uint32_t kOnlineSelectMoves = 0x83A2D298;
 };

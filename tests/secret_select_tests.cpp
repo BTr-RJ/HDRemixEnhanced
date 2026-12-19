@@ -289,6 +289,12 @@ int main() {
   CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 1, 0x79));  // Punches and up-right.
   CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 0, 0x71));  // Punches and right.
   CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 0, 2, 0x8));
+  CHECK(RosterPreviewIndex(1, 2, kSelectUp) == 1);  // E. Honda with a one-frame Blanka preview.
+  CHECK(RosterPreviewIndex(1, 8, kSelectUp) == 1);  // E. Honda with a one-frame M. Bison preview.
+  CHECK(RosterPreviewIndex(1, 32, kSelectUp | 0x1) == 1);
+  CHECK(RosterPreviewIndex(1, 2, 0x1) == 2);  // Moving right to Blanka.
+  CHECK(RosterPreviewIndex(0, 8, kSelectUp) == 8);
+  CHECK(RosterPreviewIndex(1, 0xFFFFFFFF, kSelectUp) == 0xFFFFFFFF);
   TestSelectionIsValidatedPerSide();
   TestReportsKeepRyuAndEvilRyuApart();
   TestEveryPairingOfSecretAndNormalFightersIsAccepted();

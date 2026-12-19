@@ -49,6 +49,8 @@ struct Base013Roster {
 };
 
 #if SSF2T_TITLE_UPDATE_IMAGE
+constexpr uint32_t kTitleUpdate023PortraitIndex = 0x83A21374;
+
 struct TitleUpdate023Roster {
   static constexpr uint32_t kLive = 0x83CA71B4;
   static constexpr uint32_t kLayout = 0x83CA2E26;
@@ -264,16 +266,14 @@ REX_HOOK_RAW(tu023_sub_821739B8) {
   constexpr uint32_t kPortraitSentinel = 1;
   constexpr uint32_t kPlayerOneAlternate = 0x82177BD4;
   constexpr uint32_t kPlayerTwoAlternate = 0x82178280;
-  constexpr uint32_t kPlayerOnePortraitIndex = 0x83A21374;
-  constexpr uint32_t kPlayerTwoPortraitIndex = 0x83A21378;
   constexpr uint32_t kPortraitTable = 0x83BE5A20;
   const uint32_t caller = uint32_t(ctx.lr);
   if (ctx.r3.u32 == kPortraitSentinel &&
       (caller == kPlayerOneAlternate || caller == kPlayerTwoAlternate)) {
     // The roster has already read this player's normal portrait. Reuse it
     // when the alternate entry contains a marker instead of a texture.
-    const uint32_t index_address =
-        caller == kPlayerOneAlternate ? kPlayerOnePortraitIndex : kPlayerTwoPortraitIndex;
+    const uint32_t index_address = ssf2t::character::kTitleUpdate023PortraitIndex +
+                                   (caller == kPlayerOneAlternate ? 0 : 4);
     const uint32_t index = ssf2t::LoadBE32(base, index_address);
     ctx.r3.u64 = ssf2t::LoadBE32(base, kPortraitTable + index * 4);
   }
@@ -281,6 +281,28 @@ REX_HOOK_RAW(tu023_sub_821739B8) {
 }
 
 REX_HOOK_RAW(tu023_sub_82177748) {
-  ssf2t::character::DrawRoster<ssf2t::character::TitleUpdate023Roster>(ctx, base, __imp__tu023_sub_82177748);
+  using namespace ssf2t;
+  using namespace ssf2t::character;
+  using Roster = TitleUpdate023Roster;
+  const uint8_t mode = *GuestHost(base, Roster::kMode);
+  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma) {
+    DrawRoster<Roster>(ctx, base, __imp__tu023_sub_82177748);
+    return;
+  }
+
+  // TU023 can render a predicted portrait index for one frame even when the
+  // native cursor never moved. Use the actual hover for that draw only.
+  std::array<uint32_t, 2> before{}, displayed{};
+  for (uint32_t side = 0; side < before.size(); ++side) {
+    const uint32_t index = kTitleUpdate023PortraitIndex + 4 * side;
+    before[side] = LoadBE32(base, index);
+    displayed[side] = RosterPreviewIndex(*GuestHost(base, Roster::kLive + side), before[side],
+                                         LoadBE16(base, kTitleUpdate023SelectPads + 2 * side));
+    if (displayed[side] != before[side]) StoreBE32(base, index, displayed[side]);
+  }
+  DrawRoster<Roster>(ctx, base, __imp__tu023_sub_82177748);
+  for (uint32_t side = 0; side < before.size(); ++side) {
+    if (displayed[side] != before[side]) StoreBE32(base, kTitleUpdate023PortraitIndex + 4 * side, before[side]);
+  }
 }
 #endif
