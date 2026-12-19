@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -405,9 +406,27 @@ struct PlayerMatchHooks {
 #if defined(_WIN32)
     // Use the controller that operates the lobby even if the native input
     // system assigned that physical pad to another local slot.
-    if (ssf2t::SocialLobbyBackPressed() && user == int32_t(LoadBE32(base, G::kUserIndex))) {
-      reading.buttons |= rex::input::X_INPUT_GAMEPAD_B;
-      ssf2t::StoreBE16(pad, 0, reading.buttons);
+    if (user >= 0 && user < 4) {
+      struct LobbyBackState {
+        uint32_t packet_offset = 0;
+        bool added = false;
+      };
+      static thread_local std::array<LobbyBackState, 4> lobby_back;
+      auto& back = lobby_back[size_t(user)];
+      const bool add_back = ssf2t::SocialLobbyBackPressed() && user == int32_t(LiveUser<G>(base)) &&
+                            (reading.buttons & rex::input::X_INPUT_GAMEPAD_B) == 0;
+      // The guest uses the packet number to detect input changes. Account
+      // for both edges of the button we merge into its native controller.
+      if (add_back != back.added) {
+        back.added = add_back;
+        ++back.packet_offset;
+      }
+      if (add_back) {
+        reading.buttons |= rex::input::X_INPUT_GAMEPAD_B;
+        ssf2t::StoreBE16(pad, 0, reading.buttons);
+      }
+      if (back.packet_offset)
+        StoreBE32(pad - 4, 0, LoadBE32(pad - 4, 0) + back.packet_offset);
     }
 #endif
     reading.left_trigger = pad[2];
