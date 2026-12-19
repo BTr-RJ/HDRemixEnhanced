@@ -1,13 +1,12 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
-#include <random>
-#include <string_view>
 
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
+#include "character/cpu_fight_palette.h"
 #include "character/cpu_marker.h"
 #include "character/select_activity.h"
 #include "character/evil_ryu_actions.h"
@@ -23,13 +22,11 @@
 #include "character/ultra_fighters.h"
 #include "character/ultra_navigation.h"
 #include "character/ultra_select_presentation.h"
-#include "character/versus_cpu.h"
 #include "character/violent_ken_actions.h"
 #include "character/violent_ken_data.h"
 #include "guest_memory.h"
 #include "netplay/fight_snapshot.h"
 #include "netplay/guest_netplay.h"
-#include "netplay_setting.h"
 #include "settings.h"
 #include "title_update_image.h"
 
@@ -41,7 +38,7 @@ REX_EXTERN(base013_sub_823F8798);
 REX_EXTERN(base013_sub_823F8EE8);
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_8217AC20);
-REX_EXTERN(__imp__tu023_sub_82239418);
+REX_EXTERN(__imp__tu023_sub_822391E8);
 REX_EXTERN(tu023_sub_823FE638);
 REX_EXTERN(tu023_sub_823F9038);
 REX_EXTERN(tu023_sub_823F90A8);
@@ -73,7 +70,6 @@ struct Base013Hd {
 #if SSF2T_TITLE_UPDATE_IMAGE
 struct TitleUpdate023Hd {
   using Netplay = netplay::TitleUpdate023Netplay;
-  static constexpr uint32_t kCpuPaletteReset = 0x82239418;  // hooked: a new fight forgets the CPU palette choice
   static constexpr uint32_t kColourP1 = 0x83C13412;
   static constexpr uint32_t kColourP2 = 0x83C13411;
   static constexpr uint32_t kRyuPaletteSlot10 = 0x83BE3380;
@@ -486,62 +482,6 @@ void DrawSprite(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
   RestoreSprite(sprite, restore, base);
 }
 
-#if SSF2T_TITLE_UPDATE_IMAGE
-using PaletteGame = netplay::TitleUpdate023Netplay;
-// TU023 selects the original HD Remix costume in the native jab slot.
-constexpr uint8_t kClassicPalette = 8;
-int g_cpu_palette = -1;
-
-int CpuPaletteSide(const uint8_t* base) {
-  const uint8_t mode = *GuestHost(base, PaletteGame::kGameMode);
-  if (mode == kLocalVersusGameMode) return GlobalVersusCpu().SideIn(mode);
-  if (mode != kArcadeGameMode && mode != kTrainingGameMode) return -1;
-  const uint32_t block = LoadBE32(base, PaletteGame::kFighterBlockPointer);
-  if (!PlausibleGuestPointer(block)) return -1;
-  const uint32_t p1 = block + netplay::kFighterOffsets[0];
-  const uint32_t p2 = block + netplay::kFighterOffsets[1];
-  const bool first_human = *GuestHost(base, p1 + kFighterHumanOffset) != 0;
-  const bool second_human = *GuestHost(base, p2 + kFighterHumanOffset) != 0;
-  if (first_human == second_human) return -1;
-  return first_human ? 1 : 0;
-}
-
-uint8_t RandomCpuPalette() {
-  if (g_cpu_palette < 0) {
-    static std::mt19937 random_engine(std::random_device{}());
-    g_cpu_palette = std::uniform_int_distribution<int>(0, kPaletteColours - 1)(random_engine);
-  }
-  return uint8_t(g_cpu_palette);
-}
-
-void DrawCpuPalette(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
-  const std::string_view palette = REXCVAR_GET(ssf2t_cpu_palette);
-  if ((palette != "classic" && palette != "random") ||
-      LoadBE32(base, PaletteGame::kStateFunction) != PaletteGame::kFightLoop ||
-      OnlineSelectMode(*GuestHost(base, PaletteGame::kGameMode))) {
-    return DrawSprite<TitleUpdate023Hd>(ctx, base, original);
-  }
-  const int side = CpuPaletteSide(base);
-  if (side < 0) return DrawSprite<TitleUpdate023Hd>(ctx, base, original);
-  const auto memory = netplay::GuestMemory{base};
-  const uint32_t block = memory.U32(PaletteGame::kFighterBlockPointer);
-  if (!PlausibleGuestPointer(block)) return DrawSprite<TitleUpdate023Hd>(ctx, base, original);
-  uint8_t* colour = GuestHost(base, side == 0 ? TitleUpdate023Hd::kColourP1 : TitleUpdate023Hd::kColourP2);
-  const uint8_t saved = *colour;
-  uint8_t selected = palette == "classic" ? kClassicPalette : RandomCpuPalette();
-  const auto human_colour = memory.U8(side == 0 ? TitleUpdate023Hd::kColourP2 : TitleUpdate023Hd::kColourP1);
-  const int cpu = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[side]);
-  const int human = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[1 - side]);
-  if (cpu >= 0 && cpu == human && selected == human_colour) {
-    selected = palette == "classic" ? saved : uint8_t((selected + 1) % kPaletteColours);
-  }
-  // The native renderer reads this selector to choose a texture. Restore it before any game update.
-  *colour = selected;
-  DrawSprite<TitleUpdate023Hd>(ctx, base, original);
-  *colour = saved;
-}
-#endif
-
 constexpr uint32_t kPresentationMode = 0x83A2130C;
 constexpr std::array<uint32_t, 4> kSharedPortraitModes = {2, 3, 5, 9};
 constexpr uint32_t kLosingMode = 6;
@@ -667,12 +607,15 @@ REX_HOOK_RAW(tu023_sub_8217AC20) {
       g_roster_cursor_scale = CompactRosterScale(layout);
     }
   }
-  DrawCpuPalette(ctx, base, __imp__tu023_sub_8217AC20);
+  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette), [&] {
+    DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
+  });
   g_roster_cursor_scale = 1.0f;
 }
-REX_HOOK_RAW(tu023_sub_82239418) {
-  __imp__tu023_sub_82239418(ctx, base);
-  ssf2t::character::g_cpu_palette = -1;
+REX_HOOK_RAW(tu023_sub_822391E8) {
+  // This TU023 setup zeros both fighters' round wins before the first round.
+  ssf2t::character::cpu_fight_palette.reset();
+  __imp__tu023_sub_822391E8(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
