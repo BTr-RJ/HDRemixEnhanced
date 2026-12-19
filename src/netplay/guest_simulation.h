@@ -97,7 +97,10 @@ class GuestSimulation final : public Simulation {
     at = Put(at, base_ + G::kRngState, kRngStateBytes);
     at = Put(at, base_ + G::kSideOrder, kSideOrderBytes);
     std::memcpy(at, history_.words(), sizeof(InputWord) * kPlayers);
-    SaveHostState(at + sizeof(InputWord) * kPlayers);
+    uint16_t select_seed = 0;
+    if constexpr (G::kSelectRngSeed != 0) select_seed = LoadBE16(base_, G::kSelectRngSeed);
+    StoreBE16(out.data(), kSelectSeedOffset, select_seed);
+    SaveHostState(out.data() + kSimBlobSize);
     if (save_fade_) SaveFade(out.data() + kSimBlobSize + HostStateBytes());
     if constexpr (G::kTrailHistory != 0) {
       if (SavesTrailHistory()) Put(out.data() + TrailHistoryOffset(), base_ + G::kTrailHistory, kTrailHistoryBytes);
@@ -124,8 +127,11 @@ class GuestSimulation final : public Simulation {
     InputWord previous[kPlayers];
     std::memcpy(previous, at, sizeof(previous));
     history_.set_previous(previous);
-    LoadHostState(at + sizeof(previous));
+    LoadHostState(in.data() + kSimBlobSize);
     Callback(kCmdLoad, 0);
+    if constexpr (G::kSelectRngSeed != 0) {
+      Take(base_ + G::kSelectRngSeed, in.data() + kSelectSeedOffset, sizeof(uint16_t));
+    }
     if (save_fade_) LoadFade(fade);
     // Without this a replay shifts the history again, and the trail objects it feeds diverge from the peer.
     if constexpr (G::kTrailHistory != 0) {
@@ -199,6 +205,12 @@ class GuestSimulation final : public Simulation {
       SetInput(player, 0, 0);
       if (calls_.input_repeat) StoreBE32(base_, G::kInputTable + player * kInputEntryStride + 28, 0);
     }
+  }
+
+  // Online Character Select starts a new fight. The native snapshot still holds the previous fight's trails.
+  // Clear the history once before agreeing on frame zero. Rollback within this fight still restores it.
+  void ClearPreviousFightTrails() {
+    if constexpr (G::kTrailHistory != 0) std::memset(base_ + G::kTrailHistory, 0, kTrailHistoryBytes);
   }
 
   void SetPrevious(const InputWord (&previous)[kPlayers]) { history_.set_previous(previous); }

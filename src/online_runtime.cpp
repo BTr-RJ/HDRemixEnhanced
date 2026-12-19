@@ -137,7 +137,7 @@ online::SecretCapabilities LocalSecretCapabilities() {
 online::ServiceConfig MakeConfig() {
   online::ServiceConfig config;
   config.guest = GuestName(g_guest);
-  config.build = netplay::kNetplayBuild;
+  config.build = online::kLobbyMatchBuild;
   config.version = SSF2T_PORT_VERSION;
   config.platform = PlatformName();
   config.host_port = kNetplayHostPort;
@@ -183,7 +183,7 @@ void ConfigureOnline(const std::filesystem::path&, GuestVersion guest) {
   std::lock_guard<std::mutex> lock(g_mutex);
   g_guest = guest;
   g_configured = true;
-  if (g_service) g_service->SetGuest(GuestName(guest), netplay::kNetplayBuild);
+  if (g_service) g_service->SetGuest(GuestName(guest), online::kLobbyMatchBuild);
 }
 
 online::OnlineService& Online() {

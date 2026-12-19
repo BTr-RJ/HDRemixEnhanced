@@ -651,6 +651,11 @@ void TestCarriedStateIsTakenFromTheHost() {
   join.blob[rng + 4] = 0x22;
   host.blob[side] = 0x05;
   join.blob[side] = 0x07;
+  // The seed read on the first select step is separate from the current RNG table.
+  host.blob[kSelectSeedOffset] = 0x12;
+  host.blob[kSelectSeedOffset + 1] = 0x34;
+  join.blob[kSelectSeedOffset] = 0xFE;
+  join.blob[kSelectSeedOffset + 1] = 0xDC;
   host.blob[repeat_counter] = 0x55;
   join.blob[repeat_counter] = 0x66;
   const std::vector<uint8_t> host_before = host.blob;
@@ -662,7 +667,8 @@ void TestCarriedStateIsTakenFromTheHost() {
   CHECK(FrameZeroView(join.blob) == FrameZeroView(host.blob));
   CHECK(join.blob[repeat_counter] == 0x66);
   CHECK(join.blob[rng + 4] == 0x11 && join.blob[side] == 0x05);
-  CHECK(host.Reported("frame0 state MISMATCH fight=0 regions=arena,globals,rng,side"));
+  CHECK(join.blob[kSelectSeedOffset] == 0x12 && join.blob[kSelectSeedOffset + 1] == 0x34);
+  CHECK(host.Reported("frame0 state MISMATCH fight=0 regions=arena,globals,rng,side,prev_seed"));
   CHECK(host.Reported("frame0 state match fight=0 round=1") && join.Reported("frame0 state match fight=0 round=1"));
   CHECK(rig.host.frame_zero_refusal() == FrameZeroRefusal::kNone);
   CHECK(SimsAgree(rig));

@@ -16,6 +16,8 @@ class Value;
 namespace ssf2t::online {
 
 inline constexpr int kLobbyProtocol = 3;
+// Build value in EOS bridge match metadata. The rollback handshake versions its snapshots separately.
+inline constexpr uint16_t kLobbyMatchBuild = 3;
 inline constexpr char kGameId[] = "ssf2t-hd-remix-pc";
 inline constexpr char kGuestBase013[] = "base013";
 inline constexpr char kGuestTu023[] = "tu023";

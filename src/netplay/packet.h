@@ -13,8 +13,8 @@ namespace ssf2t::netplay {
 
 inline constexpr uint32_t kPacketMagic = 0x53465254;  // "SFRT"
 inline constexpr uint8_t kProtocolVersion = 1;
-// A peer without the frame-0 setup agreement would leave the other waiting at frame 0.
-inline constexpr uint16_t kNetplayBuild = 3;
+// Build 4 includes the native Character Select reseed in the startup agreement and rollback snapshots.
+inline constexpr uint16_t kNetplayBuild = 4;
 inline constexpr size_t kHeaderSize = 16;
 inline constexpr size_t kMaxInputsPerPacket = 32;
 inline constexpr size_t kMaxPacketSize = 256;

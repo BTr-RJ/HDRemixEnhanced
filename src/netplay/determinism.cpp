@@ -58,6 +58,7 @@ std::string DescribeOffset(size_t offset) {
       {"input_ring", table_end, ring_end},
       {"rng", ring_end, rng_end},
       {"side_order", rng_end, kSimStateSize},
+      {"select_seed", kSelectSeedOffset, kSimBlobSize},
   };
   char text[48];
   for (const Region& r : regions) {
@@ -80,7 +81,7 @@ struct StateRegion {
 constexpr StateRegion kStateRegionTable[] = {
     {"arena", kArenaSaveSize}, {"globals", kGlobalsSaveSize}, {"table", kInputTableStateBytes},
     {"ring", kInputRingBytes}, {"rng", kRngStateBytes},       {"side", kSideOrderBytes},
-    {"prev", kSimBlobSize - kSimStateSize},
+    {"prev_seed", kSimBlobSize - kSimStateSize},
 };
 static_assert(std::size(kStateRegionTable) == kStateRegions);
 
