@@ -819,7 +819,7 @@ Create an Online Match room first.	Crea primero una sala de Partida en línea.
 That room is no longer open.	Esa sala ya no está abierta.
 Not available right now.	No disponible ahora.
 Friend requests are managed in the Epic Games launcher.	Las solicitudes de amistad se gestionan en el launcher de Epic Games.
-Add friends in the Epic Games Launcher on Windows.	Añade amigos desde el iniciador de Epic Games en Windows.
+Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows.	Añade amigos desde la app móvil de Epic Games o el iniciador de Epic Games en Windows.
 Epic could not do that.	Epic no pudo hacerlo.
 No friends yet. Add them from the Friends list (F6).	Aún no tienes amigos. Añádelos desde la lista de amigos (F6).
 Players	Jugadores

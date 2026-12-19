@@ -642,7 +642,7 @@ class FriendsList final : public ModalDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
-        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Launcher on Windows."));
+        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
         ImGui::Spacing();
