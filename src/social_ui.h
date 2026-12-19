@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 
 namespace rex::ui {
@@ -16,7 +17,7 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
 void DetachSocialUi();
 void SetSocialLobbyVisible(bool visible);
 #if defined(_WIN32)
-bool SocialLobbyBackPressed();
+uint16_t SocialLobbyPadButtons();
 #endif
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);

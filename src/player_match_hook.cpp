@@ -11,9 +11,6 @@
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
-#if defined(_WIN32)
-#include <rex/input/input.h>
-#endif
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
@@ -407,26 +404,26 @@ struct PlayerMatchHooks {
     // Use the controller that operates the lobby even if the native input
     // system assigned that physical pad to another local slot.
     if (user >= 0 && user < 4) {
-      struct LobbyBackState {
+      struct LobbyPadState {
         uint32_t packet_offset = 0;
-        bool added = false;
+        uint16_t added = 0;
       };
-      static thread_local std::array<LobbyBackState, 4> lobby_back;
-      auto& back = lobby_back[size_t(user)];
-      const bool add_back = ssf2t::SocialLobbyBackPressed() && user == int32_t(LiveUser<G>(base)) &&
-                            (reading.buttons & rex::input::X_INPUT_GAMEPAD_B) == 0;
+      static thread_local std::array<LobbyPadState, 4> lobby_pad;
+      auto& input = lobby_pad[size_t(user)];
+      const uint16_t added = user == int32_t(LiveUser<G>(base))
+                                 ? uint16_t(ssf2t::SocialLobbyPadButtons() & ~reading.buttons) : 0;
       // The guest uses the packet number to detect input changes. Account
       // for both edges of the button we merge into its native controller.
-      if (add_back != back.added) {
-        back.added = add_back;
-        ++back.packet_offset;
+      if (added != input.added) {
+        input.added = added;
+        ++input.packet_offset;
       }
-      if (add_back) {
-        reading.buttons |= rex::input::X_INPUT_GAMEPAD_B;
+      if (added) {
+        reading.buttons |= added;
         ssf2t::StoreBE16(pad, 0, reading.buttons);
       }
-      if (back.packet_offset)
-        StoreBE32(pad - 4, 0, LoadBE32(pad - 4, 0) + back.packet_offset);
+      if (input.packet_offset)
+        StoreBE32(pad - 4, 0, LoadBE32(pad - 4, 0) + input.packet_offset);
     }
 #endif
     reading.left_trigger = pad[2];

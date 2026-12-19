@@ -179,6 +179,14 @@ ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
   if (!ProgramInForeground()) return {};
   Input input;
   Read(input);
+#if defined(_WIN32)
+  constexpr WORD kLobbyButtons = XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_DPAD_UP |
+                                XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT;
+  WORD lobby_buttons = 0;
+  for (size_t i = 0; i < std::size(kXInputButtons); ++i) {
+    if (input.down[i]) lobby_buttons |= kXInputButtons[i].mask & kLobbyButtons;
+  }
+#endif
   return {
 #if defined(_WIN32)
       ButtonDown(input.down, ImGuiKey_GamepadBack),
@@ -187,7 +195,7 @@ ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
 #endif
       ButtonDown(input.down, ImGuiKey_GamepadFaceLeft), ButtonDown(input.down, ImGuiKey_GamepadFaceUp),
 #if defined(_WIN32)
-      ButtonDown(input.down, ImGuiKey_GamepadFaceRight),
+      lobby_buttons,
 #endif
   };
 }

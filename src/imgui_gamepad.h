@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 #include <vector>
 
@@ -42,7 +43,7 @@ class ImGuiGamepad {
     bool invite = false;
     bool voice = false;
 #if defined(_WIN32)
-    bool cancel = false;
+    uint16_t lobby_buttons = 0;
 #endif
   };
   SocialButtons ReadSocialButtons();

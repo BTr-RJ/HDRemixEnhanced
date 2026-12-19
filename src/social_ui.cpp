@@ -50,7 +50,7 @@ rex::ui::Window* g_key_window = nullptr;
 std::atomic<bool> g_lobby_visible = false;
 std::atomic<bool> g_match_playing = false;
 #if defined(_WIN32)
-std::atomic_bool g_lobby_back_pressed = false;
+std::atomic<uint16_t> g_lobby_pad_buttons{0};
 #endif
 bool g_ptt_held = false;  // UI thread only.
 tournament::View g_tournament;
@@ -830,11 +830,11 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       const auto buttons = shortcuts_.ReadSocialButtons();
 #if defined(_WIN32)
       if (!InLobby() || ModalDialog::AnyOpen()) {
-        lobby_back_ready_ = false;
-        g_lobby_back_pressed.store(false);
+        lobby_pad_ready_ = false;
+        g_lobby_pad_buttons.store(0);
       } else {
-        if (!buttons.cancel) lobby_back_ready_ = true;
-        g_lobby_back_pressed.store(lobby_back_ready_ && buttons.cancel);
+        if (!buttons.lobby_buttons) lobby_pad_ready_ = true;
+        g_lobby_pad_buttons.store(lobby_pad_ready_ ? buttons.lobby_buttons : 0);
       }
 #endif
       if (InLobby()) {
@@ -846,8 +846,8 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       held_ = buttons;
     } else {
 #if defined(_WIN32)
-      lobby_back_ready_ = false;
-      g_lobby_back_pressed.store(false);
+      lobby_pad_ready_ = false;
+      g_lobby_pad_buttons.store(0);
 #endif
       held_ = {true, true, true};
     }
@@ -964,7 +964,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
   }
 
   std::optional<ImGuiGamepad::OverlayButtons> overlay_buttons_;
-  bool lobby_back_ready_ = false;
+  bool lobby_pad_ready_ = false;
   bool overlay_cancel_armed_ = false;
   double overlay_repeat_at_ = 0;
 #endif
@@ -1029,8 +1029,9 @@ class FriendsKey final : public rex::ui::WindowInputListener {
 void SetSocialLobbyVisible(bool visible) { g_lobby_visible.store(visible); }
 
 #if defined(_WIN32)
-bool SocialLobbyBackPressed() {
-  return g_lobby_back_pressed.load() && InLobby() && !online::DesktopEosInputCaptured();
+uint16_t SocialLobbyPadButtons() {
+  if (!InLobby() || online::DesktopEosInputCaptured()) return 0;
+  return g_lobby_pad_buttons.load();
 }
 #endif
 
