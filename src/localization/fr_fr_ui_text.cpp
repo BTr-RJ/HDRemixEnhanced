@@ -503,6 +503,10 @@ Connected with 	Connecté avec\x20
 The connection to 	La connexion avec\x20
  was lost.	 a été perdue.
 Connection lost. Reconnecting...	Connexion perdue. Reconnexion...
+A selected fighter is unavailable to one of the players.	Un personnage sélectionné est indisponible pour l’un des joueurs.
+The match lost synchronization. Please join a new match.	La partie a perdu la synchronisation. Rejoignez une autre partie.
+The opponent did not finish connecting.	L’adversaire n’a pas terminé la connexion.
+The players could not agree on the fighters or initial match state.	Les joueurs n’ont pas pu s’accorder sur les personnages ou l’état initial de la partie.
 Not connected to the online service.	Non connecté au service en ligne.
 That is your own friend code.	C'est votre propre code ami.
 Already friends.	Déjà amis.

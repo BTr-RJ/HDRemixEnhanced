@@ -917,3 +917,24 @@ REX_HOOK_RAW(tu023_sub_823C80A8) { Update::JoinLobbyFromInvite(ctx, base, __imp_
 REX_HOOK_RAW(tu023_sub_823BD540) { Update::CreateLobby(ctx, base, __imp__tu023_sub_823BD540); }
 REX_HOOK_RAW(tu023_sub_82420E68) { Update::DeclineAcceptedInvite(ctx, base, __imp__tu023_sub_82420E68); }
 #endif
+
+namespace ssf2t {
+
+void ShowOnlineFightFailure(PPCContext& ctx, uint8_t* base, bool title_update, const char* message) {
+  const int32_t owner = MatchInputUser();
+#if SSF2T_TITLE_UPDATE_IMAGE
+  if (title_update) {
+    ShowPopup(ctx, base, __imp__tu023_sub_823EB5D8, TitleUpdate023PlayerMatch::kErrorTitle,
+              TitleUpdate023PlayerMatch::kErrorMessage, Tr("NETWORK ERROR"), Tr(message));
+    if (ValidUser(owner)) Update::GiveMenusTo(base, owner);
+    return;
+  }
+#else
+  (void)title_update;
+#endif
+  ShowPopup(ctx, base, __imp__base013_sub_823EAEE8, Base013PlayerMatch::kErrorTitle,
+            Base013PlayerMatch::kErrorMessage, Tr("NETWORK ERROR"), Tr(message));
+  if (ValidUser(owner)) Base::GiveMenusTo(base, owner);
+}
+
+}  // namespace ssf2t

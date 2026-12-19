@@ -970,6 +970,7 @@ class FightRuntime {
   void FightInitReached() {
     if (phase_ != FightPhase::kIdle) return;
     EnterPhase(FightPhase::kBarrier);
+    agreement_started_ms_ = NetplayNowMs();
     LockSecrets();
   }
 
@@ -1033,10 +1034,14 @@ class FightRuntime {
       }
     }
     ObserveFight(base);
-    if (RejectInvalidSelection(base, now_ms)) return false;
+    if (RejectInvalidSelection(base))
+      return AbortOnlineFight(ctx, base, now_ms, "invalid_selection",
+                              "A selected fighter is unavailable to one of the players.");
     LogTransitions();
     if (status == np::TickStatus::kFault) {
       REXLOG_INFO("netplay fault frame={}", session_->core() ? session_->core()->current_frame() : 0);
+      if (online_driven_)
+        return AbortOnlineFight(ctx, base, now_ms, "fault", "The match lost synchronization. Please join a new match.");
       Shutdown(now_ms, "fault");
       return false;
     }
@@ -1275,6 +1280,7 @@ class FightRuntime {
     (void)reached_results;
 #endif
     live_sim_.reset();
+    agreement_started_ms_ = 0;
     EnterPhase(FightPhase::kIdle);
     locked_secrets_ = {};
     selection_checked_ = false;
@@ -1293,6 +1299,8 @@ class FightRuntime {
   // started from it would only desync.
   bool BeginWhenBothReady(PPCContext& ctx, uint8_t* base, const GuestCalls& calls, uint64_t now_ms) {
     if (online_driven_ && phase_ == FightPhase::kIdle) return false;
+    if (online_driven_ && agreement_started_ms_ && now_ms - agreement_started_ms_ >= kFightAgreementTimeoutMs)
+      return AbortOnlineFight(ctx, base, now_ms, "fight_start_timeout", "The opponent did not finish connecting.");
     const np::SessionState state = session_->state();
     if (!session_->ReadyToBeginFight()) {
       return state == np::SessionState::kWaiting || state == np::SessionState::kConnecting ||
@@ -1309,6 +1317,9 @@ class FightRuntime {
       EnterPhase(FightPhase::kRefused);
       REXLOG_INFO("netplay takeover refused reason={} generation={} fight={} guest={}",
                   np::RefusalName(session_->frame_zero_refusal()), generation_, session_->fight_index(), G::kName);
+      if (online_driven_)
+        return AbortOnlineFight(ctx, base, now_ms, np::RefusalName(session_->frame_zero_refusal()),
+                                "The players could not agree on the fighters or initial match state.");
     }
     if (verdict != np::FrameZeroVerdict::kMatch || phase_ != FightPhase::kAgreement) return true;
     if (!session_->BeginFight(*live_sim_, now_ms)) {
@@ -1349,7 +1360,7 @@ class FightRuntime {
 
   // The selection is replayed from the peers' inputs, never sent, so an unnegotiated secret character can only appear
   // through a modified peer; both peers see the same fighters and both stop.
-  bool RejectInvalidSelection(const uint8_t* base, uint64_t now_ms) {
+  bool RejectInvalidSelection(const uint8_t* base) {
     if (!online_driven_ || phase_ != FightPhase::kRollback || selection_checked_ ||
         !IdentityReady(ReadModes(base))) {
       return false;
@@ -1376,10 +1387,18 @@ class FightRuntime {
       REXLOG_INFO("online fighter reject side={} variant={} reason=capability-disabled", side + 1,
                   ssf2t::character::SelectionVerdictName(verdict));
     }
-    if (!rejected) return false;
+    return rejected;
+  }
+
+  bool AbortOnlineFight(PPCContext& ctx, uint8_t* base, uint64_t now_ms, const char* reason, const char* message) {
+    // Retire the assignment before resetting the runtime. Otherwise EnsureStarted can reopen this failed handoff.
     ssf2t::Online().LeaveMatch();
-    ssf2t::EndMatchInput("invalid_selection");
-    Shutdown(now_ms, "invalid_selection");
+    ssf2t::EndMatchInput(reason);
+    Shutdown(now_ms, reason);
+    PPCContext close = ctx;
+    if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) __imp__tu023_sub_823EC0A0(close, base);
+    else __imp__base013_sub_823EB9B0(close, base);
+    ssf2t::ShowOnlineFightFailure(close, base, G::kGuest == np::GuestId::kTitleUpdate023, message);
     return true;
   }
 
@@ -1703,6 +1722,7 @@ class FightRuntime {
   static constexpr np::Frame kConfirmedLogInterval = 300;
   static constexpr uint8_t kOnlineGameMode = 3;
   static constexpr uint64_t kRetryDelayMs = 2000;
+  static constexpr uint64_t kFightAgreementTimeoutMs = 20000;
   // Long enough for the STUN-measured public_ip to reach the Worker and come back in a corrected match.peer.
   static constexpr uint64_t kBadAddressGiveUpMs = 10000;
   static constexpr uint64_t kPunchIntervalMs = 500;
@@ -1753,6 +1773,7 @@ class FightRuntime {
   ssf2t::netplay::Endpoint punch_peer_{};
   uint64_t last_punch_ms_ = 0;
   uint64_t retry_at_ms_ = 0;
+  uint64_t agreement_started_ms_ = 0;
   uint64_t bad_address_since_ms_ = 0;
   uint32_t bad_address_generation_ = 0;
   bool desync_logged_ = false;
