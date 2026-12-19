@@ -111,7 +111,7 @@ bool BeginOnlinePanel(const char* id, const char* title, const ImGuiIO& io, bool
   const bool menu = friends || placement == PanelPlacement::kMenu;
   const bool lobby = placement == PanelPlacement::kLobby;
   const bool voice = placement == PanelPlacement::kVoice;
-  const float center_y = menu ? 0.53f : lobby ? 0.63f : voice ? 0.50f : 0.48f;
+  const float center_y = menu ? 0.53f : lobby ? 0.63f : voice ? 0.56f : 0.48f;
   const float menu_left = std::min(io.DisplaySize.x * 0.065f, (io.DisplaySize.x - width) * 0.5f);
   ImGui::SetNextWindowPos({menu ? menu_left : io.DisplaySize.x * 0.5f, io.DisplaySize.y * center_y},
                           ImGuiCond_Always, {menu ? 0.0f : 0.5f, 0.5f});
