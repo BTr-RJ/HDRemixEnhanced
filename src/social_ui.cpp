@@ -591,6 +591,7 @@ class FriendsList final : public SocialPanelDialog {
           if (ImGui::SmallButton(Tr("Decline"))) SendSimple("invite.decline", invite.id);
           ImGui::PopID();
         }
+#if defined(_WIN32)
         for (const online::SocialRequest& r : s.incoming) {
           ImGui::PushID(("in" + r.id).c_str());
           ImGui::Text("%s  %s", r.name.c_str(), Tr("wants to be your friend"));
@@ -601,6 +602,7 @@ class FriendsList final : public SocialPanelDialog {
           ImGui::PopID();
         }
         for (const online::SocialRequest& r : s.outgoing) ImGui::TextDisabled("%s  %s", r.name.c_str(), Tr("request sent"));
+#endif
         ImGui::Separator();
         if (s.friends.empty()) ImGui::TextWrapped("%s", Tr("No friends yet."));
         for (const online::SocialFriend& f : s.friends) {
@@ -624,6 +626,7 @@ class FriendsList final : public SocialPanelDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
+#if defined(_WIN32)
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
         const bool enter = ImGui::InputText("##friend_name", name_, sizeof(name_), ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine();
@@ -631,6 +634,9 @@ class FriendsList final : public SocialPanelDialog {
           SendSimple("friend.request", {}, name_);
           std::memset(name_, 0, sizeof(name_));
         }
+#else
+        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Launcher on Windows."));
+#endif
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
         ImGui::Spacing();
@@ -642,7 +648,9 @@ class FriendsList final : public SocialPanelDialog {
   }
 
  private:
+#if defined(_WIN32)
   char name_[33]{};
+#endif
   const bool in_lobby_;
   bool focused_ = false;
 };
