@@ -170,19 +170,32 @@ ImGuiGamepad::~ImGuiGamepad() {
 #endif
 }
 
+ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
+  SocialButtons buttons;
+  if (!ProgramInForeground()) return buttons;
 #if defined(_WIN32)
-bool ImGuiGamepad::BackDown() {
-  if (!ProgramInForeground()) return false;
-  bool down = false;
-  scan_.Poll(ImGui::GetTime(), [&down](int slot) {
+  scan_.Poll(ImGui::GetTime(), [&buttons](int slot) {
     XINPUT_STATE state{};
     if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
-    down |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+    buttons.back |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+    buttons.invite |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
+    buttons.voice |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0;
     return true;
   });
-  return down;
-}
+#else
+  if (!SDL_HasGamepad()) return buttons;
+  int count = 0;
+  SDL_JoystickID* ids = SDL_GetGamepads(&count);
+  for (int i = 0; ids && i < count; ++i) {
+    if (auto* pad = SDL_GetGamepadFromID(ids[i])) {
+      buttons.invite |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST);
+      buttons.voice |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH);
+    }
+  }
+  SDL_free(ids);
 #endif
+  return buttons;
+}
 
 void ImGuiGamepad::Update(ImGuiIO& io) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program

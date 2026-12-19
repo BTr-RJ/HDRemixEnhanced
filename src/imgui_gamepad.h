@@ -39,9 +39,13 @@ class ImGuiGamepad {
 
   void Update(ImGuiIO& io);
   void Release(ImGuiIO& io);
-#if defined(_WIN32)
-  bool BackDown();
-#endif
+
+  struct SocialButtons {
+    bool back = false;
+    bool invite = false;
+    bool voice = false;
+  };
+  SocialButtons ReadSocialButtons();
 
  private:
   struct Input {

@@ -59,9 +59,34 @@ unsigned g_tournament_received = 1;
 bool g_tournament_dialog = false;
 std::optional<online::PlayerMatchAd> g_deferred_tournament_join;
 
+enum class SocialPanel { kNone, kFriends, kVoice, kInvite };
+SocialPanel g_requested_panel = SocialPanel::kNone;
+SocialPanel g_visible_panel = SocialPanel::kNone;
+ModalDialog* g_social_panel = nullptr;
+
 bool CanOpenChat() {
   return !g_match_playing.load() && g_lobby_visible.load() && g_client->Active();
 }
+
+void RequestSocialPanel(SocialPanel panel) {
+  if (online::DesktopEosInputCaptured() || (ModalDialog::AnyOpen() && !g_social_panel)) return;
+  if (g_visible_panel == panel) return;
+  g_requested_panel = panel;
+  if (g_social_panel) g_social_panel->RequestClose();
+}
+
+class SocialPanelDialog : public ModalDialog {
+ protected:
+  SocialPanelDialog(rex::ui::ImGuiDrawer* drawer, SocialPanel panel) : ModalDialog(drawer) {
+    g_social_panel = this;
+    g_visible_panel = panel;
+  }
+
+  ~SocialPanelDialog() override {
+    g_social_panel = nullptr;
+    g_visible_panel = SocialPanel::kNone;
+  }
+};
 
 // What to do with the answer of a request that opens a room: hand it to the game as an accepted invitation.
 struct PendingJoin {
@@ -94,7 +119,7 @@ constexpr ImVec4 kPanelAccent{1.0f, 0.70f, 0.40f, 1.0f};
 constexpr ImVec4 kPanelFocus{0.49f, 0.78f, 1.0f, 1.0f};
 constexpr ImVec4 kPanelFill{0.09f, 0.07f, 0.11f, 0.98f};
 
-enum class PanelPlacement { kMenu, kFriends, kLobby, kVoice, kPrompt };
+enum class PanelPlacement { kMenu, kFriends, kLobby, kLobbyActions, kPrompt };
 
 float SocialPanelFont(const ImGuiIO& io, float size_at_1080p) {
   return std::clamp(size_at_1080p * io.DisplaySize.y / 1080.0f, 18.0f, 52.0f);
@@ -110,12 +135,12 @@ bool BeginOnlinePanel(const char* id, const char* title, const ImGuiIO& io, bool
   const bool friends = placement == PanelPlacement::kFriends;
   const bool menu = friends || placement == PanelPlacement::kMenu;
   const bool lobby = placement == PanelPlacement::kLobby;
-  const bool voice = placement == PanelPlacement::kVoice;
-  const float center_y = menu ? 0.53f : lobby ? 0.63f : voice ? 0.56f : 0.48f;
+  const bool lobby_actions = placement == PanelPlacement::kLobbyActions;
+  const float center_y = menu ? 0.53f : lobby ? 0.63f : lobby_actions ? 0.56f : 0.48f;
   const float menu_left = std::min(io.DisplaySize.x * 0.065f, (io.DisplaySize.x - width) * 0.5f);
   ImGui::SetNextWindowPos({menu ? menu_left : io.DisplaySize.x * 0.5f, io.DisplaySize.y * center_y},
                           ImGuiCond_Always, {menu ? 0.0f : 0.5f, 0.5f});
-  const float height_fraction = friends ? 0.62f : lobby || voice ? 0.54f : 0.82f;
+  const float height_fraction = friends ? 0.62f : lobby || lobby_actions ? 0.54f : 0.82f;
   const float max_height = io.DisplaySize.y * height_fraction;
   ImGui::SetNextWindowSizeConstraints({width, 0}, {width, max_height});
   if (!*focused) {
@@ -240,13 +265,14 @@ void SendSimple(const char* op, const std::string& id, const std::string& name =
   else Say(Describe("error"));
 }
 
-class InvitePicker final : public ModalDialog {
+class InvitePicker final : public SocialPanelDialog {
  public:
-  explicit InvitePicker(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
+  explicit InvitePicker(rex::ui::ImGuiDrawer* drawer) : SocialPanelDialog(drawer, SocialPanel::kInvite) {}
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (BeginOnlinePanel("##invite_picker", Tr("Invite a friend"), io, &focused_, 32.0f, PanelPlacement::kPrompt)) {
+    if (BeginOnlinePanel("##invite_picker", Tr("Invite a friend"), io, &focused_, 31.0f, PanelPlacement::kLobbyActions,
+                         "X", std::min(SocialPanelFont(io, 28.0f), 36.0f))) {
       const auto choices = online::InviteChoices(g_client->Snapshot());
       if (choices.empty()) ImGui::TextWrapped("%s", Tr("No friends yet. Add them from the Friends list (F6)."));
       for (const online::InviteChoice& choice : choices) {
@@ -525,19 +551,17 @@ void PumpTournamentUi() {
   });
 }
 
-class FriendsList final : public ModalDialog {
+class FriendsList final : public SocialPanelDialog {
  public:
-  explicit FriendsList(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) { std::memset(name_, 0, sizeof(name_)); }
+  explicit FriendsList(rex::ui::ImGuiDrawer* drawer, SocialPanel panel)
+      : SocialPanelDialog(drawer, panel), in_lobby_(g_lobby_visible.load()) {}
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-#if defined(_WIN32)
-    constexpr const char* shortcut = "F6 / Back (Select)";
-#else
-    constexpr const char* shortcut = "F6 / X";
-#endif
-    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 28.0f, PanelPlacement::kFriends, shortcut,
-                         std::min(SocialPanelFont(io, 25.0f), 34.0f))) {
+    const float size = in_lobby_ ? std::min(SocialPanelFont(io, 28.0f), 36.0f)
+                                 : std::min(SocialPanelFont(io, 25.0f), 34.0f);
+    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, in_lobby_ ? 31.0f : 28.0f,
+                         in_lobby_ ? PanelPlacement::kLobbyActions : PanelPlacement::kFriends, "F6", size)) {
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
@@ -611,16 +635,10 @@ class FriendsList final : public ModalDialog {
   }
 
  private:
-  char name_[33];
+  char name_[33]{};
+  const bool in_lobby_;
   bool focused_ = false;
 };
-
-void OpenFriends() {
-  g_post([] {
-    if (g_key_window && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured())
-      new FriendsList(g_drawer);
-  });
-}
 
 class LobbyChat final : public ModalDialog {
  public:
@@ -700,9 +718,9 @@ bool PickVoiceDevice(const char* label, const std::vector<online::VoiceDevice>& 
   return changed;
 }
 
-class LobbyVoice final : public ModalDialog {
+class LobbyVoice final : public SocialPanelDialog {
  public:
-  explicit LobbyVoice(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
+  explicit LobbyVoice(rex::ui::ImGuiDrawer* drawer) : SocialPanelDialog(drawer, SocialPanel::kVoice) {}
 
  protected:
   void DrawContent(ImGuiIO& io) override {
@@ -711,7 +729,7 @@ class LobbyVoice final : public ModalDialog {
       return;
     }
 
-    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 31.0f, PanelPlacement::kVoice, "F9",
+    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 31.0f, PanelPlacement::kLobbyActions, "F9 / Y",
                          std::min(SocialPanelFont(io, 28.0f), 36.0f))) {
       const auto& voice = g_client->Voice();
       if (voice.status.empty() || voice.status == "unavailable") {
@@ -745,6 +763,31 @@ class LobbyVoice final : public ModalDialog {
   bool focused_ = false;
 };
 
+void OpenRequestedSocialPanel() {
+  if (ModalDialog::AnyOpen() || g_requested_panel == SocialPanel::kNone || !g_key_window ||
+      online::DesktopEosInputCaptured()) return;
+  g_post([] {
+    if (ModalDialog::AnyOpen() || !g_key_window || online::DesktopEosInputCaptured()) return;
+    switch (std::exchange(g_requested_panel, SocialPanel::kNone)) {
+      case SocialPanel::kVoice:
+        if (CanOpenChat()) new LobbyVoice(g_drawer);
+        break;
+      case SocialPanel::kFriends:
+        new FriendsList(g_drawer, SocialPanel::kFriends);
+        break;
+      case SocialPanel::kInvite:
+        if (!g_lobby_visible.load() || g_match_playing.load()) break;
+#if defined(_WIN32)
+        if (!online::ShowDesktopEosFriends()) new InvitePicker(g_drawer);
+#else
+        new FriendsList(g_drawer, SocialPanel::kInvite);
+#endif
+        break;
+      case SocialPanel::kNone: break;
+    }
+  });
+}
+
 // Polls the bridge, answers the requests that open rooms and opens the prompt once per invitation.
 class SocialWatcher final : public rex::ui::ImGuiDialog {
  public:
@@ -752,20 +795,25 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
-#if defined(_WIN32)
     if (g_key_window && g_key_window->HasFocus()) {
-      const bool down = shortcuts_.BackDown();
-      if (down && !back_held_ && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured()) OpenFriends();
-      back_held_ = down;
+      const auto buttons = shortcuts_.ReadSocialButtons();
+      if (CanOpenChat()) {
+        if (buttons.voice && !held_.voice) RequestSocialPanel(SocialPanel::kVoice);
+        // In the lobby the native invite action handles X. While a modal owns input, it cannot see X.
+        if (g_social_panel && buttons.invite && !held_.invite) RequestSocialPanel(SocialPanel::kInvite);
+      }
+      if (buttons.back && !held_.back) RequestSocialPanel(SocialPanel::kFriends);
+      held_ = buttons;
     } else {
-      back_held_ = true;
+      held_ = {true, true, true};
     }
-#endif
+    OpenRequestedSocialPanel();
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
     if (voice.status == "off" && CanOpenChat() && !ModalDialog::AnyOpen())
-      DrawOnlineNotice(Tr("Voice settings - F9"), false, 1, SocialPanelFont(ImGui::GetIO(), 25.0f));
+      DrawOnlineNotice(std::string(Tr("Voice settings - F9")) + " / Y", false, 1,
+                       SocialPanelFont(ImGui::GetIO(), 25.0f));
     if (g_client->VoicePreferences().enabled && voice.status == "ready") {
       if (voice.speaking) {
         const auto peer = Online().Peer();
@@ -831,10 +879,8 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
   }
 
  private:
-#if defined(_WIN32)
   ImGuiGamepad shortcuts_;
-  bool back_held_ = true;
-#endif
+  ImGuiGamepad::SocialButtons held_{true, true, true};
   double next_ = 0;
   bool talk_sent_ = false;
 };
@@ -845,6 +891,14 @@ class FriendsKey final : public rex::ui::WindowInputListener {
 
   void OnKeyDown(rex::ui::KeyEvent& e) override {
     if (online::DesktopEosInputCaptured() || e.target() != window_ || !window_->HasFocus()) return;
+    if (e.virtual_key() == rex::ui::VirtualKey::kBack && g_social_panel && !g_drawer->GetIO().WantTextInput) {
+      e.set_handled(true);
+      if (IsFreshKeyPress(e.prev_state())) {
+        g_requested_panel = SocialPanel::kNone;
+        g_social_panel->RequestClose();
+      }
+      return;
+    }
     if (e.virtual_key() == rex::ui::VirtualKey::kF8 && g_client->VoicePreferences().enabled) {
       if (IsFreshKeyPress(e.prev_state()) && g_client->Voice().status == "ready") g_ptt_held = true;
       e.set_handled(true);
@@ -853,9 +907,7 @@ class FriendsKey final : public rex::ui::WindowInputListener {
     if (!IsFreshKeyPress(e.prev_state())) return;
     if (e.virtual_key() == rex::ui::VirtualKey::kF9 && CanOpenChat()) {
       e.set_handled(true);
-      g_post([] {
-        if (!ModalDialog::AnyOpen() && CanOpenChat()) new LobbyVoice(g_drawer);
-      });
+      RequestSocialPanel(SocialPanel::kVoice);
       return;
     }
     if (e.virtual_key() == rex::ui::VirtualKey::kF7 && CanOpenChat()) {
@@ -867,7 +919,7 @@ class FriendsKey final : public rex::ui::WindowInputListener {
     }
     if (e.virtual_key() != rex::ui::VirtualKey::kF6) return;
     e.set_handled(true);
-    OpenFriends();
+    RequestSocialPanel(SocialPanel::kFriends);
   }
 
   void OnKeyUp(rex::ui::KeyEvent& e) override {
@@ -917,14 +969,7 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   g_client = std::make_unique<online::SocialClient>(control);
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
-#if defined(__linux__) && !defined(__ANDROID__)
-    OpenFriends();
-#else
-    g_post([] {
-      if (ModalDialog::AnyOpen() || online::DesktopEosInputCaptured()) return;
-      if (!online::ShowDesktopEosFriends()) new InvitePicker(g_drawer);
-    });
-#endif
+    g_post([] { RequestSocialPanel(SocialPanel::kInvite); });
   });
   if (window) {
     g_key = std::make_unique<FriendsKey>(window);
@@ -937,6 +982,8 @@ void DetachSocialUi() {
   if (!g_key) return;
   if (g_ptt_held) g_client->VoiceTalk(false);
   g_ptt_held = false;
+  g_requested_panel = SocialPanel::kNone;
+  SetInvitePickerOpener({});
   g_key_window->RemoveInputListener(g_key.get());
   g_key.reset();
   g_key_window = nullptr;
