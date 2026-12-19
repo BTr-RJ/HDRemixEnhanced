@@ -6,7 +6,6 @@
 #include <rex/hook.h>
 
 #include "character/akuma_navigation.h"
-#include "character/cpu_fight_palette.h"
 #include "character/secret_select.h"
 #include "guest_memory.h"
 #include "netplay/guest_netplay.h"
@@ -151,7 +150,6 @@ SSF2T_SELECT_TOUCH_HOOK(base013_sub_82245310, Base013Select)
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_8223E0A8);
 REX_HOOK_RAW(tu023_sub_8223E0A8) {
-  ssf2t::character::BeginCpuFightPalette();
   ssf2t::character::EnterSelect<ssf2t::netplay::TitleUpdate023Netplay, ssf2t::character::TitleUpdate023Select>(
       ctx, base, __imp__tu023_sub_8223E0A8);
 }

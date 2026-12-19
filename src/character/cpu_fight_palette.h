@@ -18,11 +18,6 @@ namespace ssf2t::character {
 inline std::optional<uint8_t> cpu_fight_palette;
 inline bool cpu_fight_palette_pending = false;
 
-inline void BeginCpuFightPalette() {
-  cpu_fight_palette.reset();
-  cpu_fight_palette_pending = true;
-}
-
 inline int CpuPaletteSide(uint8_t mode, const netplay::GuestMemory& memory, uint32_t block) {
   if (mode == kLocalVersusGameMode) return GlobalVersusCpu().SideIn(mode);
   if (mode != kArcadeGameMode && mode != kTrainingGameMode) return -1;
