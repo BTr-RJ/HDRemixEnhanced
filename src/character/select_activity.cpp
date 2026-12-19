@@ -42,6 +42,12 @@ constexpr uint32_t kFighterPadOffset = 912;
 constexpr uint32_t kFighterCharacterOffset = 925;
 constexpr uint32_t kFighterHiddenOffset = 961;
 
+template <typename S>
+bool NativeAkumaBlocked(const uint8_t* base) {
+  const uint8_t mode = *GuestHost(base, S::kMode);
+  return OnlineSelectMode(mode) && !SecretCellsFor(mode).akuma;
+}
+
 std::atomic<int64_t> g_last_touch_ms{0};
 std::atomic<uint32_t> g_session{0};
 std::atomic<uint8_t> g_joined_sides{0};
@@ -87,6 +93,8 @@ void ConfirmSelect(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
 // negotiated secrets already overrule. Both are put back around the call, so nothing else sees them.
 template <typename G, typename S>
 void CommitAkuma(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
+  // The native routine also has a guest unlock and room flag path.
+  if (NativeAkumaBlocked<S>(base)) return;
   uint32_t fighter = 0;
   int side = 0;
   const bool classic = ClassicStyle(*GuestHost(base, S::kHdStyle));
@@ -155,5 +163,10 @@ REX_HOOK_RAW(tu023_sub_8223E0A8) {
 }
 SSF2T_SELECT_AKUMA_HOOK(tu023_sub_822410A8, ConfirmSelect, TitleUpdate023Netplay, TitleUpdate023Select)
 SSF2T_SELECT_AKUMA_HOOK(tu023_sub_822409A0, CommitAkuma, TitleUpdate023Netplay, TitleUpdate023Select)
-SSF2T_SELECT_TOUCH_HOOK(tu023_sub_82245378, TitleUpdate023Select)
+REX_EXTERN(__imp__tu023_sub_82245378);
+REX_HOOK_RAW(tu023_sub_82245378) {
+  using S = ssf2t::character::TitleUpdate023Select;
+  if (!ssf2t::character::NativeAkumaBlocked<S>(base))
+    ssf2t::character::TouchSelect<S>(ctx, base, __imp__tu023_sub_82245378);
+}
 #endif

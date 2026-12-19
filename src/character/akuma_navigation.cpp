@@ -152,7 +152,27 @@ REX_HOOK_RAW(base013_sub_82243D78) {
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_82243DE0);
 REX_HOOK_RAW(tu023_sub_82243DE0) {
-  ssf2t::character::NavigateSelect<ssf2t::netplay::TitleUpdate023Netplay, ssf2t::character::TitleUpdate023Move>(
-      ctx, base, __imp__tu023_sub_82243DE0);
+  using namespace ssf2t;
+  using namespace ssf2t::character;
+  using G = netplay::TitleUpdate023Netplay;
+  using S = TitleUpdate023Move;
+  const auto navigate = [&] {
+    ssf2t::character::NavigateSelect<ssf2t::netplay::TitleUpdate023Netplay, ssf2t::character::TitleUpdate023Move>(
+        ctx, base, __imp__tu023_sub_82243DE0);
+  };
+  const uint8_t mode = *GuestHost(base, S::kMode);
+  const uint32_t work = LoadBE32(base, G::kFightWork + 4);
+  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma || ctx.r3.u32 != 0 ||
+      !netplay::PlausibleGuestPointer(work)) return navigate();
+  const uint8_t side = *GuestHost(base, work + kSideOffset);
+  if (side > 1) return navigate();
+  uint8_t& live = *GuestHost(base, S::kLive + side);
+  const uint8_t before = live;
+  navigate();
+  if (live == kAkumaSelect) {
+    live = before == kAkumaSelect ? uint8_t{0} : before;
+    *GuestHost(base, S::kSpecial + side) = 0;
+    if (ClassicStyle(*GuestHost(base, S::kHdStyle))) StoreBE16(base, S::kSelected, live);
+  }
 }
 #endif
