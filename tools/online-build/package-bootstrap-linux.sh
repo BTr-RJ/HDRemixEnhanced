@@ -103,11 +103,9 @@ install -m755 "$kit/.dependencies/usr/bin/proot" "$kit/usr/bin/proot"
 install -m644 "$kit/.dependencies/usr/lib/x86_64-linux-gnu/libtalloc.so.2" "$kit/usr/lib/proot/libtalloc.so.2"
 mv "$kit/.dependencies/usr/share/doc/"{proot,libtalloc2} "$kit/usr/share/doc/"
 rm -rf "$kit/.dependencies"
-# Windows staging has previously left CRLF in a packaged build script.
-sed 's/\r$//' "$root/tools/online-build/BootstrapRun" > "$kit/AppRun"
-chmod 755 "$kit/AppRun"
+install -m755 "$root/tools/online-build/BootstrapRun" "$kit/AppRun"
 for script in build-local-linux.sh build-linux-core.sh container-focal.sh; do
-  sed 's/\r$//' "$root/tools/online-build/$script" > "$kit/$script"
+  install -m755 "$root/tools/online-build/$script" "$kit/$script"
 done
 install -m755 "$helper" "$kit/usr/bin/ssf2t-setup"
 for library in libstdc++.so.6 libgcc_s.so.1; do
@@ -181,6 +179,7 @@ for path in kit.rglob('*'):
             raise SystemExit(f'Original or recompiled game content: {path}')
 PY
 
+python3 "$root/tools/release/check_linux_scripts.py" --normalize "$kit"
 ARCH=x86_64 "$appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$runtime" \
   "$kit" "$out/$base$appimage_suffix.AppImage"
 if [[ ! -e "$toolchain_out/$toolchain_asset" ]]; then

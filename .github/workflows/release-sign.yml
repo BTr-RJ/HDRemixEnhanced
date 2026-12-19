@@ -63,6 +63,14 @@ jobs:
               test -f "dist/HDRemixEnhanced-v$version-$asset" || { echo "Missing beta asset: $asset"; exit 1; }
             done
           fi
+      - name: Validate scripts in Linux AppImages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+          for image in dist/*.AppImage; do
+            [ -f "$image" ] || continue
+            python3 tools/release/check_linux_scripts.py "$image"
+          done
       - name: Write and sign SHA256SUMS.txt
         env:
           SSF2T_RELEASE_SIGNING_KEY: ${{ secrets.SSF2T_RELEASE_SIGNING_KEY }}
