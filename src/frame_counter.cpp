@@ -38,7 +38,7 @@ class FrameCounterOverlay final : public rex::ui::ImGuiDialog {
 // Drawn on the foreground list, so it stays above the cheat menu in the same corner.
 void DrawCornerText(const std::string& text, int slot) {
   ImFont* font = ImGui::GetFont();
-  const float size = ImGui::GetFontSize();
+  const float size = ImGui::GetFontSize() * 1.25f;
   const ImVec2 text_size = font->CalcTextSizeA(size, FLT_MAX, 0, text.c_str());
   const CornerPanel panel = CornerPanelAt(ImGui::GetIO().DisplaySize.x, size, text_size.x, text_size.y, slot);
   ImDrawList* draw = ImGui::GetForegroundDrawList();
