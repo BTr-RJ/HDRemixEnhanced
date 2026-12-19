@@ -32,6 +32,8 @@ struct TitleUpdate023Move {
   static constexpr uint32_t kMode = 0x83CA2E67;
   static constexpr uint32_t kHdStyle = 0x83A387E5;
   static constexpr uint32_t kSelected = 0x83CD57E6;
+  static constexpr uint32_t kOnlineMoves = 0x83A2D210;
+  static constexpr uint32_t kOnlineSelectMoves = 0x83A2D298;
 };
 
 constexpr uint32_t kSideOffset = 0x381;
@@ -236,16 +238,22 @@ REX_HOOK_RAW(tu023_sub_82243DE0) {
   };
   const uint8_t mode = *GuestHost(base, S::kMode);
   const uint32_t work = LoadBE32(base, G::kFightWork + 4);
-  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma || ctx.r3.u32 != 0 ||
+  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma ||
       !netplay::PlausibleGuestPointer(work)) return navigate();
   const uint8_t side = *GuestHost(base, work + kSideOffset);
   if (side > 1) return navigate();
   uint8_t& live = *GuestHost(base, S::kLive + side);
   const uint8_t before = live;
-  const auto layout = SelectLayoutForMode(mode);
-  // Reject the native shortcut before it updates the portrait and selection
-  // state. Restoring only the hovered fighter leaves those changes behind.
-  if (BlocksNativeAkumaMove(layout, before, (*GuestHost(base, S::kPad) & kUpBit) != 0)) return;
+  PadDirection direction;
+  if (before <= kAkumaSelect && ReadUltraDirection(*GuestHost(base, S::kPad), direction)) {
+    // TU023 has two online movement tables. Read the destination before the
+    // guest updates the fighter, portrait and name, including the alternate caller.
+    const uint32_t table = *GuestHost(base, S::kHdStyle) && ctx.r3.u32 == 0
+                               ? S::kOnlineSelectMoves : S::kOnlineMoves;
+    const auto destination = *GuestHost(base, table + uint32_t(before) * 4 + uint32_t(direction));
+    if (destination == kAkumaSelect ||
+        BlocksNativeAkumaMove(SelectLayoutForMode(mode), before, direction == PadDirection::kUp)) return;
+  }
   navigate();
   if (live == kAkumaSelect) {
     live = before == kAkumaSelect ? uint8_t{0} : before;
