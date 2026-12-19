@@ -31,7 +31,6 @@ struct TitleUpdate023Move {
   static constexpr uint32_t kMode = 0x83CA2E67;
   static constexpr uint32_t kHdStyle = 0x83A387E5;
   static constexpr uint32_t kSelected = 0x83CD57E6;
-  static constexpr uint32_t kSharedSelectPads = kTitleUpdate023SelectPads;
   static constexpr uint32_t kOnlineMoves = 0x83A2D210;
   static constexpr uint32_t kOnlineSelectMoves = 0x83A2D298;
 };
@@ -153,27 +152,6 @@ REX_HOOK_RAW(base013_sub_82243D78) {
 }
 
 #if SSF2T_TITLE_UPDATE_IMAGE
-REX_EXTERN(__imp__tu023_sub_82244728);
-REX_HOOK_RAW(tu023_sub_82244728) {
-  using namespace ssf2t;
-  using namespace ssf2t::character;
-  using S = TitleUpdate023Move;
-  const uint8_t mode = *GuestHost(base, S::kMode);
-  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma) return __imp__tu023_sub_82244728(ctx, base);
-  const auto layout = SelectLayoutForMode(mode);
-  const uint16_t first = LoadBE16(base, S::kSharedSelectPads);
-  const uint16_t second = LoadBE16(base, S::kSharedSelectPads + 2);
-  if (!BlocksSharedAkumaMove(layout, *GuestHost(base, S::kLive), *GuestHost(base, S::kLive + 1), first | second))
-    return __imp__tu023_sub_82244728(ctx, base);
-  // Filtering only the word for the Honda slot can leave Up or a diagonal's
-  // second direction in the merged input and queue the other slot's preview.
-  StoreBE16(base, S::kSharedSelectPads, uint16_t(first & ~kSelectDirectionMask));
-  StoreBE16(base, S::kSharedSelectPads + 2, uint16_t(second & ~kSelectDirectionMask));
-  __imp__tu023_sub_82244728(ctx, base);
-  StoreBE16(base, S::kSharedSelectPads, first);
-  StoreBE16(base, S::kSharedSelectPads + 2, second);
-}
-
 REX_EXTERN(__imp__tu023_sub_82243DE0);
 REX_HOOK_RAW(tu023_sub_82243DE0) {
   using namespace ssf2t;
@@ -192,17 +170,29 @@ REX_HOOK_RAW(tu023_sub_82243DE0) {
   if (side > 1) return navigate();
   uint8_t& live = *GuestHost(base, S::kLive + side);
   const uint8_t before = live;
+  uint8_t& pad = *GuestHost(base, S::kPad);
+  const int wrap = LockedAkumaWrap(before, pad);
+  if (wrap != kNoColumn) {
+    // Let the guest prepare its normal selection result using the wrapped
+    // cell, then preserve the directional edge so the caller commits it.
+    const uint8_t original_pad = pad;
+    live = uint8_t(wrap);
+    *GuestHost(base, S::kSpecial + side) = 0;
+    pad &= uint8_t(~kSelectDirectionMask);
+    __imp__tu023_sub_82243DE0(ctx, base);
+    pad = original_pad;
+    return;
+  }
   PadDirection direction;
-  if (before <= kAkumaSelect && ReadUltraDirection(*GuestHost(base, S::kPad), direction)) {
+  if (before <= kAkumaSelect && ReadUltraDirection(pad, direction)) {
     // TU023 has two online movement tables. Read the destination before the
     // guest updates the fighter, portrait and name, including the alternate caller.
     const uint32_t table = *GuestHost(base, S::kHdStyle) && ctx.r3.u32 == 0
                                ? S::kOnlineSelectMoves : S::kOnlineMoves;
     const auto destination = *GuestHost(base, table + uint32_t(before) * 4 + uint32_t(direction));
-    if (destination == kAkumaSelect ||
-        BlocksNativeAkumaMove(SelectLayoutForMode(mode), before, direction == PadDirection::kUp)) {
+    if (destination == kAkumaSelect) {
       // The caller queues the portrait update using the same direction byte.
-      *GuestHost(base, S::kPad) &= uint8_t(~kSelectDirectionMask);
+      pad &= uint8_t(~kSelectDirectionMask);
       return;
     }
   }

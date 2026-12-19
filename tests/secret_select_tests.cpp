@@ -284,13 +284,13 @@ int main() {
   CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 1, false));
   CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 0, true));
   CHECK(BlocksNativeAkumaMove(SelectLayout::kArcade, 3, true));  // Guile, up.
-  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 0, 0x8));
-  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 0, 1, 0x8));
-  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 1, 0x79));  // Punches and up-right.
-  CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 0, 0x71));  // Punches and right.
-  CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 0, 2, 0x8));
+  CHECK(LockedAkumaWrap(1, kSelectUp) == 14);  // E. Honda to Fei Long.
+  CHECK(LockedAkumaWrap(1, kSelectUp | 1) == 14);
+  CHECK(LockedAkumaWrap(1, 4) == kNoColumn);
+  CHECK(LockedAkumaWrap(0, kSelectUp) == kNoColumn);
   CHECK(RosterPreviewIndex(1, 2, kSelectUp) == 1);  // E. Honda with a one-frame Blanka preview.
   CHECK(RosterPreviewIndex(1, 8, kSelectUp) == 1);  // E. Honda with a one-frame M. Bison preview.
+  CHECK(RosterPreviewIndex(14, 8, kSelectUp) == 14);  // The preview uses Fei Long once the cursor wraps.
   CHECK(RosterPreviewIndex(1, 32, kSelectUp | 0x1) == 1);
   CHECK(RosterPreviewIndex(1, 2, 0x1) == 2);  // Moving right to Blanka.
   CHECK(RosterPreviewIndex(0, 8, kSelectUp) == 8);
