@@ -16,6 +16,7 @@ namespace ssf2t::character {
 
 // Host-side state used only while drawing the offline CPU opponent.
 inline std::optional<uint8_t> cpu_fight_palette;
+inline bool cpu_fight_palette_pending = false;
 
 inline int CpuPaletteSide(uint8_t mode, const netplay::GuestMemory& memory, uint32_t block) {
   if (mode == kLocalVersusGameMode) return GlobalVersusCpu().SideIn(mode);
@@ -33,6 +34,7 @@ void DrawCpuFightPalette(uint8_t* base, std::string_view palette, Draw draw) {
   const auto mode = memory.U8(Game::kGameMode);
   if ((palette != "classic" && palette != "random") || OnlineSelectMode(mode) || CharacterSelectActive() ||
       memory.U32(Game::kStateFunction) != Game::kFightLoop) return draw();
+  if (palette == "random" && !cpu_fight_palette && !cpu_fight_palette_pending) return draw();
 
   const uint32_t block = memory.U32(Game::kFighterBlockPointer);
   if (!netplay::PlausibleGuestPointer(block)) return draw();
@@ -52,6 +54,7 @@ void DrawCpuFightPalette(uint8_t* base, std::string_view palette, Draw draw) {
       selected = uint8_t(std::uniform_int_distribution<int>(0, kPaletteColours - 1)(engine));
       if (mirror && selected == human_colour) selected = uint8_t((selected + 1) % kPaletteColours);
       cpu_fight_palette = selected;
+      cpu_fight_palette_pending = false;
       REXLOG_DEBUG("CPU opponent palette drawn for fight: side={} colour={}", side + 1, int(selected));
     } else if (mirror && selected == human_colour) {
       selected = saved;
