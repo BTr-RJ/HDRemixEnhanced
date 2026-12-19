@@ -109,26 +109,70 @@ bool PatchMultiplayer(std::string& s) {
   return ok && EraseAnimEvent(s, "Highlight_PositionAnim_L4");
 }
 
-// Rows 6 to 8 are Private Slots, Number of Players and Voice Chat; Voice Chat moves up into row 6. The match is always
-// two players in two public slots, which Find Match and Invite Player both join.
+// EOS matches always have two public slots. The agreed launcher roster replaces the original Akuma setting.
 bool PatchCreateMatch(std::string& s) {
   constexpr const char* kSlotTexts[] = {"PrivateSlots_hilight",    "PrivateSlotsvalue_hilight",
                                         "PrivateSlots",            "PrivateSlotsvalue",
                                         "NumberofPlayers_hilight", "NumberofPlayersvalue_hilight",
-                                        "NumberofPlayers",         "NumberofPlayersvalue"};
-  bool ok = true;
+                                        "NumberofPlayers",         "NumberofPlayersvalue",
+                                        "ClassicAkuma_hilight",    "classicakumavalue_hilight",
+                                        "ClassicAkuma",            "classicakumavalue"};
+  bool ok = Erase(s, "row", "classicakuma_values") && EraseAnimEvent(s, "Highlight_CreateMatch_L5");
   for (const char* row : {"numprivateslots_values", "numplayers_values"}) {
     ok = ok && Erase(s, "row", row) && Erase(s, "UIGrid", row);
   }
   for (const char* name : kSlotTexts) ok = ok && Hide(s, "UIText", name);
+  for (const char* name : {"Handicap_hilight", "Handicap"}) {
+    ok = ok && Move(s, "UIText", name, "<pos>-100 590 ", "<pos>-120 540 ");
+  }
+  for (const char* name : {"handicapvalue_hilight", "handicapvalue"}) {
+    ok = ok && Move(s, "UIText", name, "<pos>500 595 ", "<pos>480 545 ");
+  }
   for (const char* name : {"VoiceChat_hilight", "VoiceChat"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>-40 740 ", "<pos>-80 640 ");
+    ok = ok && Move(s, "UIText", name, "<pos>-40 740 ", "<pos>-100 590 ");
   }
   for (const char* name : {"VoiceChatvalue_hilight", "VoiceChatvalue"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>560 745 ", "<pos>520 645 ");
+    ok = ok && Move(s, "UIText", name, "<pos>560 745 ", "<pos>500 595 ");
   }
   return ok && EraseAnimEvent(s, "Highlight_CreateMatch_L7") && EraseAnimEvent(s, "Highlight_CreateMatch_L8") &&
-         ReplaceOnce(s, "<anim>Highlight_CreateMatch_L9</anim>", "<anim>Highlight_CreateMatch_L7</anim>");
+         ReplaceOnce(s, "<anim>Highlight_CreateMatch_L6</anim>", "<anim>Highlight_CreateMatch_L5</anim>") &&
+         ReplaceOnce(s, "<anim>Highlight_CreateMatch_L9</anim>", "<anim>Highlight_CreateMatch_L6</anim>");
+}
+
+bool PatchCustomMatch(std::string& s) {
+  bool ok = Erase(s, "row", "customplayerakuma_grid") && Hide(s, "UIText", "classicakumatext") &&
+            Hide(s, "UIText", "akuma_value") && EraseAnimEvent(s, "customplayer_highlight_position4");
+  ok = ok && Move(s, "UIText", "handicaptext", "<pos>560 545 ", "<pos>560 490 ") &&
+       Move(s, "UIText", "handicap_value", "<pos>1185 545 ", "<pos>1185 490 ") &&
+       Move(s, "UIText", "gamespeedtext", "<pos>560 600 ", "<pos>560 545 ") &&
+       Move(s, "UIText", "gamespeed_value", "<pos>1185 600 ", "<pos>1185 545 ") &&
+       Move(s, "UIText", "voicechat_text", "<pos>560 655 ", "<pos>560 600 ") &&
+       Move(s, "UIText", "voice_value", "<pos>1185 655 ", "<pos>1185 600 ") &&
+       Move(s, "UIText", "voice_any_value", "<pos>1185 655 ", "<pos>1185 600 ");
+  return ok && ReplaceOnce(s, "<anim>customplayer_highlight_position5</anim>", "<anim>customplayer_highlight_position4</anim>") &&
+         ReplaceOnce(s, "<anim>customplayer_highlight_position6</anim>", "<anim>customplayer_highlight_position5</anim>") &&
+         ReplaceOnce(s, "<anim>customplayer_highlight_position7</anim>", "<anim>customplayer_highlight_position6</anim>");
+}
+
+bool PatchNetOptions(std::string& s) {
+  return Erase(s, "row", "netoptionsItem5") && Erase(s, "UIGraphic", "netoptionsItem5") &&
+         Erase(s, "UIText", "ClassicAkuma_hilight") && Erase(s, "UIText", "ClassicAkuma") &&
+         Hide(s, "UIText", "akuma_allowed") && Hide(s, "UIText", "akuma_notallowed") &&
+         Move(s, "UIText", "Handicap_hilight", "<pos>0 663 ", "<pos>-30 603 ") &&
+         Move(s, "UIText", "Handicap", "<pos>0 663 ", "<pos>-30 603 ") &&
+         Move(s, "UIText", "handicap_off", "<pos>600 675 ", "<pos>600 615 ") &&
+         Move(s, "UIText", "handicap_on", "<pos>600 675 ", "<pos>600 615 ") &&
+         EraseAnimEvent(s, "Highlight_PositionAnim_L5") &&
+         ReplaceOnce(s, "<anim>Highlight_PositionAnim_L6</anim>", "<anim>Highlight_PositionAnim_L5</anim>");
+}
+
+// Network Smoothing only changed the original network input delay. GGPO uses the negotiated connection profile.
+bool PatchGameSettings(std::string& s) {
+  return Erase(s, "row", "inputDelay_values") && EraseAnimEvent(s, "Highlight_PositionAnim_R7") &&
+         Erase(s, "UIText", "inputDelay_highlight") && Erase(s, "UIText", "inputdelay_text_highlight") &&
+         Hide(s, "UIText", "inputDelay") && Hide(s, "UIText", "inputdelay_text_1") &&
+         Move(s, "UIText", "inputDelay_Trial", "<textID>Smoothing_L</textID>", "<textID>tid_blank</textID>") &&
+         Move(s, "UIText", "inputdelay_text_Trial", "<textID>MED_L</textID>", "<textID>tid_blank</textID>");
 }
 
 // The item (activation-grid row) of a Leaderboard Select screen that accepts `signal`.
@@ -294,9 +338,13 @@ std::optional<ScreenSetPatch> PatchScreenSet(std::string_view xml, bool tourname
   patch.xml = std::string(xml);
   patch.multiplayer = !tournament && PatchScreen(patch.xml, kMultiplayerScreen, PatchMultiplayer);
   patch.create_match = PatchScreen(patch.xml, kCreatePlayerMatchScreen, PatchCreateMatch);
+  const bool custom_match = PatchScreen(patch.xml, "CustomPlayerMatch", PatchCustomMatch);
+  const bool net_options = PatchScreen(patch.xml, "NetOptions", PatchNetOptions);
+  const bool game_settings = PatchScreen(patch.xml, "GameSettings", PatchGameSettings);
   patch.leaderboard_select = PatchScreen(patch.xml, kLeaderboardSelectScreen, PatchLeaderboardSelectMenu);
   patch.leaderboard_select_in_game = PatchScreen(patch.xml, kLeaderboardSelectInGameScreen, PatchLeaderboardSelectInGame);
-  if (!patch.multiplayer && !patch.create_match && !patch.leaderboard_select && !patch.leaderboard_select_in_game) {
+  if (!patch.multiplayer && !patch.create_match && !custom_match && !net_options && !game_settings &&
+      !patch.leaderboard_select && !patch.leaderboard_select_in_game) {
     return std::nullopt;
   }
   return patch;
@@ -496,8 +544,14 @@ HelpTextPatch PatchHelpText(uint8_t* table, bool tournament) {
     patch.multiplayer = RemoveHelpRow(entry, 3);
   }
   if (uint8_t* entry = HelpEntry(table, kCreatePlayerMatchScreen); entry && LoadBE32(entry, 4) == 9) {
-    patch.create_match = RemoveHelpRow(entry, 7) && RemoveHelpRow(entry, 6);
+    patch.create_match = RemoveHelpRow(entry, 7) && RemoveHelpRow(entry, 6) && RemoveHelpRow(entry, 4);
   }
+  if (uint8_t* entry = HelpEntry(table, "CustomPlayerMatch"); entry && LoadBE32(entry, 4) == 7)
+    RemoveHelpRow(entry, 3);
+  if (uint8_t* entry = HelpEntry(table, "NetOptions"); entry && LoadBE32(entry, 4) == 6)
+    RemoveHelpRow(entry, 4);
+  if (uint8_t* entry = HelpEntry(table, "GameSettings"); entry && LoadBE32(entry, 4) == 7)
+    RemoveHelpRow(entry, 6);
   patch.leaderboard_select = KeepLadderHelpRow(HelpEntry(table, kLeaderboardSelectScreen));
   patch.leaderboard_select_in_game = KeepLadderHelpRow(HelpEntry(table, kLeaderboardSelectInGameScreen));
   return patch;
