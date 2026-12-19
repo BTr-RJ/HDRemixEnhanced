@@ -31,6 +31,7 @@ struct TitleUpdate023Move {
   static constexpr uint32_t kMode = 0x83CA2E67;
   static constexpr uint32_t kHdStyle = 0x83A387E5;
   static constexpr uint32_t kSelected = 0x83CD57E6;
+  static constexpr uint32_t kSharedSelectPads = 0x83C13430;
   static constexpr uint32_t kOnlineMoves = 0x83A2D210;
   static constexpr uint32_t kOnlineSelectMoves = 0x83A2D298;
 };
@@ -152,6 +153,29 @@ REX_HOOK_RAW(base013_sub_82243D78) {
 }
 
 #if SSF2T_TITLE_UPDATE_IMAGE
+REX_EXTERN(__imp__tu023_sub_82244728);
+REX_HOOK_RAW(tu023_sub_82244728) {
+  using namespace ssf2t;
+  using namespace ssf2t::character;
+  using S = TitleUpdate023Move;
+  const uint8_t mode = *GuestHost(base, S::kMode);
+  if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma) return __imp__tu023_sub_82244728(ctx, base);
+  // This TU023 caller ORs the two directional inputs and runs the native
+  // movement and portrait updates for both slots. Remove only the blocked
+  // player's Up before it can also advance the other portrait.
+  const auto layout = SelectLayoutForMode(mode);
+  const uint16_t first = LoadBE16(base, S::kSharedSelectPads);
+  const uint16_t second = LoadBE16(base, S::kSharedSelectPads + 2);
+  const bool block_first = BlocksNativeAkumaMove(layout, *GuestHost(base, S::kLive), (first & kUpBit) != 0);
+  const bool block_second = BlocksNativeAkumaMove(layout, *GuestHost(base, S::kLive + 1), (second & kUpBit) != 0);
+  if (!block_first && !block_second) return __imp__tu023_sub_82244728(ctx, base);
+  if (block_first) StoreBE16(base, S::kSharedSelectPads, uint16_t(first & ~kUpBit));
+  if (block_second) StoreBE16(base, S::kSharedSelectPads + 2, uint16_t(second & ~kUpBit));
+  __imp__tu023_sub_82244728(ctx, base);
+  if (block_first) StoreBE16(base, S::kSharedSelectPads, first);
+  if (block_second) StoreBE16(base, S::kSharedSelectPads + 2, second);
+}
+
 REX_EXTERN(__imp__tu023_sub_82243DE0);
 REX_HOOK_RAW(tu023_sub_82243DE0) {
   using namespace ssf2t;
@@ -178,7 +202,11 @@ REX_HOOK_RAW(tu023_sub_82243DE0) {
                                ? S::kOnlineSelectMoves : S::kOnlineMoves;
     const auto destination = *GuestHost(base, table + uint32_t(before) * 4 + uint32_t(direction));
     if (destination == kAkumaSelect ||
-        BlocksNativeAkumaMove(SelectLayoutForMode(mode), before, direction == PadDirection::kUp)) return;
+        BlocksNativeAkumaMove(SelectLayoutForMode(mode), before, direction == PadDirection::kUp)) {
+      // The caller queues the portrait update using the same direction byte.
+      *GuestHost(base, S::kPad) &= 0xF0;
+      return;
+    }
   }
   navigate();
   if (live == kAkumaSelect) {
