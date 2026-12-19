@@ -69,6 +69,14 @@ constexpr bool BlocksNativeAkumaMove(SelectLayout layout, uint8_t live, bool up)
 
 constexpr uint16_t kSelectUp = 0x8;
 constexpr uint16_t kSelectDirectionMask = 0xF;
+constexpr uint32_t kTitleUpdate023SelectPads = 0x83C13430;
+
+constexpr uint32_t RosterPreviewIndex(uint8_t hover, uint32_t preview, uint16_t pad) {
+  // Negative indexes from the guest represent portraits that are hidden.
+  if (preview <= kAkumaSelect && BlocksNativeAkumaMove(SelectLayout::kVersus, hover, (pad & kSelectUp) != 0))
+    return hover;
+  return preview;
+}
 
 // The shared TU023 handler applies the combined direction to both hovers.
 // Up has priority over the other directions, including diagonal input.
