@@ -7,7 +7,6 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -592,7 +591,7 @@ void PumpTournamentUi() {
 
 class FriendsList final : public ModalDialog {
  public:
-  explicit FriendsList(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) { std::memset(name_, 0, sizeof(name_)); }
+  explicit FriendsList(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
 
  protected:
   void DrawContent(ImGuiIO& io) override {
@@ -602,7 +601,8 @@ class FriendsList final : public ModalDialog {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
-        if (Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
+        if (!g_lobby_visible.load() && !g_match_playing.load() &&
+            Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
           g_show_tournament.store(true);
           RequestClose();
         }
@@ -619,16 +619,6 @@ class FriendsList final : public ModalDialog {
           if (ImGui::SmallButton(Tr("Decline"))) SendSimple("invite.decline", invite.id);
           ImGui::PopID();
         }
-        for (const online::SocialRequest& r : s.incoming) {
-          ImGui::PushID(("in" + r.id).c_str());
-          ImGui::Text("%s  %s", r.name.c_str(), Tr("wants to be your friend"));
-          ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Accept"))) SendSimple("friend.accept", r.id);
-          ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Decline"))) SendSimple("friend.decline", r.id);
-          ImGui::PopID();
-        }
-        for (const online::SocialRequest& r : s.outgoing) ImGui::TextDisabled("%s  %s", r.name.c_str(), Tr("request sent"));
         ImGui::Separator();
         if (s.friends.empty()) ImGui::TextWrapped("%s", Tr("No friends yet."));
         for (const online::SocialFriend& f : s.friends) {
@@ -652,13 +642,7 @@ class FriendsList final : public ModalDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-        const bool enter = ImGui::InputText("##friend_name", name_, sizeof(name_), ImGuiInputTextFlags_EnterReturnsTrue);
-        ImGui::SameLine();
-        if ((ImGui::Button(Tr("Add friend")) || enter) && name_[0]) {
-          SendSimple("friend.request", {}, name_);
-          std::memset(name_, 0, sizeof(name_));
-        }
+        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Launcher on Windows."));
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
         ImGui::Spacing();
@@ -670,7 +654,6 @@ class FriendsList final : public ModalDialog {
   }
 
  private:
-  char name_[33];
   bool focused_ = false;
 };
 
