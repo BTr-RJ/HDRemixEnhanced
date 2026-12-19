@@ -19,6 +19,8 @@ inline Stop stop = nullptr;
 inline Query available = nullptr;
 inline Query captured = nullptr;
 inline Query show_friends = nullptr;
+inline Query friends_captured = nullptr;
+inline Query hide_friends = nullptr;
 }  // namespace desktop_eos
 
 inline void StartDesktopEos() {
@@ -51,6 +53,10 @@ inline void StartDesktopEos() {
   desktop_eos::available = available;
   desktop_eos::captured = captured;
   desktop_eos::show_friends = show;
+  desktop_eos::friends_captured = reinterpret_cast<desktop_eos::Query>(
+      GetProcAddress(module, "Ssf2tEosFriendsCaptured"));
+  desktop_eos::hide_friends = reinterpret_cast<desktop_eos::Query>(
+      GetProcAddress(module, "Ssf2tEosHideFriends"));
   REXLOG_INFO("EOS native platform created before graphics setup");
 }
 
@@ -69,6 +75,15 @@ inline bool DesktopEosOverlayAvailable() {
 inline bool ShowDesktopEosFriends() {
   return desktop_eos::show_friends && desktop_eos::show_friends();
 }
+
+inline bool DesktopEosFriendsCaptured() {
+  return desktop_eos::friends_captured && desktop_eos::friends_captured();
+}
+
+inline void HideDesktopEosFriends() {
+  if (desktop_eos::hide_friends) desktop_eos::hide_friends();
+}
+
 #else
 inline void StartDesktopEos() {}
 inline void StopDesktopEos() {}

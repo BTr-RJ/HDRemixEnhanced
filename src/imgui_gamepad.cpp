@@ -19,6 +19,8 @@
 #include <xinput.h>
 #endif
 
+#include "online/desktop_eos.h"
+
 namespace ssf2t {
 namespace {
 
@@ -151,6 +153,13 @@ void ClosePad(std::vector<SDL_Gamepad*>& pads, SDL_JoystickID id) {
 static_assert(std::size(kButtons) == ImGuiGamepad::kButtonCount);
 static_assert(std::size(kSticks) == ImGuiGamepad::kStickCount);
 
+bool ButtonDown(const std::array<bool, ImGuiGamepad::kButtonCount>& buttons, ImGuiKey key) {
+  for (size_t i = 0; i < std::size(kButtons); ++i) {
+    if (kButtons[i].key == key) return buttons[i];
+  }
+  return false;
+}
+
 // XInput reads controllers whichever program is in front.
 bool ProgramInForeground() {
 #if defined(_WIN32)
@@ -170,21 +179,49 @@ ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
   if (!ProgramInForeground()) return {};
   Input input;
   Read(input);
-  const auto down = [&](ImGuiKey key) {
-    for (size_t i = 0; i < std::size(kButtons); ++i) {
-      if (kButtons[i].key == key) return input.down[i];
-    }
-    return false;
-  };
   return {
 #if defined(_WIN32)
-      down(ImGuiKey_GamepadBack),
+      ButtonDown(input.down, ImGuiKey_GamepadBack),
 #else
       false,
 #endif
-      down(ImGuiKey_GamepadFaceLeft), down(ImGuiKey_GamepadFaceUp),
+      ButtonDown(input.down, ImGuiKey_GamepadFaceLeft), ButtonDown(input.down, ImGuiKey_GamepadFaceUp),
+#if defined(_WIN32)
+      ButtonDown(input.down, ImGuiKey_GamepadFaceRight),
+#endif
   };
 }
+
+#if defined(_WIN32)
+ImGuiGamepad::OverlayButtons ImGuiGamepad::ReadOverlayButtons() {
+  if (!ProgramInForeground()) return {};
+  Input sdl;
+  Input xinput;
+  ReadSdl(sdl);
+  ReadXInput(xinput);
+  const auto pressed = [](const Input& input, ImGuiKey digital, ImGuiKey analog) {
+    if (ButtonDown(input.down, digital)) return true;
+    for (size_t i = 0; i < std::size(kSticks); ++i) {
+      if (kSticks[i].key == analog) return input.amount[i] > 0.45f;
+    }
+    return false;
+  };
+  const auto direction = [&](const Input& input) {
+    if (pressed(input, ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp)) return OverlayDirection::kUp;
+    if (pressed(input, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown)) return OverlayDirection::kDown;
+    if (pressed(input, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft)) return OverlayDirection::kLeft;
+    if (pressed(input, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight)) return OverlayDirection::kRight;
+    return OverlayDirection::kNone;
+  };
+  // EOS already reads XInput on PC. Only translate actions it won't be seeing from that device.
+  const auto movement = direction(sdl);
+  return {
+      ButtonDown(sdl.down, ImGuiKey_GamepadFaceRight) || ButtonDown(xinput.down, ImGuiKey_GamepadFaceRight),
+      ButtonDown(sdl.down, ImGuiKey_GamepadFaceDown) && !ButtonDown(xinput.down, ImGuiKey_GamepadFaceDown),
+      movement == direction(xinput) ? OverlayDirection::kNone : movement,
+  };
+}
+#endif
 
 void ImGuiGamepad::Update(ImGuiIO& io) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
@@ -194,7 +231,7 @@ void ImGuiGamepad::Update(ImGuiIO& io) {
     return;
   }
   io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-  if (!ProgramInForeground()) {
+  if (!ProgramInForeground() || online::DesktopEosInputCaptured()) {
     input.down = {};
     input.amount = {};
   }

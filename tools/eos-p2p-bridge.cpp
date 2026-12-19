@@ -456,6 +456,8 @@ std::atomic<bool> g_native_stop = false;
 std::atomic<bool> g_overlay_available = false;
 std::atomic<bool> g_overlay_captured = false;
 std::atomic<bool> g_overlay_show_requested = false;
+std::atomic<bool> g_overlay_friends_captured = false;
+std::atomic<bool> g_overlay_hide_requested = false;
 #endif
 
 class EosBridge {
@@ -568,6 +570,8 @@ class EosBridge {
   void StopOverlay() {
     g_overlay_available.store(false);
     g_overlay_captured.store(false);
+    g_overlay_friends_captured.store(false);
+    g_overlay_hide_requested.store(false);
     if (overlay_display_ != EOS_INVALID_NOTIFICATIONID)
       EOS_UI_RemoveNotifyDisplaySettingsUpdated(overlay_ui_, overlay_display_);
     if (overlay_invite_ != EOS_INVALID_NOTIFICATIONID) EOS_Lobby_RemoveNotifyLobbyInviteAccepted(lobby_, overlay_invite_);
@@ -580,6 +584,10 @@ class EosBridge {
   }
 
   void PumpOverlay(const ssf2t::online::EosMenuMailbox& mailbox) {
+    if (g_overlay_hide_requested.exchange(false) && g_overlay_friends_captured.load()) {
+      const EOS_UI_HideFriendsOptions options{EOS_UI_HIDEFRIENDS_API_LATEST, epic_account_};
+      EOS_UI_HideFriends(overlay_ui_, &options, this, OverlayFriendsHidden);
+    }
     if (g_overlay_show_requested.exchange(false) && g_overlay_available.load()) {
       const EOS_UI_ShowFriendsOptions options{EOS_UI_SHOWFRIENDS_API_LATEST, epic_account_};
       EOS_UI_ShowFriends(overlay_ui_, &options, this, OverlayFriendsShown);
@@ -684,7 +692,12 @@ class EosBridge {
 
   static void EOS_CALL OverlayDisplayChanged(const EOS_UI_OnDisplaySettingsUpdatedCallbackInfo* info) {
     auto& self = *static_cast<EosBridge*>(info->ClientData);
-    g_overlay_captured.store(info->bIsExclusiveInput == EOS_TRUE);
+    const bool captured = info->bIsExclusiveInput == EOS_TRUE;
+    const EOS_UI_GetFriendsExclusiveInputOptions options{
+        EOS_UI_GETFRIENDSEXCLUSIVEINPUT_API_LATEST, self.epic_account_};
+    g_overlay_friends_captured.store(captured &&
+        EOS_UI_GetFriendsExclusiveInput(self.overlay_ui_, &options) == EOS_TRUE);
+    g_overlay_captured.store(captured);
     self.log_ << "overlay_visible=" << (info->bIsVisible == EOS_TRUE)
               << " exclusive=" << (info->bIsExclusiveInput == EOS_TRUE) << '\n' << std::flush;
   }
@@ -692,6 +705,11 @@ class EosBridge {
   static void EOS_CALL OverlayFriendsShown(const EOS_UI_ShowFriendsCallbackInfo* info) {
     auto& self = *static_cast<EosBridge*>(info->ClientData);
     self.log_ << "overlay_show_friends=" << EOS_EResult_ToString(info->ResultCode) << '\n' << std::flush;
+  }
+
+  static void EOS_CALL OverlayFriendsHidden(const EOS_UI_HideFriendsCallbackInfo* info) {
+    auto& self = *static_cast<EosBridge*>(info->ClientData);
+    self.log_ << "overlay_hide_friends=" << EOS_EResult_ToString(info->ResultCode) << '\n' << std::flush;
   }
 
   std::promise<bool>* startup_ = nullptr;
@@ -3408,6 +3426,16 @@ extern "C" __declspec(dllexport) bool Ssf2tEosOverlayCaptured() {
 extern "C" __declspec(dllexport) bool Ssf2tEosShowFriends() {
   if (!g_overlay_available.load()) return false;
   g_overlay_show_requested.store(true);
+  return true;
+}
+
+extern "C" __declspec(dllexport) bool Ssf2tEosFriendsCaptured() {
+  return g_overlay_friends_captured.load();
+}
+
+extern "C" __declspec(dllexport) bool Ssf2tEosHideFriends() {
+  if (!g_overlay_friends_captured.load()) return false;
+  g_overlay_hide_requested.store(true);
   return true;
 }
 #elif defined(__ANDROID__)

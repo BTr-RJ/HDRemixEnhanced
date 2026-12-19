@@ -49,6 +49,9 @@ std::unique_ptr<rex::ui::WindowInputListener> g_key;
 rex::ui::Window* g_key_window = nullptr;
 std::atomic<bool> g_lobby_visible = false;
 std::atomic<bool> g_match_playing = false;
+#if defined(_WIN32)
+std::atomic_bool g_lobby_back_pressed = false;
+#endif
 bool g_ptt_held = false;  // UI thread only.
 tournament::View g_tournament;
 std::atomic_bool g_tournament_menu = false;
@@ -792,6 +795,19 @@ void OpenRequestedSocialPanel() {
   });
 }
 
+#if defined(_WIN32)
+void PostOverlayKey(WPARAM key) {
+  if (!g_key_window || !online::DesktopEosFriendsCaptured()) return;
+  const auto window = static_cast<HWND>(g_key_window->GetNativeWindowHandle());
+  if (!window || window != GetForegroundWindow()) return;
+  // The PC overlay consumes keyboard messages from the game window during exclusive input.
+  const UINT scan = MapVirtualKeyW(UINT(key), MAPVK_VK_TO_VSC_EX);
+  const LPARAM down = 1 | ((scan & 0xff) << 16) | (scan & 0xff00 ? 1u << 24 : 0);
+  PostMessageW(window, WM_KEYDOWN, key, down);
+  PostMessageW(window, WM_KEYUP, key, down | 0xc0000000u);
+}
+#endif
+
 // Polls the bridge, answers the requests that open rooms and opens the prompt once per invitation.
 class SocialWatcher final : public rex::ui::ImGuiDialog {
  public:
@@ -799,12 +815,28 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
-    if (g_key_window && g_key_window->HasFocus()
+#if defined(_WIN32)
+    const bool overlay_captured = online::DesktopEosInputCaptured();
+    if (overlay_captured) PumpOverlayGamepad();
+    else overlay_buttons_.reset();
+#else
+    constexpr bool overlay_captured = false;
+#endif
+    if (!overlay_captured && g_key_window && g_key_window->HasFocus()
 #if !defined(_WIN32)
         && InLobby()
 #endif
     ) {
       const auto buttons = shortcuts_.ReadSocialButtons();
+#if defined(_WIN32)
+      if (!InLobby() || ModalDialog::AnyOpen()) {
+        lobby_back_ready_ = false;
+        g_lobby_back_pressed.store(false);
+      } else {
+        if (!buttons.cancel) lobby_back_ready_ = true;
+        g_lobby_back_pressed.store(lobby_back_ready_ && buttons.cancel);
+      }
+#endif
       if (InLobby()) {
         if (buttons.voice && !held_.voice) RequestSocialPanel(SocialPanel::kVoice);
         // A controller can open the invite panel even when the native menu has no active invite item.
@@ -813,6 +845,10 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       if (buttons.back && !held_.back) RequestSocialPanel(SocialPanel::kFriends);
       held_ = buttons;
     } else {
+#if defined(_WIN32)
+      lobby_back_ready_ = false;
+      g_lobby_back_pressed.store(false);
+#endif
       held_ = {true, true, true};
     }
     OpenRequestedSocialPanel();
@@ -887,6 +923,51 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
   }
 
  private:
+#if defined(_WIN32)
+  void PumpOverlayGamepad() {
+    if (!online::DesktopEosFriendsCaptured() || !g_key_window || !g_key_window->HasFocus()) {
+      overlay_buttons_.reset();
+      return;
+    }
+    const auto buttons = shortcuts_.ReadOverlayButtons();
+    if (!overlay_buttons_) {
+      overlay_buttons_ = buttons;
+      overlay_cancel_armed_ = !buttons.cancel;
+      overlay_repeat_at_ = ImGui::GetTime() + 0.4;
+      return;
+    }
+    const auto previous = *std::exchange(overlay_buttons_, buttons);
+    if (!buttons.cancel && previous.cancel && overlay_cancel_armed_) {
+      online::HideDesktopEosFriends();
+      return;
+    }
+    if (!buttons.cancel) overlay_cancel_armed_ = true;
+    if (buttons.cancel) return;
+    if (buttons.confirm && !previous.confirm) {
+      PostOverlayKey(VK_RETURN);
+      return;
+    }
+    using Direction = ImGuiGamepad::OverlayDirection;
+    if (buttons.direction == Direction::kNone) return;
+    const double now = ImGui::GetTime();
+    const bool moved = buttons.direction != previous.direction;
+    if (moved || now >= overlay_repeat_at_) {
+      switch (buttons.direction) {
+        case Direction::kUp: PostOverlayKey(VK_UP); break;
+        case Direction::kDown: PostOverlayKey(VK_DOWN); break;
+        case Direction::kLeft: PostOverlayKey(VK_LEFT); break;
+        case Direction::kRight: PostOverlayKey(VK_RIGHT); break;
+        case Direction::kNone: break;
+      }
+      overlay_repeat_at_ = now + (moved ? 0.4 : 0.12);
+    }
+  }
+
+  std::optional<ImGuiGamepad::OverlayButtons> overlay_buttons_;
+  bool lobby_back_ready_ = false;
+  bool overlay_cancel_armed_ = false;
+  double overlay_repeat_at_ = 0;
+#endif
   ImGuiGamepad shortcuts_;
   ImGuiGamepad::SocialButtons held_{true, true, true};
   double next_ = 0;
@@ -946,6 +1027,12 @@ class FriendsKey final : public rex::ui::WindowInputListener {
 }  // namespace
 
 void SetSocialLobbyVisible(bool visible) { g_lobby_visible.store(visible); }
+
+#if defined(_WIN32)
+bool SocialLobbyBackPressed() {
+  return g_lobby_back_pressed.load() && InLobby() && !online::DesktopEosInputCaptured();
+}
+#endif
 
 void SetTournamentMenuActive(bool active) {
   g_tournament_menu.store(active);

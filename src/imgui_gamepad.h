@@ -41,8 +41,21 @@ class ImGuiGamepad {
     bool back = false;
     bool invite = false;
     bool voice = false;
+#if defined(_WIN32)
+    bool cancel = false;
+#endif
   };
   SocialButtons ReadSocialButtons();
+
+#if defined(_WIN32)
+  enum class OverlayDirection { kNone, kUp, kDown, kLeft, kRight };
+  struct OverlayButtons {
+    bool cancel = false;
+    bool confirm = false;
+    OverlayDirection direction = OverlayDirection::kNone;
+  };
+  OverlayButtons ReadOverlayButtons();
+#endif
 
  private:
   struct Input {

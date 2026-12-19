@@ -10,6 +10,9 @@
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
+#if defined(_WIN32)
+#include <rex/input/input.h>
+#endif
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
@@ -396,9 +399,17 @@ struct PlayerMatchHooks {
       ssf2t::latency::Record("poll_failed", user, ctx.r3.u32);
       return;
     }
-    const uint8_t* pad = GuestPtr(base, state) + 4;
+    uint8_t* pad = GuestPtr(base, state) + 4;
     ssf2t::PadReading reading;
     reading.buttons = ssf2t::LoadBE16(pad, 0);
+#if defined(_WIN32)
+    // Use the controller that operates the lobby even if the native input
+    // system assigned that physical pad to another local slot.
+    if (ssf2t::SocialLobbyBackPressed() && user == int32_t(LoadBE32(base, G::kUserIndex))) {
+      reading.buttons |= rex::input::X_INPUT_GAMEPAD_B;
+      ssf2t::StoreBE16(pad, 0, reading.buttons);
+    }
+#endif
     reading.left_trigger = pad[2];
     reading.right_trigger = pad[3];
     for (int i = 0; i < 4; ++i) reading.thumbs[i] = int16_t(ssf2t::LoadBE16(pad, 4 + i * 2));

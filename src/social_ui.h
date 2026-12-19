@@ -15,6 +15,9 @@ namespace ssf2t {
 void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::function<void(std::function<void()>)> post);
 void DetachSocialUi();
 void SetSocialLobbyVisible(bool visible);
+#if defined(_WIN32)
+bool SocialLobbyBackPressed();
+#endif
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);
 void SetSocialMatchPlaying(bool playing);

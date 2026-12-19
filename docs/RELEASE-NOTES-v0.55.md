@@ -12,6 +12,7 @@
 - Desktop Friends and Lobby Voice share the same spot just below center. Opening either panel closes the other. Use F6 for Friends, F9 or Y for Lobby Voice, and Esc, Backspace or the controller's B button to close a panel.
 - The desktop FPS and ping readouts are slightly larger.
 - In the lobby, X opens Friends on Linux and the official Epic overlay on Windows. Desktop panels support SDL-mapped controllers, including non-XInput gamepads.
+- In the Windows Epic Social Overlay, navigate with the directional pad or left stick, select with A, and close with B.
 - The Linux EOS bridge leaves its lobby when the game process is terminated.
 
 ## Downloads
