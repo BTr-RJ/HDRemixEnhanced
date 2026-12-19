@@ -11,7 +11,7 @@ namespace ssf2t::character {
 // Local and Arcade play follow the player's own option. An Online Match offers a secret character only when both
 // players' options and builds agree on it, never because this player turned it on.
 constexpr bool SecretAvailable(bool online_select, bool local_option, bool negotiated) {
-  return online_select ? negotiated : local_option;
+  return local_option && (!online_select || negotiated);
 }
 
 struct SecretCellInputs {

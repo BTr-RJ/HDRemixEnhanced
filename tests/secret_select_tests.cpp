@@ -118,7 +118,7 @@ void TestLocalSelectFollowsTheLocalOptionAndOnlineFollowsTheNegotiation() {
   for (const bool option : {false, true}) {
     for (const bool negotiated : {false, true}) {
       CHECK(SecretAvailable(false, option, negotiated) == option);
-      CHECK(SecretAvailable(true, option, negotiated) == negotiated);
+      CHECK(SecretAvailable(true, option, negotiated) == (option && negotiated));
     }
   }
   CHECK(OnlineSelectMode(3) && !OnlineSelectMode(0) && !OnlineSelectMode(1) && !OnlineSelectMode(2));
