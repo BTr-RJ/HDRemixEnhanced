@@ -37,7 +37,7 @@ struct TitleUpdate023Move {
 };
 
 constexpr uint32_t kSideOffset = 0x381;
-constexpr uint8_t kUpBit = 0x8;
+constexpr uint8_t kUpBit = kSelectUp;
 constexpr uint8_t kDownBit = 0x4;
 constexpr uint8_t kLeftBit = 0x2;
 constexpr uint8_t kRightBit = 0x1;
@@ -160,20 +160,18 @@ REX_HOOK_RAW(tu023_sub_82244728) {
   using S = TitleUpdate023Move;
   const uint8_t mode = *GuestHost(base, S::kMode);
   if (!OnlineSelectMode(mode) || SecretCellsFor(mode).akuma) return __imp__tu023_sub_82244728(ctx, base);
-  // This TU023 caller ORs the two directional inputs and runs the native
-  // movement and portrait updates for both slots. Remove only the blocked
-  // player's Up before it can also advance the other portrait.
   const auto layout = SelectLayoutForMode(mode);
   const uint16_t first = LoadBE16(base, S::kSharedSelectPads);
   const uint16_t second = LoadBE16(base, S::kSharedSelectPads + 2);
-  const bool block_first = BlocksNativeAkumaMove(layout, *GuestHost(base, S::kLive), (first & kUpBit) != 0);
-  const bool block_second = BlocksNativeAkumaMove(layout, *GuestHost(base, S::kLive + 1), (second & kUpBit) != 0);
-  if (!block_first && !block_second) return __imp__tu023_sub_82244728(ctx, base);
-  if (block_first) StoreBE16(base, S::kSharedSelectPads, uint16_t(first & ~kUpBit));
-  if (block_second) StoreBE16(base, S::kSharedSelectPads + 2, uint16_t(second & ~kUpBit));
+  if (!BlocksSharedAkumaMove(layout, *GuestHost(base, S::kLive), *GuestHost(base, S::kLive + 1), first | second))
+    return __imp__tu023_sub_82244728(ctx, base);
+  // Filtering only the word for the Honda slot can leave Up or a diagonal's
+  // second direction in the merged input and queue the other slot's preview.
+  StoreBE16(base, S::kSharedSelectPads, uint16_t(first & ~kSelectDirectionMask));
+  StoreBE16(base, S::kSharedSelectPads + 2, uint16_t(second & ~kSelectDirectionMask));
   __imp__tu023_sub_82244728(ctx, base);
-  if (block_first) StoreBE16(base, S::kSharedSelectPads, first);
-  if (block_second) StoreBE16(base, S::kSharedSelectPads + 2, second);
+  StoreBE16(base, S::kSharedSelectPads, first);
+  StoreBE16(base, S::kSharedSelectPads + 2, second);
 }
 
 REX_EXTERN(__imp__tu023_sub_82243DE0);
@@ -204,7 +202,7 @@ REX_HOOK_RAW(tu023_sub_82243DE0) {
     if (destination == kAkumaSelect ||
         BlocksNativeAkumaMove(SelectLayoutForMode(mode), before, direction == PadDirection::kUp)) {
       // The caller queues the portrait update using the same direction byte.
-      *GuestHost(base, S::kPad) &= 0xF0;
+      *GuestHost(base, S::kPad) &= uint8_t(~kSelectDirectionMask);
       return;
     }
   }

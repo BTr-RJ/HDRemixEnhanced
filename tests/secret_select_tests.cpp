@@ -284,6 +284,11 @@ int main() {
   CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 1, false));
   CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 0, true));
   CHECK(BlocksNativeAkumaMove(SelectLayout::kArcade, 3, true));  // Guile, up.
+  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 0, 0x8));
+  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 0, 1, 0x8));
+  CHECK(BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 1, 0x79));  // Punches and up-right.
+  CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 1, 0, 0x71));  // Punches and right.
+  CHECK(!BlocksSharedAkumaMove(SelectLayout::kVersus, 0, 2, 0x8));
   TestSelectionIsValidatedPerSide();
   TestReportsKeepRyuAndEvilRyuApart();
   TestEveryPairingOfSecretAndNormalFightersIsAccepted();
