@@ -1302,6 +1302,10 @@ class FightRuntime {
     if (online_driven_ && agreement_started_ms_ && now_ms - agreement_started_ms_ >= kFightAgreementTimeoutMs)
       return AbortOnlineFight(ctx, base, now_ms, "fight_start_timeout", "The opponent did not finish connecting.");
     const np::SessionState state = session_->state();
+    if (online_driven_ && state == np::SessionState::kRejected &&
+        session_->reject_reason() == np::RejectReason::kBuildMismatch) {
+      return AbortOnlineFight(ctx, base, now_ms, "build_mismatch", "Different version of the game");
+    }
     if (!session_->ReadyToBeginFight()) {
       return state == np::SessionState::kWaiting || state == np::SessionState::kConnecting ||
              state == np::SessionState::kConnected;
@@ -1454,6 +1458,7 @@ class FightRuntime {
     EnterPhase(FightPhase::kAgreement);
     live_sim_ = MakeSimulation(ctx, base, calls);
     live_sim_->NeutralInputs();
+    if (online_driven_) live_sim_->ClearPreviousFightTrails();
     std::vector<uint8_t> start;
     live_sim_->Save(start);
     std::vector<uint8_t> view = np::FrameZeroView(start);

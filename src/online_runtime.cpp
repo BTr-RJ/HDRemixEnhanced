@@ -160,7 +160,7 @@ online::ServiceConfig MakeConfig() {
   if (const char* stun = std::getenv(kStunServersEnv); stun && *stun) config.stun = stun;
   if (const char* upnp = std::getenv(kUpnpEnv); upnp && *upnp) config.upnp = std::string_view(upnp) != "0";
   config.guest = GuestName(g_guest);
-  config.build = netplay::kNetplayBuild;
+  config.build = online::kLobbyMatchBuild;
   config.version = SSF2T_PORT_VERSION;
   config.platform = PlatformName();
   config.host_port = kNetplayHostPort;
@@ -214,7 +214,7 @@ void ConfigureOnline(const std::filesystem::path& user_dir, GuestVersion guest) 
   g_user_dir = user_dir;
   g_guest = guest;
   g_configured = true;
-  if (g_service) g_service->SetGuest(GuestName(guest), netplay::kNetplayBuild);
+  if (g_service) g_service->SetGuest(GuestName(guest), online::kLobbyMatchBuild);
 }
 
 online::OnlineService& Online() {

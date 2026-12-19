@@ -525,12 +525,13 @@ void TestOffsetNamesAndLogLines() {
   CHECK(DescribeOffset(kSimStateSize - kSideOrderBytes) == "side_order+0x0");
   CHECK(DescribeOffset(kSimStateSize - 1) == "side_order+0xF");
   CHECK(DescribeOffset(kSimStateSize + 2) == "host+0x2");
+  CHECK(DescribeOffset(kSelectSeedOffset) == "select_seed+0x0");
   std::vector<uint8_t> blob(kSimBlobSize, 0);
   const std::string zero = DescribeStateHashes(blob);
   CHECK(zero.rfind("arena=", 0) == 0 && zero.find(" globals=") != std::string::npos &&
         zero.find(" table=") != std::string::npos && zero.find(" ring=") != std::string::npos &&
         zero.find(" rng=") != std::string::npos && zero.find(" side=") != std::string::npos &&
-        zero.find(" prev=") != std::string::npos);
+        zero.find(" prev_seed=") != std::string::npos);
   blob[kSimStateSize - kSideOrderBytes - 1] = 1;
   const std::string rng = DescribeStateHashes(blob);
   CHECK(rng.substr(0, rng.find(" rng=")) == zero.substr(0, zero.find(" rng=")));
@@ -538,7 +539,7 @@ void TestOffsetNamesAndLogLines() {
   CHECK(rng.substr(rng.find(" side=")) == zero.substr(zero.find(" side=")));
   CHECK(DescribeStateHashes(std::vector<uint8_t>(10)) == "unavailable");
   CHECK(kInputTableStateBytes == 624 && kInputRingBytes == 64);
-  CHECK(kSimBlobSize == kSimStateSize + 4 && kSimStateSize == kGuestStateSize + 624 + 64 + 0x84 + 16);
+  CHECK(kSimBlobSize == kSimStateSize + 6 && kSimStateSize == kGuestStateSize + 624 + 64 + 0x84 + 16);
   BlobDiff ok;
   CHECK(FormatCheck(123, "resim", ok) == "netplay frame=123 resim=match");
   BlobDiff bad;

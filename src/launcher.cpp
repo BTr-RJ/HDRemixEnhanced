@@ -402,7 +402,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     context.service.url = Online().url();
     context.service.guest = context.facts.guest;
-    context.service.build = netplay::kNetplayBuild;
+    context.service.build = online::kLobbyMatchBuild;
     context.service.version = context.facts.launcher_version;
     context.service.platform = context.facts.platform;
     context.service.name = context.online_name;

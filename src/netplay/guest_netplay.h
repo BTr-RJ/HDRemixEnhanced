@@ -43,7 +43,8 @@ inline constexpr uint32_t kSideOrderBytes = 16;
 // Not saved by the game's callback but mutated by the step and read back by it; the host snapshot adds them.
 inline constexpr uint32_t kSimStateSize =
     kGuestStateSize + kInputTableStateBytes + kInputRingBytes + kRngStateBytes + kSideOrderBytes;
-inline constexpr uint32_t kSimBlobSize = kSimStateSize + 2 * sizeof(uint16_t);
+inline constexpr uint32_t kSelectSeedOffset = kSimStateSize + 2 * sizeof(uint16_t);
+inline constexpr uint32_t kSimBlobSize = kSelectSeedOffset + sizeof(uint16_t);
 
 // Guest data scanned only by the diagnostic, to name state a restore leaves behind.
 inline constexpr uint32_t kDiagWindowLow = 0x83BE0000;
@@ -91,6 +92,7 @@ struct Base013Netplay {
   static constexpr uint32_t kInputDecode = 0x82250968;
   static constexpr uint32_t kInputHistoryStep = 0x8237B170;
   static constexpr uint32_t kRngState = 0x83C3393C;
+  static constexpr uint32_t kSelectRngSeed = 0;
   static constexpr uint32_t kSideOrder = 0x83C19C4C;
   static constexpr uint32_t kRandStep = 0x823E1CF0;
   static constexpr uint32_t kSideSetup = 0x82318618;
@@ -203,6 +205,8 @@ struct TitleUpdate023Netplay {
   static constexpr uint32_t kInputDecode = 0x822509B0;
   static constexpr uint32_t kInputHistoryStep = 0x8237B240;
   static constexpr uint32_t kRngState = 0x83C33E54;
+  // Written by 0x821ACD28 during lobby handoff and read by 0x8223E0A8 to reseed at Character Select.
+  static constexpr uint32_t kSelectRngSeed = 0x83BFA6F0;
   static constexpr uint32_t kSideOrder = 0x83C19CCC;
   static constexpr uint32_t kRandStep = 0x823E23C8;
   static constexpr uint32_t kSideSetup = 0x82318558;
