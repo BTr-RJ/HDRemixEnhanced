@@ -615,7 +615,7 @@ class FriendsList final : public ModalDialog {
 
 void OpenFriends() {
   g_post([] {
-    if (g_key_window && g_key_window->HasFocus() && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured())
+    if (g_key_window && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured())
       new FriendsList(g_drawer);
   });
 }
