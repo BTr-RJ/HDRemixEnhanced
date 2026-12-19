@@ -574,7 +574,7 @@ class FriendsList final : public SocialPanelDialog {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
-        if (Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
+        if (!InLobby() && Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
           g_show_tournament.store(true);
           RequestClose();
         }
