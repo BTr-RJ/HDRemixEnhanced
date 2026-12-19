@@ -1977,9 +1977,10 @@ class EosBridge {
       if (menu_tournament_) return reply(",\"sessions\":[]");
       if (lobby_owner_ || !casual_ || !lobby_id_.empty()) return reply(",\"sessions\":[]");
       if (menu_ranked_ && !RankedRating()) return false;
+      const auto probe_deadline = std::chrono::steady_clock::now() + 4s;
       if (!SearchRooms(menu_ranked_ ? kRankedFilters : MenuCasualFilters())) return false;
       if (rooms_.empty()) return reply(",\"sessions\":[]");
-      ProbeRooms();
+      ProbeRooms(probe_deadline);
       if (menu_ranked_) {  // similar rating first, then the better connection
         const auto key = [&](const Room& r) {
           return std::pair<int64_t, int>{RatingTier(LobbyElo(r.details)), r.ping < 0 ? 100000 : r.ping};
@@ -2403,14 +2404,16 @@ class EosBridge {
     std::memcpy(socket_id_.SocketName, socket_name.data(), socket_name.size());
   }
 
-  bool PrepareMenuJoin(EOS_HLobbyDetails details) {
+  bool PrepareMenuJoin(EOS_HLobbyDetails details, std::string& expected_lobby) {
     const EOS_LobbyDetails_CopyInfoOptions options{EOS_LOBBYDETAILS_COPYINFO_API_LATEST};
     EOS_LobbyDetails_Info* info = nullptr;
     const auto copied = EOS_LobbyDetails_CopyInfo(details, &options, &info);
     if (copied != EOS_Success || !info) return Fail("read EOS lobby before connecting", copied);
     joining_owner_ = info->LobbyOwnerUserId;
-    SetMenuSocket(GuestSessionId(info->LobbyId));
+    if (info->LobbyId) expected_lobby = info->LobbyId;
     EOS_LobbyDetails_Info_Release(info);
+    if (expected_lobby.empty()) return Fail("read EOS lobby id before joining");
+    SetMenuSocket(GuestSessionId(expected_lobby));
     // The host can initiate as soon as EOS reports the new member. Bind before joining and
     // accept any early request only after ReadLobbyPeer verifies the membership.
     return ListenForPeer();
@@ -2502,7 +2505,9 @@ class EosBridge {
   }
 
   bool JoinLobby(EOS_HLobbyDetails details, const char* operation, bool overlay = false) {
-    if (open_ && menu_started_ && !PrepareMenuJoin(details)) {
+    const bool menu_join = open_ && menu_started_;
+    std::string expected_lobby;
+    if (menu_join && !PrepareMenuJoin(details, expected_lobby)) {
       EOS_LobbyDetails_Release(details);
       return false;
     }
@@ -2520,7 +2525,17 @@ class EosBridge {
         ? Wait(operation, [&] { return lobby_result_ != EOS_RequestInProgress; }) && lobby_result_ == EOS_Success
         : WaitLobby(operation);
     EOS_LobbyDetails_Release(details);
-    if (joined && CheckNewLobby()) return true;
+    if (joined && menu_join) {
+      // The selected room already passed its search, invite, or Tournament check.
+      // EOS may return the same lobby after a guest leaves and its owner keeps it.
+      if (lobby_id_ == expected_lobby) {
+        if (lobby_id_ == previous_lobby_) log_ << "menu_lobby=rejoined\n" << std::flush;
+        return true;
+      }
+      Fail("EOS joined a different lobby");
+    } else if (joined && CheckNewLobby()) {
+      return true;
+    }
     if (open_ && menu_started_) StopListeningForPeer();
     return false;
   }
@@ -2782,7 +2797,7 @@ class EosBridge {
 
   // Ping of each listed room, over a relay so that browsing shows nobody's address. Bounded to 2.5 s, kept for 15 s
   // (the game repeats its search every few seconds). A host that does not answer stays unmeasured.
-  void ProbeRooms() {
+  void ProbeRooms(std::chrono::steady_clock::time_point deadline) {
     if (!open_) return;
     const auto now = std::chrono::steady_clock::now();
     bool wanted = false;
@@ -2791,7 +2806,9 @@ class EosBridge {
       if (known != pings_.end() && now - known->second.first < 15s) room.ping = known->second.second, room.replies = 3;
       else wanted = true;
     }
-    if (!wanted) return;
+    // Reserve time for closing probe sockets before replying to the guest's five-second search.
+    const auto until = std::min(now + 2500ms, deadline - 150ms);
+    if (!wanted || until <= now) return;
     const EOS_P2P_GetRelayControlOptions query{EOS_P2P_GETRELAYCONTROL_API_LATEST};
     EOS_ERelayControl before = EOS_RC_AllowRelays;
     const EOS_P2P_SetRelayControlOptions force{EOS_P2P_SETRELAYCONTROL_API_LATEST, EOS_RC_ForceRelays};
@@ -2800,7 +2817,7 @@ class EosBridge {
       return;  // never probe in a way that could show an address
     const EOS_P2P_SocketId socket = ProbeSocket();
     auto next = now;
-    while (std::chrono::steady_clock::now() - now < 2500ms) {
+    while (std::chrono::steady_clock::now() < until) {
       EOS_Platform_Tick(platform_);
       if (std::chrono::steady_clock::now() >= next) {
         next = std::chrono::steady_clock::now() + 150ms;
@@ -2917,7 +2934,9 @@ class EosBridge {
     EOS_LobbyDetails_Info* info = nullptr;
     const auto result = EOS_LobbyDetails_CopyInfo(details, &options, &info);
     if (result != EOS_Success || !info) return false;
-    const bool expected = info->LobbyId && info->LobbyId != previous_lobby_ && info->BucketId &&
+    // Only the closed test flow requires a newly created lobby each time.
+    const bool allow_previous = open_ && menu_started_;
+    const bool expected = info->LobbyId && (allow_previous || info->LobbyId != previous_lobby_) && info->BucketId &&
                           info->BucketId == casual_bucket_ &&
                           (open_ ? info->LobbyOwnerUserId != local_ : info->LobbyOwnerUserId == invite_peer_) &&
                           info->PermissionLevel == EOS_LPL_PUBLICADVERTISED && info->MaxMembers == 2 &&
