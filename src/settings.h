@@ -29,6 +29,7 @@ REXCVAR_DECLARE(int32_t, ssf2t_launcher_height);
 REXCVAR_DECLARE(bool, ssf2t_launcher_maximized);
 REXCVAR_DECLARE(bool, ssf2t_launcher_fullscreen);
 REXCVAR_DECLARE(bool, ssf2t_infinite_time);
+REXCVAR_DECLARE(std::string, ssf2t_cpu_palette);
 REXCVAR_DECLARE(bool, ssf2t_online_enabled);
 REXCVAR_DECLARE(std::string, ssf2t_player_1_name);
 REXCVAR_DECLARE(std::string, ssf2t_player_2_name);

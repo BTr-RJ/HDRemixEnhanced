@@ -6,6 +6,7 @@
 #include <rex/logging.h>
 #include <rex/system/kernel_state.h>
 
+#include "character/cpu_fight_palette.h"
 #include "character/cpu_marker.h"
 #include "character/select_activity.h"
 #include "character/evil_ryu_actions.h"
@@ -18,12 +19,12 @@
 #include "character/ultra_fighters.h"
 #include "character/ultra_navigation.h"
 #include "character/ultra_select_presentation.h"
-#include "character/versus_cpu.h"
 #include "character/violent_ken_actions.h"
 #include "character/violent_ken_data.h"
 #include "guest_memory.h"
 #include "netplay/fight_snapshot.h"
 #include "netplay/guest_netplay.h"
+#include "settings.h"
 #include "title_update_image.h"
 
 REX_EXTERN(__imp__base013_sub_8217AC00);
@@ -34,6 +35,7 @@ REX_EXTERN(base013_sub_823F8798);
 REX_EXTERN(base013_sub_823F8EE8);
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_8217AC20);
+REX_EXTERN(__imp__tu023_sub_822391E8);
 REX_EXTERN(tu023_sub_823FE638);
 REX_EXTERN(tu023_sub_823F9038);
 REX_EXTERN(tu023_sub_823F90A8);
@@ -591,7 +593,15 @@ REX_HOOK_RAW(base013_sub_82179ED8) {
 
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_HOOK_RAW(tu023_sub_8217AC20) {
-  ssf2t::character::DrawSprite<ssf2t::character::TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
+  using namespace ssf2t::character;
+  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette), [&] {
+    DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
+  });
+}
+REX_HOOK_RAW(tu023_sub_822391E8) {
+  // This TU023 setup zeros both fighters' round wins before the first round.
+  ssf2t::character::cpu_fight_palette.reset();
+  __imp__tu023_sub_822391E8(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
