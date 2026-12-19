@@ -526,6 +526,8 @@ void TestOffsetNamesAndLogLines() {
   CHECK(DescribeOffset(kSimStateSize - 1) == "side_order+0xF");
   CHECK(DescribeOffset(kSimStateSize + 2) == "host+0x2");
   CHECK(DescribeOffset(kSelectSeedOffset) == "select_seed+0x0");
+  // Character Select loads the seed with lis r11,0x83BF and lhz r11,-22800(r11).
+  CHECK(PairAddress(0x3D6083BF, 0xA16BA6F0) == TitleUpdate023Netplay::kSelectRngSeed);
   std::vector<uint8_t> blob(kSimBlobSize, 0);
   const std::string zero = DescribeStateHashes(blob);
   CHECK(zero.rfind("arena=", 0) == 0 && zero.find(" globals=") != std::string::npos &&

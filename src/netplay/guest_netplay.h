@@ -206,7 +206,7 @@ struct TitleUpdate023Netplay {
   static constexpr uint32_t kInputHistoryStep = 0x8237B240;
   static constexpr uint32_t kRngState = 0x83C33E54;
   // Written by 0x821ACD28 during lobby handoff and read by 0x8223E0A8 to reseed at Character Select.
-  static constexpr uint32_t kSelectRngSeed = 0x83BFA6F0;
+  static constexpr uint32_t kSelectRngSeed = 0x83BEA6F0;
   static constexpr uint32_t kSideOrder = 0x83C19CCC;
   static constexpr uint32_t kRandStep = 0x823E23C8;
   static constexpr uint32_t kSideSetup = 0x82318558;
