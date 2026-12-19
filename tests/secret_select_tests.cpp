@@ -280,6 +280,10 @@ int main() {
   TestStatusExplainsWhy();
   TestLocalSelectFollowsTheLocalOptionAndOnlineFollowsTheNegotiation();
   TestOnlineAkumaUnlockIgnoresTheSave();
+  CHECK(BlocksNativeAkumaMove(SelectLayout::kVersus, 1, true));  // E. Honda, up.
+  CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 1, false));
+  CHECK(!BlocksNativeAkumaMove(SelectLayout::kVersus, 0, true));
+  CHECK(BlocksNativeAkumaMove(SelectLayout::kArcade, 3, true));  // Guile, up.
   TestSelectionIsValidatedPerSide();
   TestReportsKeepRyuAndEvilRyuApart();
   TestEveryPairingOfSecretAndNormalFightersIsAccepted();

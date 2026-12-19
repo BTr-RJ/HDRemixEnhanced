@@ -63,6 +63,10 @@ constexpr uint8_t BottomRowAt(SelectLayout layout, int column) {
   return layout == SelectLayout::kArcade ? kBottomRow[size_t(column)] : kVersusBottomRow[size_t(column)];
 }
 
+constexpr bool BlocksNativeAkumaMove(SelectLayout layout, uint8_t live, bool up) {
+  return up && live == TopRowAt(layout, NativeAkumaColumn(layout));
+}
+
 inline int TopRowColumn(SelectLayout layout, uint8_t live) {
   for (int column = 0; column < LayoutColumns(layout); ++column) {
     if (TopRowAt(layout, column) == live) return column;
