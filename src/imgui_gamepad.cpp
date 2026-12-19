@@ -318,9 +318,9 @@ bool ImGuiGamepad::ReadSdl(Input& input) {
 }
 
 void ImGuiGamepad::DrainEvents() {
-  // The program and the runtime share one SDL, whose queue also holds the window's events (its paint requests, the
-  // keys and the mouse): take only the controllers' and leave the rest for the window.
-  SDL_PumpEvents();
+  // Social panels also poll from the render thread. Update only controllers
+  // here and let the application's event loop pump the window.
+  SDL_UpdateGamepads();
   SDL_Event event;
   while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_EVENT_JOYSTICK_AXIS_MOTION, SDL_EVENT_FINGER_DOWN - 1) > 0) {
     if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
