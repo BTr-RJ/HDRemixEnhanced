@@ -167,36 +167,23 @@ bool ProgramInForeground() {
 ImGuiGamepad::~ImGuiGamepad() { CloseAll(); }
 
 ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
-  SocialButtons buttons;
-  if (!ProgramInForeground()) return buttons;
-  // The lobby shares the runtime's open SDL handles. Leave polling and queue ownership with the runtime.
-  int count = 0;
-  SDL_JoystickID* ids = SDL_GetGamepads(&count);
-  [[maybe_unused]] bool has_pad = false;
-  for (int i = 0; ids && i < count; ++i) {
-    if (auto* pad = SDL_GetGamepadFromID(ids[i])) {
-      has_pad = true;
-#if defined(_WIN32)
-      buttons.back |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
-#endif
-      buttons.invite |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST);
-      buttons.voice |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH);
+  if (!ProgramInForeground()) return {};
+  Input input;
+  Read(input);
+  const auto down = [&](ImGuiKey key) {
+    for (size_t i = 0; i < std::size(kButtons); ++i) {
+      if (kButtons[i].key == key) return input.down[i];
     }
-  }
-  SDL_free(ids);
+    return false;
+  };
+  return {
 #if defined(_WIN32)
-  if (!has_pad) {
-    scan_.Poll(ImGui::GetTime(), [&buttons](int slot) {
-      XINPUT_STATE state{};
-      if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
-      buttons.back |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
-      buttons.invite |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
-      buttons.voice |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0;
-      return true;
-    });
-  }
+      down(ImGuiKey_GamepadBack),
+#else
+      false,
 #endif
-  return buttons;
+      down(ImGuiKey_GamepadFaceLeft), down(ImGuiKey_GamepadFaceUp),
+  };
 }
 
 void ImGuiGamepad::Update(ImGuiIO& io) {

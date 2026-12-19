@@ -64,8 +64,12 @@ SocialPanel g_requested_panel = SocialPanel::kNone;
 SocialPanel g_visible_panel = SocialPanel::kNone;
 ModalDialog* g_social_panel = nullptr;
 
+bool InLobby() {
+  return g_lobby_visible.load() && !g_match_playing.load();
+}
+
 bool CanOpenChat() {
-  return !g_match_playing.load() && g_lobby_visible.load() && g_client->Active();
+  return InLobby() && g_client->Active();
 }
 
 void RequestSocialPanel(SocialPanel panel) {
@@ -724,7 +728,7 @@ class LobbyVoice final : public SocialPanelDialog {
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (!CanOpenChat()) {
+    if (!InLobby()) {
       RequestClose();
       return;
     }
@@ -770,13 +774,13 @@ void OpenRequestedSocialPanel() {
     if (ModalDialog::AnyOpen() || !g_key_window || online::DesktopEosInputCaptured()) return;
     switch (std::exchange(g_requested_panel, SocialPanel::kNone)) {
       case SocialPanel::kVoice:
-        if (CanOpenChat()) new LobbyVoice(g_drawer);
+        if (InLobby()) new LobbyVoice(g_drawer);
         break;
       case SocialPanel::kFriends:
         new FriendsList(g_drawer, SocialPanel::kFriends);
         break;
       case SocialPanel::kInvite:
-        if (!g_lobby_visible.load() || g_match_playing.load()) break;
+        if (!InLobby()) break;
 #if defined(_WIN32)
         if (!online::ShowDesktopEosFriends()) new InvitePicker(g_drawer);
 #else
@@ -795,9 +799,13 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
-    if (g_key_window && g_key_window->HasFocus()) {
+    if (g_key_window && g_key_window->HasFocus()
+#if !defined(_WIN32)
+        && InLobby()
+#endif
+    ) {
       const auto buttons = shortcuts_.ReadSocialButtons();
-      if (CanOpenChat()) {
+      if (InLobby()) {
         if (buttons.voice && !held_.voice) RequestSocialPanel(SocialPanel::kVoice);
         // A controller can open the invite panel even when the native menu has no active invite item.
         if (buttons.invite && !held_.invite) RequestSocialPanel(SocialPanel::kInvite);
@@ -905,7 +913,7 @@ class FriendsKey final : public rex::ui::WindowInputListener {
       return;
     }
     if (!IsFreshKeyPress(e.prev_state())) return;
-    if (e.virtual_key() == rex::ui::VirtualKey::kF9 && CanOpenChat()) {
+    if (e.virtual_key() == rex::ui::VirtualKey::kF9 && InLobby()) {
       e.set_handled(true);
       RequestSocialPanel(SocialPanel::kVoice);
       return;
