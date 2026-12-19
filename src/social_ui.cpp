@@ -188,9 +188,9 @@ void EndOnlinePanel() {
   ImGui::PopFont();
 }
 
-void DrawOnlineNotice(std::string_view text, bool voice_during_fight, int slot = 0) {
+void DrawOnlineNotice(std::string_view text, bool voice_during_fight, int slot = 0, float requested_font_size = 0.0f) {
   const auto area = ImGui::GetIO().DisplaySize;
-  const float font_size = ImGui::GetFontSize();
+  const float font_size = requested_font_size > 0.0f ? requested_font_size : ImGui::GetFontSize();
   ImFont* font = LauncherRegularFont();
   if (!font) font = ImGui::GetFont();
   const float height = font_size * 1.65f;
@@ -763,7 +763,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
     if (voice.status == "off" && CanOpenChat() && !ModalDialog::AnyOpen())
-      DrawOnlineNotice(Tr("Voice settings - F9"), false, 1);
+      DrawOnlineNotice(Tr("Voice settings - F9"), false, 1, SocialPanelFont(ImGui::GetIO(), 25.0f));
     if (g_client->VoicePreferences().enabled && voice.status == "ready") {
       if (voice.speaking) {
         const auto peer = Online().Peer();
