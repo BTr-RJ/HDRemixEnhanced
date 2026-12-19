@@ -22,6 +22,7 @@ REX_EXTERN(base013_sub_823FDF88);
 REX_EXTERN(base013_sub_823F92E0);
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_82177748);
+REX_EXTERN(__imp__tu023_sub_821739B8);
 REX_EXTERN(tu023_sub_82175E68);
 REX_EXTERN(tu023_sub_823F8CC0);
 REX_EXTERN(tu023_sub_823FE638);
@@ -190,6 +191,26 @@ REX_HOOK_RAW(base013_sub_82177728) {
 }
 
 #if SSF2T_TITLE_UPDATE_IMAGE
+REX_HOOK_RAW(tu023_sub_821739B8) {
+  constexpr uint32_t kPortraitSentinel = 1;
+  constexpr uint32_t kPlayerOneAlternate = 0x82177BD4;
+  constexpr uint32_t kPlayerTwoAlternate = 0x82178280;
+  constexpr uint32_t kPlayerOnePortraitIndex = 0x83A21374;
+  constexpr uint32_t kPlayerTwoPortraitIndex = 0x83A21378;
+  constexpr uint32_t kPortraitTable = 0x83BE5A20;
+  const uint32_t caller = uint32_t(ctx.lr);
+  if (ctx.r3.u32 == kPortraitSentinel &&
+      (caller == kPlayerOneAlternate || caller == kPlayerTwoAlternate)) {
+    // The roster has already read this player's normal portrait. Reuse it
+    // when the alternate entry contains a marker instead of a texture.
+    const uint32_t index_address =
+        caller == kPlayerOneAlternate ? kPlayerOnePortraitIndex : kPlayerTwoPortraitIndex;
+    const uint32_t index = ssf2t::LoadBE32(base, index_address);
+    ctx.r3.u64 = ssf2t::LoadBE32(base, kPortraitTable + index * 4);
+  }
+  __imp__tu023_sub_821739B8(ctx, base);
+}
+
 REX_HOOK_RAW(tu023_sub_82177748) {
   ssf2t::character::DrawRoster<ssf2t::character::TitleUpdate023Roster>(ctx, base, __imp__tu023_sub_82177748);
 }
