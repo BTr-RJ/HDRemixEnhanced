@@ -515,6 +515,10 @@ Connected with 	Verbunden mit
 The connection to 	Die Verbindung zu 
  was lost.	 ging verloren.
 Connection lost. Reconnecting...	Verbindung verloren. Verbinde neu...
+A selected fighter is unavailable to one of the players.	Ein gewählter Kämpfer ist für einen der Spieler nicht verfügbar.
+The match lost synchronization. Please join a new match.	Die Partie ist nicht mehr synchron. Tritt einer neuen Partie bei.
+The opponent did not finish connecting.	Der Gegner hat die Verbindung nicht abgeschlossen.
+The players could not agree on the fighters or initial match state.	Die Spieler konnten sich nicht auf die Kämpfer oder den Ausgangszustand der Partie einigen.
 Not connected to the online service.	Nicht mit dem Onlinedienst verbunden.
 That is your own friend code.	Das ist dein eigener Freundescode.
 Already friends.	Bereits befreundet.
