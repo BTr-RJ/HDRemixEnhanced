@@ -96,9 +96,13 @@ constexpr ImVec4 kPanelFill{0.09f, 0.07f, 0.11f, 0.98f};
 
 enum class PanelPlacement { kMenu, kLobby, kPrompt };
 
+float SocialPanelFont(const ImGuiIO& io, float size_at_1080p) {
+  return std::clamp(size_at_1080p * io.DisplaySize.y / 1080.0f, 18.0f, 52.0f);
+}
+
 bool BeginOnlinePanel(const char* id, const char* title, const ImGuiIO& io, bool* focused, float width_in_fonts,
-                      PanelPlacement placement, const char* shortcut = nullptr) {
-  ImGui::PushFont(LauncherRegularFont());
+                      PanelPlacement placement, const char* shortcut = nullptr, float base_font_size = 0.0f) {
+  ImGui::PushFont(LauncherRegularFont(), base_font_size);
   const float font = ImGui::GetFontSize();
   const bool wide = io.DisplaySize.x >= io.DisplaySize.y * 1.55f;
   const float width_limit = io.DisplaySize.x * (wide ? 0.69f : 0.88f);
@@ -523,7 +527,8 @@ class FriendsList final : public ModalDialog {
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6")) {
+    if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6",
+                         SocialPanelFont(io, 32.0f))) {
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
@@ -690,7 +695,8 @@ class LobbyVoice final : public ModalDialog {
       return;
     }
 
-    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 40.0f, PanelPlacement::kLobby, "F9")) {
+    if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 40.0f, PanelPlacement::kLobby, "F9",
+                         SocialPanelFont(io, 36.0f))) {
       const auto& voice = g_client->Voice();
       if (voice.status.empty() || voice.status == "unavailable") {
         Hint(Tr("Voice is unavailable in this lobby."));
