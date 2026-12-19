@@ -433,6 +433,9 @@ bool SpawnBridge(const fs::path& bridge, const SessionPorts& ports, const Sessio
     if (std::string_view(*entry).rfind("SSF2T_EOS_", 0) != 0) owned.emplace_back(*entry);
   }
   for (const auto& [name, value] : extra) owned.push_back(name + "=" + value);
+#if defined(__linux__) && !defined(__ANDROID__)
+  owned.push_back("SSF2T_EOS_PARENT_PID=" + std::to_string(getpid()));
+#endif
   std::vector<char*> envp;
   for (std::string& entry : owned) envp.push_back(entry.data());
   envp.push_back(nullptr);

@@ -96,6 +96,17 @@ using Packet = std::array<char, EOS_P2P_MAX_PACKET_SIZE>;
 // Read-only transport counters for the pacing diagnosis, written once when the menu session ends.
 // SSF2T_EOS_STATS=0 turns the clock reads off.
 std::string Env(const char* key);
+#if defined(__linux__) && !defined(__ANDROID__)
+bool GameParentExited() {
+  static const pid_t game_pid = [] {
+    const std::string text = Env("SSF2T_EOS_PARENT_PID");
+    pid_t pid = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), pid);
+    return error == std::errc{} && end == text.data() + text.size() ? pid : 0;
+  }();
+  return game_pid > 0 && getppid() != game_pid;
+}
+#endif
 bool BridgeStats() {
   static const bool on = Env("SSF2T_EOS_STATS") != "0";
   return on;
@@ -497,7 +508,7 @@ class EosBridge {
   }
 
   bool Run(uint16_t bridge_port) {
-    if (!log_ || !socket_id_.SocketName[0]) return false;
+    if (!log_ || !socket_id_.SocketName[0] || StopRequested()) return false;
     if (!udp_.Open(bridge_port)) return Fail("open loopback socket", WSAGetLastError());
     if (!Login()) return false;
     const auto lobby_role = Env("SSF2T_EOS_LOBBY_ROLE");
@@ -524,6 +535,9 @@ class EosBridge {
   bool StopRequested() const {
 #if defined(SSF2T_EOS_GAME_BRIDGE)
     if (g_native_stop.load()) return true;
+#endif
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (GameParentExited()) return true;
 #endif
     return fs::exists(own_ / "stop");
   }
@@ -1298,6 +1312,9 @@ class EosBridge {
       log_ << "menu_cpu cpu_ms=" << int64_t(used) << " wall_ms=" << int64_t(wall)
            << " percent_of_one_core=" << (wall > 0 ? used * 100.0 / wall : 0.0) << '\n';
     }
+#if defined(__linux__) && !defined(__ANDROID__)
+    if (GameParentExited()) log_ << "menu_stop=parent_exit\n";
+#endif
     log_ << "menu_control_datagrams sent=" << sent_ << " received=" << received_ << '\n' << std::flush;
     log_ << "menu_ggpo_datagrams sent=" << menu_ggpo_sent_ << " received=" << menu_ggpo_received_ << '\n';
     log_ << "menu_loop iterations=" << loop_gaps_.count << " p50_ms=" << loop_gaps_.Percentile(50)
