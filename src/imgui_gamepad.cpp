@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include <imgui.h>
+#include <SDL3/SDL.h>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -16,8 +17,6 @@
 #endif
 #include <windows.h>
 #include <xinput.h>
-#else
-#include <SDL3/SDL.h>
 #endif
 
 namespace ssf2t {
@@ -32,11 +31,11 @@ float StickAmount(int value) {
 
 #if defined(_WIN32)
 
-struct ButtonKey {
+struct XInputButtonKey {
   ImGuiKey key;
   WORD mask;
 };
-constexpr ButtonKey kButtons[] = {
+constexpr XInputButtonKey kXInputButtons[] = {
     {ImGuiKey_GamepadStart, XINPUT_GAMEPAD_START},
     {ImGuiKey_GamepadBack, XINPUT_GAMEPAD_BACK},
     {ImGuiKey_GamepadFaceDown, XINPUT_GAMEPAD_A},
@@ -52,12 +51,12 @@ constexpr ButtonKey kButtons[] = {
 };
 
 // XInput's Y axis points up.
-struct StickKey {
+struct XInputStickKey {
   ImGuiKey key;
   bool horizontal;
   int direction;
 };
-constexpr StickKey kSticks[] = {
+constexpr XInputStickKey kXInputSticks[] = {
     {ImGuiKey_GamepadLStickLeft, true, -1},
     {ImGuiKey_GamepadLStickRight, true, 1},
     {ImGuiKey_GamepadLStickUp, false, 1},
@@ -82,7 +81,10 @@ DWORD GetPadState(DWORD pad, XINPUT_STATE* state) {
   return get_state ? get_state(pad, state) : ERROR_DEVICE_NOT_CONNECTED;
 }
 
-#else
+static_assert(std::size(kXInputButtons) == ImGuiGamepad::kButtonCount);
+static_assert(std::size(kXInputSticks) == ImGuiGamepad::kStickCount);
+
+#endif
 
 // SDL names the buttons by position (south, east, ...), so a Steam Controller's or a DualSense's face buttons map
 // exactly as an Xbox pad's.
@@ -146,8 +148,6 @@ void ClosePad(std::vector<SDL_Gamepad*>& pads, SDL_JoystickID id) {
   }
 }
 
-#endif
-
 static_assert(std::size(kButtons) == ImGuiGamepad::kButtonCount);
 static_assert(std::size(kSticks) == ImGuiGamepad::kStickCount);
 
@@ -164,35 +164,37 @@ bool ProgramInForeground() {
 
 }  // namespace
 
-ImGuiGamepad::~ImGuiGamepad() {
-#if !defined(_WIN32)
-  CloseAll();
-#endif
-}
+ImGuiGamepad::~ImGuiGamepad() { CloseAll(); }
 
 ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
   SocialButtons buttons;
   if (!ProgramInForeground()) return buttons;
-#if defined(_WIN32)
-  scan_.Poll(ImGui::GetTime(), [&buttons](int slot) {
-    XINPUT_STATE state{};
-    if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
-    buttons.back |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
-    buttons.invite |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
-    buttons.voice |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0;
-    return true;
-  });
-#else
-  if (!SDL_HasGamepad()) return buttons;
+  // The lobby shares the runtime's open SDL handles. Leave polling and queue ownership with the runtime.
   int count = 0;
   SDL_JoystickID* ids = SDL_GetGamepads(&count);
+  [[maybe_unused]] bool has_pad = false;
   for (int i = 0; ids && i < count; ++i) {
     if (auto* pad = SDL_GetGamepadFromID(ids[i])) {
+      has_pad = true;
+#if defined(_WIN32)
+      buttons.back |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_BACK);
+#endif
       buttons.invite |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_WEST);
       buttons.voice |= SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_NORTH);
     }
   }
   SDL_free(ids);
+#if defined(_WIN32)
+  if (!has_pad) {
+    scan_.Poll(ImGui::GetTime(), [&buttons](int slot) {
+      XINPUT_STATE state{};
+      if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
+      buttons.back |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) != 0;
+      buttons.invite |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
+      buttons.voice |= (state.Gamepad.wButtons & XINPUT_GAMEPAD_Y) != 0;
+      return true;
+    });
+  }
 #endif
   return buttons;
 }
@@ -226,35 +228,44 @@ void ImGuiGamepad::Release(ImGuiIO& io) {
   }
 #if defined(_WIN32)
   scan_.Reset();
-#else
-  CloseAll();
 #endif
+  CloseAll();
+}
+
+bool ImGuiGamepad::Read(Input& input) {
+  if (ReadSdl(input)) return true;
+#if defined(_WIN32)
+  if (ReadXInput(input)) return true;
+#endif
+  // Queue releases for disconnected controls.
+  return subsystem_;
 }
 
 #if defined(_WIN32)
 
-bool ImGuiGamepad::Read(Input& input) {
-  scan_.Poll(ImGui::GetTime(), [&input](int slot) {
+bool ImGuiGamepad::ReadXInput(Input& input) {
+  bool connected = false;
+  scan_.Poll(ImGui::GetTime(), [&input, &connected](int slot) {
     XINPUT_STATE state{};
-    if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) {
-      return false;
-    }
+    if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
+    connected = true;
     const XINPUT_GAMEPAD& pad = state.Gamepad;
-    for (size_t i = 0; i < std::size(kButtons); ++i) {
-      input.down[i] = input.down[i] || (pad.wButtons & kButtons[i].mask) != 0;
+    for (size_t i = 0; i < std::size(kXInputButtons); ++i) {
+      input.down[i] |= (pad.wButtons & kXInputButtons[i].mask) != 0;
     }
-    for (size_t i = 0; i < std::size(kSticks); ++i) {
-      const int value = kSticks[i].direction * int(kSticks[i].horizontal ? pad.sThumbLX : pad.sThumbLY);
+    for (size_t i = 0; i < std::size(kXInputSticks); ++i) {
+      const auto& stick = kXInputSticks[i];
+      const int value = stick.direction * int(stick.horizontal ? pad.sThumbLX : pad.sThumbLY);
       input.amount[i] = std::max(input.amount[i], StickAmount(value));
     }
     return true;
   });
-  return true;
+  return connected;
 }
 
-#else
+#endif
 
-bool ImGuiGamepad::Read(Input& input) {
+bool ImGuiGamepad::ReadSdl(Input& input) {
   if (!subsystem_) {
     // Started here and quit in Release; the runtime shares this SDL and counts the same starts, so the game's own
     // input is unaffected.
@@ -279,7 +290,7 @@ bool ImGuiGamepad::Read(Input& input) {
       input.amount[i] = std::max(input.amount[i], StickAmount(value));
     }
   }
-  return true;
+  return !pads_.empty();
 }
 
 void ImGuiGamepad::DrainEvents() {
@@ -306,7 +317,5 @@ void ImGuiGamepad::CloseAll() {
     subsystem_ = false;
   }
 }
-
-#endif
 
 }  // namespace ssf2t

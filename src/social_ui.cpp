@@ -799,8 +799,8 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       const auto buttons = shortcuts_.ReadSocialButtons();
       if (CanOpenChat()) {
         if (buttons.voice && !held_.voice) RequestSocialPanel(SocialPanel::kVoice);
-        // In the lobby the native invite action handles X. While a modal owns input, it cannot see X.
-        if (g_social_panel && buttons.invite && !held_.invite) RequestSocialPanel(SocialPanel::kInvite);
+        // A controller can open the invite panel even when the native menu has no active invite item.
+        if (buttons.invite && !held_.invite) RequestSocialPanel(SocialPanel::kInvite);
       }
       if (buttons.back && !held_.back) RequestSocialPanel(SocialPanel::kFriends);
       held_ = buttons;
