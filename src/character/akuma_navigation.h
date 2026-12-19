@@ -67,6 +67,17 @@ constexpr bool BlocksNativeAkumaMove(SelectLayout layout, uint8_t live, bool up)
   return up && live == TopRowAt(layout, NativeAkumaColumn(layout));
 }
 
+constexpr uint16_t kSelectUp = 0x8;
+constexpr uint16_t kSelectDirectionMask = 0xF;
+
+// The shared TU023 handler applies the combined direction to both hovers.
+// Up has priority over the other directions, including diagonal input.
+constexpr bool BlocksSharedAkumaMove(SelectLayout layout, uint8_t first, uint8_t second,
+                                    uint16_t combined) {
+  const bool up = (combined & kSelectUp) != 0;
+  return BlocksNativeAkumaMove(layout, first, up) || BlocksNativeAkumaMove(layout, second, up);
+}
+
 inline int TopRowColumn(SelectLayout layout, uint8_t live) {
   for (int column = 0; column < LayoutColumns(layout); ++column) {
     if (TopRowAt(layout, column) == live) return column;
