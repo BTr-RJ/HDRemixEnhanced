@@ -17,7 +17,8 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
 void DetachSocialUi();
 void SetSocialLobbyVisible(bool visible);
 #if defined(_WIN32)
-uint16_t SocialLobbyPadButtons();
+bool SocialLobbyIsVisible();
+uint16_t SocialMenuPadButtons();
 #endif
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <type_traits>
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
@@ -20,6 +21,10 @@
 #include "invite_lifecycle.h"
 #include "localization/ui_text.h"
 #include "match_input.h"
+#if defined(_WIN32)
+#include "character/select_activity.h"
+#include "netplay/guest_netplay.h"
+#endif
 #include "online_menu.h"
 #include "online_runtime.h"
 #include "online/eos_menu_link.h"
@@ -401,17 +406,18 @@ struct PlayerMatchHooks {
     ssf2t::PadReading reading;
     reading.buttons = ssf2t::LoadBE16(pad, 0);
 #if defined(_WIN32)
-    // Use the controller that operates the lobby even if the native input
-    // system assigned that physical pad to another local slot.
+    // A fixed menu owner may be on the keyboard slot while SDL has put the
+    // controller on another one. Leave the per-player input in a fight or
+    // the character grid to the native input system.
     if (user >= 0 && user < 4) {
-      struct LobbyPadState {
+      struct MenuPadState {
         uint32_t packet_offset = 0;
         uint16_t added = 0;
       };
-      static thread_local std::array<LobbyPadState, 4> lobby_pad;
-      auto& input = lobby_pad[size_t(user)];
-      const uint16_t added = user == int32_t(LiveUser<G>(base))
-                                 ? uint16_t(ssf2t::SocialLobbyPadButtons() & ~reading.buttons) : 0;
+      static thread_local std::array<MenuPadState, 4> menu_pad;
+      auto& input = menu_pad[size_t(user)];
+      const uint16_t added = user == int32_t(LiveUser<G>(base)) && UsesMenuPad(base, user)
+                                 ? uint16_t(ssf2t::SocialMenuPadButtons() & ~reading.buttons) : 0;
       // The guest uses the packet number to detect input changes. Account
       // for both edges of the button we merge into its native controller.
       if (added != input.added) {
@@ -433,6 +439,18 @@ struct PlayerMatchHooks {
     std::lock_guard<std::mutex> lock(g_owner_mutex);
     g_activity.Observe(user, reading);
   }
+
+#if defined(_WIN32)
+  static bool UsesMenuPad(const uint8_t* base, int32_t user) {
+    using Netplay = std::conditional_t<std::is_same_v<G, ssf2t::TitleUpdate023PlayerMatch>,
+                                       ssf2t::netplay::TitleUpdate023Netplay, ssf2t::netplay::Base013Netplay>;
+    if (LoadBE32(base, Netplay::kStateFunction) || ssf2t::character::CharacterSelectActive()) return false;
+    if (ssf2t::SocialLobbyIsVisible()) return true;
+    const uint32_t ui = LoadBE32(base, G::kUiInputPointer);
+    return ui && LoadBE32(GuestHost(base, ui), ssf2t::kUiControllerMaskOffset) ==
+                     ssf2t::ControllerMaskFor(user);
+  }
+#endif
 
   // OnlineOp_INVITE asks the Xbox Guide to pick friends; Online play picks from the online service's friends.
   static void ShowGameInviteUi(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
