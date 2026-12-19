@@ -35,7 +35,7 @@ REX_EXTERN(base013_sub_823F8798);
 REX_EXTERN(base013_sub_823F8EE8);
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_8217AC20);
-REX_EXTERN(__imp__tu023_sub_822391E8);
+REX_EXTERN(__imp__tu023_sub_82381458);
 REX_EXTERN(tu023_sub_823FE638);
 REX_EXTERN(tu023_sub_823F9038);
 REX_EXTERN(tu023_sub_823F90A8);
@@ -598,10 +598,11 @@ REX_HOOK_RAW(tu023_sub_8217AC20) {
     DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
   });
 }
-REX_HOOK_RAW(tu023_sub_822391E8) {
-  // This TU023 setup zeros both fighters' round wins before the first round.
+REX_HOOK_RAW(tu023_sub_82381458) {
+  // All TU023 fight setup paths clear both fighters' round wins here.
   ssf2t::character::cpu_fight_palette.reset();
-  __imp__tu023_sub_822391E8(ctx, base);
+  ssf2t::character::cpu_fight_palette_pending = true;
+  __imp__tu023_sub_82381458(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
