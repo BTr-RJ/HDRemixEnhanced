@@ -157,10 +157,15 @@ std::string CreateMatchScreen() {
   s += Text("PrivateSlotsvalue_hilight", "520 645 11", "PrivateSlots", "TEMP_VALUE");
   s += Text("NumberofPlayers_hilight", "-60 690 11", "NumberofPlayers", "NO_PLAYERS_L");
   s += Text("NumberofPlayersvalue_hilight", "540 695 11", "NumberofPlayers", "TEMP_VALUE");
+  s += Text("ClassicAkuma_hilight", "-120 540 11", "ClassicAkuma", "CLASSIC_AKUMA_L");
+  s += Text("classicakumavalue_hilight", "480 545 11", "ClassicAkuma", "TEMP_VALUE");
+  s += Text("Handicap_hilight", "-100 590 11", "Handicap", "HANDICAP_L");
+  s += Text("handicapvalue_hilight", "500 595 11", "Handicap", "TEMP_VALUE");
   s += Text("VoiceChat_hilight", "-40 740 11", "VoiceChat", "VOICE_CHAT_L");
   s += Text("VoiceChatvalue_hilight", "560 745 11", "VoiceChat", "TEMP_VALUE");
   s += Tabs(4) + "</UIElementGroup>\n" + Tabs(4) + "<UIElementGroup>\n" + Tabs(5) + "<name>highlight_move_group</name>\n";
-  for (int i = 1; i <= 6; ++i) s += Highlight("Highlight_CreateMatch_L" + std::to_string(i), "Row" + std::to_string(i));
+  for (int i = 1; i <= 5; ++i) s += Highlight("Highlight_CreateMatch_L" + std::to_string(i), "Row" + std::to_string(i));
+  s += Highlight("Highlight_CreateMatch_L6", "Handicap");
   s += Highlight("Highlight_CreateMatch_L7", "PrivateSlots");
   s += Highlight("Highlight_CreateMatch_L8", "NumberofPlayers") + Highlight("Highlight_CreateMatch_L9", "VoiceChat");
   s += Tabs(4) + "</UIElementGroup>\n" + Tabs(4) + "<UIElementGroup>\n" + Tabs(5) + "<name>inactivefonts</name>\n";
@@ -168,11 +173,16 @@ std::string CreateMatchScreen() {
   s += Text("PrivateSlotsvalue", "520 645 14", "PrivateSlots", "TEMP_VALUE");
   s += Text("NumberofPlayers", "-60 690 14", "NumberofPlayers", "NO_PLAYERS_L");
   s += Text("NumberofPlayersvalue", "540 695 14", "NumberofPlayers", "TEMP_VALUE");
+  s += Text("ClassicAkuma", "-120 540 14", "ClassicAkuma", "CLASSIC_AKUMA_L");
+  s += Text("classicakumavalue", "480 545 14", "ClassicAkuma", "TEMP_VALUE");
+  s += Text("Handicap", "-100 590 14", "Handicap", "HANDICAP_L");
+  s += Text("handicapvalue", "500 595 14", "Handicap", "TEMP_VALUE");
   s += Text("VoiceChat", "-40 740 14", "VoiceChat", "VOICE_CHAT_L");
   s += Text("VoiceChatvalue", "560 745 14", "VoiceChat", "TEMP_VALUE");
   s += Tabs(4) + "</UIElementGroup>\n";
   s += Item("UIGrid", "numprivateslots_values", "PrivateSlots", "");
   s += Item("UIGrid", "numplayers_values", "NumberofPlayers", "");
+  s += Item("UIGrid", "classicakuma_values", "ClassicAkuma", "");
   s += Item("UIGrid", "voicechat_values", "VoiceChat", "");
   s += Tabs(2) + "</uiElements>\n" + Tabs(1) + "</UIScreen>\n";
   return s;
@@ -463,25 +473,28 @@ void TestCreateMatchHasNoLobbySize() {
   }
   const std::string screen = ScreenOf(patch->xml, "CreatePlayerMatch");
   const std::vector<std::string> rows = GridRows(screen);
-  CHECK(rows.size() == 7);
+  CHECK(rows.size() == 6);
   CHECK(!rows.empty() && rows.back() == "voicechat_values");
   // Two players in two public slots: no control for private slots or the lobby size remains.
   CHECK(!Has(screen, "numplayers_values") && !Has(screen, "numprivateslots_values"));
-  CHECK(Count(screen, "<UIGrid>") == 1);
+  CHECK(Count(screen, "<UIGrid>") == 2);
+  CHECK(std::find(rows.begin(), rows.end(), "classicakuma_values") == rows.end());
+  CHECK(Has(screen, "<anim>Highlight_CreateMatch_L5</anim>\n\t\t\t\t\t\t<event>activateHandicap</event>"));
   // The update script still writes those values, so their texts are hidden rather than removed.
   for (const char* name : {"PrivateSlots_hilight", "PrivateSlotsvalue_hilight", "PrivateSlots", "PrivateSlotsvalue",
                            "NumberofPlayers_hilight", "NumberofPlayersvalue_hilight", "NumberofPlayers",
-                           "NumberofPlayersvalue"}) {
+                           "NumberofPlayersvalue", "ClassicAkuma_hilight", "classicakumavalue_hilight", "ClassicAkuma",
+                           "classicakumavalue"}) {
     const std::string text = ElementOf(screen, "UIText", name);
     CHECK(Has(text, "</descName>\n\t\t\t\t\t\t<visible>false</visible>\n"));
   }
-  // Voice Chat moves up into the first freed row, with the highlight.
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat"), "<pos>-80 640 14</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat_hilight"), "<pos>-80 640 11</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue"), "<pos>520 645 14</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue_hilight"), "<pos>520 645 11</pos>"));
-  CHECK(Has(screen, "<anim>Highlight_CreateMatch_L7</anim>\n\t\t\t\t\t\t<event>activateVoiceChat</event>"));
-  CHECK(!Has(screen, "Highlight_CreateMatch_L8") && !Has(screen, "Highlight_CreateMatch_L9"));
+  CHECK(Has(ElementOf(screen, "UIText", "Handicap"), "<pos>-120 540 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat"), "<pos>-100 590 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat_hilight"), "<pos>-100 590 11</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue"), "<pos>500 595 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue_hilight"), "<pos>500 595 11</pos>"));
+  CHECK(Has(screen, "<anim>Highlight_CreateMatch_L6</anim>\n\t\t\t\t\t\t<event>activateVoiceChat</event>"));
+  CHECK(!Has(screen, "Highlight_CreateMatch_L7") && !Has(screen, "Highlight_CreateMatch_L8") && !Has(screen, "Highlight_CreateMatch_L9"));
   CHECK(!Has(screen, "<event>activatePrivateSlots</event>\n\t\t\t\t\t</animEvent>"));
 }
 
@@ -639,7 +652,7 @@ void TestHelpLinesFollowTheRows() {
   CHECK((HelpLines(table, 12) == std::vector<uint32_t>{0xC0, 0xC1, 0xC2}));
   CHECK((HelpLines(table, 13) == std::vector<uint32_t>{0xD0, 0xD1, 0xD2, 0xD3}));
   CHECK(LoadBE32(table.data() + 9 * kHelpTextEntryBytes, 12 + 4 * 3) == 0);
-  CHECK((HelpLines(table, 5) == std::vector<uint32_t>{0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x58}));
+  CHECK((HelpLines(table, 5) == std::vector<uint32_t>{0x50, 0x51, 0x52, 0x53, 0x55, 0x58}));
   CHECK((HelpLines(table, 10) == std::vector<uint32_t>{0xA0, 0xA1, 0xA2, 0xA3}));
   CHECK((HelpLines(table, 0) == std::vector<uint32_t>{0x11, 0x12}));
   // The one board keeps the help line of its own row (the all-time one); the Main Menu keeps all its lines.
