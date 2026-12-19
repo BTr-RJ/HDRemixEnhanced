@@ -1238,9 +1238,19 @@ class EosBridge {
       std::string request;
       if (ranked_ui_ || tournament_.enabled()) {
         while (mailbox.Take("match-mode", request, menu_mode_received_)) {
+          const bool next_ranked = ranked_ui_ && request == "ranked";
+          const bool next_tournament = tournament_.enabled() && request == "tournament";
+          const bool changing_mode = next_ranked != menu_ranked_ || next_tournament != menu_tournament_;
+          // A departed peer can leave the old public room open even after the game returns to its menu.
+          // A deliberate switch of mode retires that empty room before hosting or searching in the new mode.
+          if (changing_mode && open_ && lobby_owner_ && !lobby_id_.empty() && !remote_ &&
+              !ranked_in_fight_ && !tournament_pair_ && ranked_leave_.empty()) {
+            if (!CloseLobby()) return false;
+            log_ << "menu_lobby=closed_on_mode_change\n" << std::flush;
+          }
           if (lobby_id_.empty()) {
-            menu_ranked_ = ranked_ui_ && request == "ranked";
-            menu_tournament_ = tournament_.enabled() && request == "tournament";
+            menu_ranked_ = next_ranked;
+            menu_tournament_ = next_tournament;
           }
         }
       }
