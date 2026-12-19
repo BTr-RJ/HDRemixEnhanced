@@ -242,6 +242,10 @@ REX_HOOK_RAW(tu023_sub_82243DE0) {
   if (side > 1) return navigate();
   uint8_t& live = *GuestHost(base, S::kLive + side);
   const uint8_t before = live;
+  const auto layout = SelectLayoutForMode(mode);
+  // Reject the native shortcut before it updates the portrait and selection
+  // state. Restoring only the hovered fighter leaves those changes behind.
+  if (BlocksNativeAkumaMove(layout, before, (*GuestHost(base, S::kPad) & kUpBit) != 0)) return;
   navigate();
   if (live == kAkumaSelect) {
     live = before == kAkumaSelect ? uint8_t{0} : before;
