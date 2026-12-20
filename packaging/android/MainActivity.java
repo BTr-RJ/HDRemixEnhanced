@@ -42,6 +42,10 @@ public final class MainActivity extends SDLActivity {
     private static native boolean requestModalBack();
 
     @Override public void onBackPressed() {
+        if (mBrokenLibraries) {
+            finish();
+            return;
+        }
         if (!requestModalBack()) super.onBackPressed();
     }
 
