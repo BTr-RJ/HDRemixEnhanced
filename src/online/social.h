@@ -22,6 +22,8 @@
 
 namespace ssf2t::online {
 
+inline constexpr char kEpicFriendshipHelpUrl[] = "https://www.epicgames.com/help/c-34254770/a13694346";
+
 enum class SocialState { kOffline, kOnline, kMenu, kLobby, kMatch };
 
 struct SocialFriend {

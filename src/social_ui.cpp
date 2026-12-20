@@ -15,6 +15,8 @@
 
 #include <imgui.h>
 
+#include <trg/platform.h>
+
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/virtual_key.h>
 #include <rex/ui/window.h>
@@ -112,6 +114,9 @@ std::string Describe(const std::string& code) {
   if (code == "ok") return Tr("Done.");
   if (code == "not_found") return Tr("Nobody found with that name.");
   if (code == "self") return Tr("That is you.");
+  if (code == "player_found") return Tr("Epic player found.");
+  if (code == "lookup_busy") return Tr("Wait a moment before searching again.");
+  if (code == "lookup_failed") return Tr("Epic player search is unavailable.");
   if (code == "no_lobby") return Tr("Create an Online Match room first.");
   if (code == "expired") return Tr("That room is no longer open.");
   if (code == "unavailable") return Tr("Not available right now.");
@@ -574,10 +579,6 @@ class FriendsList final : public SocialPanelDialog {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
-        if (!InLobby() && Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
-          g_show_tournament.store(true);
-          RequestClose();
-        }
         if (online::DesktopEosOverlayAvailable() && ImGui::SmallButton(Tr("Epic Social Overlay")) &&
             online::ShowDesktopEosFriends()) RequestClose();
         for (const auto& invite : s.invites) {
@@ -635,7 +636,14 @@ class FriendsList final : public SocialPanelDialog {
           std::memset(name_, 0, sizeof(name_));
         }
 #else
-        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
+        if (!in_lobby_) {
+          const bool search = ImGui::InputTextWithHint("##epic_name", Tr("Exact Epic display name"), name_, sizeof(name_),
+                                                       ImGuiInputTextFlags_EnterReturnsTrue);
+          if ((ImGui::SmallButton(Tr("Search")) || search) && name_[0]) SendSimple("player.lookup", {}, name_);
+          ImGui::SameLine();
+          if (ImGui::SmallButton(Tr("Epic friendship help"))) trg::OpenUrl(online::kEpicFriendshipHelpUrl);
+          ImGui::TextWrapped("%s", Tr("Manage friendships and pending requests in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
+        }
 #endif
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
@@ -648,9 +656,7 @@ class FriendsList final : public SocialPanelDialog {
   }
 
  private:
-#if defined(_WIN32)
-  char name_[33]{};
-#endif
+  char name_[65]{};
   const bool in_lobby_;
   bool focused_ = false;
 };
