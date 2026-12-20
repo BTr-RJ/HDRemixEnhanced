@@ -819,7 +819,13 @@ Create an Online Match room first.	Erstelle zuerst einen Online-Match-Raum.
 That room is no longer open.	Dieser Raum ist nicht mehr offen.
 Not available right now.	Gerade nicht verfügbar.
 Friend requests are managed in the Epic Games launcher.	Freundschaftsanfragen werden im Epic Games Launcher verwaltet.
-Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows.	Füge Freunde über die Epic Games Mobile App oder den Epic Games Launcher unter Windows hinzu.
+Epic player found.	Epic-Spieler gefunden.
+Wait a moment before searching again.	Warte einen Moment, bevor du erneut suchst.
+Epic player search is unavailable.	Die Epic-Spielersuche ist nicht verfügbar.
+Exact Epic display name	Exakter Epic-Anzeigename
+Search	Suchen
+Epic friendship help	Hilfe zu Epic-Freunden
+Manage friendships and pending requests in the Epic Games Mobile App or the Epic Games Launcher on Windows.	Verwalte Freunde und offene Anfragen in der Epic Games Mobile App oder im Epic Games Launcher unter Windows.
 Epic could not do that.	Epic konnte das nicht ausführen.
 No friends yet. Add them from the Friends list (F6).	Noch keine Freunde. Füge sie über die Freundesliste (F6) hinzu.
 Players	Spieler

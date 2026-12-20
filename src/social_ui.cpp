@@ -18,6 +18,7 @@
 #include <imgui.h>
 
 #if defined(__ANDROID__)
+#include <SDL3/SDL_misc.h>
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 #endif
@@ -138,6 +139,9 @@ std::string Describe(const std::string& code) {
   if (code == "ok") return Tr("Done.");
   if (code == "not_found") return Tr("Nobody found with that name.");
   if (code == "self") return Tr("That is you.");
+  if (code == "player_found") return Tr("Epic player found.");
+  if (code == "lookup_busy") return Tr("Wait a moment before searching again.");
+  if (code == "lookup_failed") return Tr("Epic player search is unavailable.");
   if (code == "no_lobby") return Tr("Create an Online Match room first.");
   if (code == "expired") return Tr("That room is no longer open.");
   if (code == "unavailable") return Tr("Not available right now.");
@@ -591,7 +595,8 @@ void PumpTournamentUi() {
 
 class FriendsList final : public ModalDialog {
  public:
-  explicit FriendsList(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
+  explicit FriendsList(rex::ui::ImGuiDrawer* drawer)
+      : ModalDialog(drawer), in_lobby_(g_lobby_visible.load()) {}
 
  protected:
   void DrawContent(ImGuiIO& io) override {
@@ -601,11 +606,6 @@ class FriendsList final : public ModalDialog {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
-        if (!g_lobby_visible.load() && !g_match_playing.load() &&
-            Online().Capabilities().tournament && ImGui::SmallButton(Tr("Tournament"))) {
-          g_show_tournament.store(true);
-          RequestClose();
-        }
         if (online::DesktopEosOverlayAvailable() && ImGui::SmallButton(Tr("Epic Social Overlay")) &&
             online::ShowDesktopEosFriends()) RequestClose();
         for (const auto& invite : s.invites) {
@@ -642,7 +642,15 @@ class FriendsList final : public ModalDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
-        ImGui::TextWrapped("%s", Tr("Add friends in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
+        if (!in_lobby_) {
+          const bool search = ImGui::InputTextWithHint("##epic_name", Tr("Exact Epic display name"), name_, sizeof(name_),
+                                                       ImGuiInputTextFlags_EnterReturnsTrue);
+          if ((ImGui::SmallButton(Tr("Search")) || search) && name_[0]) SendSimple("player.lookup", {}, name_);
+          ImGui::SameLine();
+          if (ImGui::SmallButton(Tr("Epic friendship help")) &&
+              !SDL_OpenURL(online::kEpicFriendshipHelpUrl)) Say(Describe("error"));
+          ImGui::TextWrapped("%s", Tr("Manage friendships and pending requests in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
+        }
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
         ImGui::Spacing();
@@ -654,6 +662,8 @@ class FriendsList final : public ModalDialog {
   }
 
  private:
+  const bool in_lobby_;
+  char name_[65]{};
   bool focused_ = false;
 };
 

@@ -106,7 +106,7 @@ class Service {
     const EOS_Lobby_AddNotifyLobbyInviteRejectedOptions rejected{EOS_LOBBY_ADDNOTIFYLOBBYINVITEREJECTED_API_LATEST};
     invite_rejected_notify_ = EOS_Lobby_AddNotifyLobbyInviteRejected(lobby_, &rejected, this, OnInviteRejectedNotification);
     QueryUser(epic_);  // this player's own display name
-    RefreshFriends();
+    QueryFriends();
     PublishPresence();
   }
 
@@ -155,7 +155,7 @@ class Service {
   // The periodic work. Returns the events to write to the social mailbox: replies, and the snapshot whenever it changed.
   std::vector<std::string> Tick() {
     const auto now = std::chrono::steady_clock::now();
-    if (epic_ && now >= next_friends_) RefreshFriends();
+    if (epic_ && !friends_ok_ && !friends_query_pending_ && now >= retry_friends_) QueryFriends();
     if (epic_ && now >= next_presence_) {
       next_presence_ = now + 10s;
       for (auto& [key, entry] : entries_) {
@@ -194,11 +194,18 @@ class Service {
     const std::string op = text("op"), id = text("id");
     if (!epic_ || !friends_ok_) return Reply(seq, "unavailable");
     if (op == "refresh") {
-      RefreshFriends();
+      ReadFriends();
       return Reply(seq, "ok");
     }
-    if (op.rfind("friend.", 0) == 0 && !can_manage_) return Reply(seq, "no_scope");
-    if (op == "friend.request") return RequestFriend(seq, text("name"));
+    if (op == "player.lookup") return LookupPlayer(seq, text("name"), false);
+    if (op.rfind("friend.", 0) == 0) {
+#if !defined(_WIN32)
+      return Reply(seq, "no_scope");
+#else
+      if (!can_manage_) return Reply(seq, "no_scope");
+#endif
+    }
+    if (op == "friend.request") return LookupPlayer(seq, text("name"), true);
     if (op == "friend.accept" || op == "friend.decline") return AnswerFriend(seq, id, op == "friend.accept");
     if (op == "invite.send") return SendLobbyInvite(seq, id);
     if (op == "invite.accept") return AcceptLobbyInvite(seq, id);
@@ -239,8 +246,9 @@ class Service {
 
   // ---- friends, names, presence ----
 
-  void RefreshFriends() {
-    next_friends_ = std::chrono::steady_clock::now() + 30s;
+  void QueryFriends() {
+    friends_query_pending_ = true;
+    retry_friends_ = std::chrono::steady_clock::now() + 30s;
     EOS_Friends_QueryFriendsOptions options{EOS_FRIENDS_QUERYFRIENDS_API_LATEST, epic_};
     EOS_Friends_QueryFriends(friends_, &options, this, OnFriendsQueried);
   }
@@ -429,9 +437,14 @@ class Service {
 
   // ---- requests ----
 
-  void RequestFriend(int seq, const std::string& name) {
-    if (name.empty() || name.size() > 64) return Reply(seq, "not_found");
-    auto* call = new Call{this, seq, name};
+  void LookupPlayer(int seq, const std::string& name, bool send_request) {
+    if (!userinfo_) return Reply(seq, "unavailable");
+    if (name.empty() || name.size() > EOS_USERINFO_MAX_DISPLAYNAME_UTF8_LENGTH) return Reply(seq, "not_found");
+    const auto now = std::chrono::steady_clock::now();
+    if (lookup_pending_ || now < next_lookup_) return Reply(seq, "lookup_busy");
+    lookup_pending_ = true;
+    next_lookup_ = now + 1s;
+    auto* call = new Call{this, seq, name, send_request};
     EOS_UserInfo_QueryUserInfoByDisplayNameOptions options{EOS_USERINFO_QUERYUSERINFOBYDISPLAYNAME_API_LATEST, epic_,
                                                            call->text.c_str()};
     EOS_UserInfo_QueryUserInfoByDisplayName(userinfo_, &options, call, OnFoundByName);
@@ -525,15 +538,18 @@ class Service {
     Service* self;
     int seq;
     std::string text;
+    bool send_request = false;
   };
 
   static void EOS_CALL OnFriendsQueried(const EOS_Friends_QueryFriendsCallbackInfo* info) {
     auto& self = *static_cast<Service*>(info->ClientData);
+    self.friends_query_pending_ = false;
     if (info->ResultCode == EOS_Success) self.ReadFriends();
     else self.log_(std::string("social friends query failed code=") + std::to_string(int(info->ResultCode)));
   }
   static void EOS_CALL OnFriendsUpdate(const EOS_Friends_OnFriendsUpdateInfo* info) {
-    static_cast<Service*>(info->ClientData)->RefreshFriends();
+    auto& self = *static_cast<Service*>(info->ClientData);
+    if (self.friends_ok_) self.ReadFriends();
   }
   static void EOS_CALL OnPresenceChanged(const EOS_Presence_PresenceChangedCallbackInfo* info) {
     auto& self = *static_cast<Service*>(info->ClientData);
@@ -558,8 +574,12 @@ class Service {
   static void EOS_CALL OnFoundByName(const EOS_UserInfo_QueryUserInfoByDisplayNameCallbackInfo* info) {
     std::unique_ptr<Call> call(static_cast<Call*>(info->ClientData));
     Service& self = *call->self;
-    if (info->ResultCode != EOS_Success || !info->TargetUserId) return self.Reply(call->seq, "not_found");
+    self.lookup_pending_ = false;
+    if (info->ResultCode == EOS_TooManyRequests) return self.Reply(call->seq, "lookup_busy");
+    if (info->ResultCode == EOS_NotFound) return self.Reply(call->seq, "not_found");
+    if (info->ResultCode != EOS_Success || !info->TargetUserId) return self.Reply(call->seq, "lookup_failed");
     if (info->TargetUserId == self.epic_) return self.Reply(call->seq, "self");
+    if (!call->send_request) return self.Reply(call->seq, "player_found");
     auto* next = new Call{call->self, call->seq, {}};
     EOS_Friends_SendInviteOptions options{EOS_FRIENDS_SENDINVITE_API_LATEST, self.epic_, info->TargetUserId};
     EOS_Friends_SendInvite(self.friends_, &options, next, OnFriendAnswered);
@@ -632,7 +652,6 @@ class Service {
     std::unique_ptr<Call> call(static_cast<Call*>(data));
     Service& self = *call->self;
     self.Reply(call->seq, result == EOS_Success ? "ok" : result == EOS_NotFound ? "not_found" : "error");
-    self.RefreshFriends();
   }
 
   EOS_HFriends friends_{};
@@ -665,7 +684,8 @@ class Service {
   Activity activity_;
   uint32_t revision_ = 0;
   bool friends_ok_ = false;
-  std::chrono::steady_clock::time_point next_friends_{}, next_presence_{};
+  bool friends_query_pending_ = false, lookup_pending_ = false;
+  std::chrono::steady_clock::time_point retry_friends_{}, next_presence_{}, next_lookup_{};
 };
 
 }  // namespace social
