@@ -57,6 +57,7 @@ int main(int argc, char** argv) {
       ssf2t::StoreBE32(next.data(), 0x38968, 0xfc2aa000 + 16 * i);
       ssf2t::StoreBE32(next.data(), 0x399d8, fighter);
       next[0x399e0] = i % 2;
+      if (i == 1) ssf2t::StoreBE32(next.data(), 0x389c0, 0xfc2ab000);
       const auto record = PlayerMatchStart::Encode(next, 3, 0, 42, 2);
       auto viewer = local;
       if (record.size() != block.start.size() ||
