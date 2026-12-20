@@ -21,7 +21,7 @@ uint32_t Fold(const std::vector<uint8_t>& v) {
 
 // Optional private fixture. No snapshots or game data are part of the test.
 int main(int argc, char** argv) {
-  if (argc != 4) return 2;
+  if (argc != 4 && argc != 5) return 2;
   const auto source = [&](unsigned i) { return Read(argv[1] + std::to_string(i) + ".bin"); };
   auto local = Read(argv[2]);
   const auto zero = source(0);
@@ -49,6 +49,16 @@ int main(int argc, char** argv) {
   auto copy = local;
   if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
   if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;
+  if (argc == 5) {
+    auto rotated = Read(argv[4]);
+    auto viewer = Read(argv[2]);
+    const auto record = PlayerMatchStart::Encode(rotated, 3, 0, 42, 2);
+    if (record.empty() || !PlayerMatchStart::Reconstruct(record, viewer) || rotated != viewer) return 13;
+    constexpr size_t fade = 0x39ec4 - 9 - kTrailHistoryBytes - 12;
+    rotated[fade + 8] ^= 1;
+    if (!PlayerMatchStart::Encode(rotated, 3, 0, 42, 2).empty()) return 14;
+    std::cout << "Rotated scene reconstructed byte-for-byte, unknown fade rejected\n";
+  }
   block.first = 30;
   if (!SpectatorStream::Encode(11, block).empty()) return 10;
   std::ofstream out(argv[3], std::ios::binary);

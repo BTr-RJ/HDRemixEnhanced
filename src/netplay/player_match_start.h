@@ -23,14 +23,14 @@ class PlayerMatchStart {
   };
 
   static std::optional<Settings> Read(std::string_view record) {
-    if (!record.starts_with("PM02") || record.size() != Size() ||
+    if (!record.starts_with("PM03") || record.size() != Size() ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
 
   static std::string Encode(std::span<const uint8_t> state, uint32_t stage, uint8_t secrets, uint32_t lobby_seed, uint8_t rotation) {
     if (state.size() != kSnapshotBytes || stage > 31 || secrets > 7 || rotation >= 16 || !Valid(state)) return {};
-    std::string record = "PM02";
+    std::string record = "PM03";
     record.reserve(Size());
     record.push_back(char(stage));
     record.push_back(char(secrets));
@@ -66,17 +66,19 @@ class PlayerMatchStart {
     }
     // The online entry has already retired the menu draw commands.
     std::fill_n(local.data() + 0x9110, 64, 0);
-    // Closing the previous view can leave a local fade scheduled. Online
-    // selection starts with that fade inactive. No task pointer or callback
-    // is ever provided by the sender.
+    // On rotation TU023 can still have a pending zero-delay fade. Only a
+    // boolean travels over the wire. The guest task must already exist locally.
+    if (local[kFade + 3] > 1) return false;
     local[0x666] = 0;
-    std::fill_n(local.data() + kFade + 3, 9, 0);
+    StoreBE32(local.data(), kFade + 4, 0);
+    StoreBE32(local.data(), kFade + 8, local[kFade + 3] ? kSelectionFade : 0);
     StoreBE32(local.data(), kSnapshotBytes - 4, uint8_t(record[pos]));
     return Valid(local);
   }
 
  private:
   static constexpr size_t kSnapshotBytes = 0x39ec4;
+  static constexpr uint32_t kSelectionFade = 0x821d3a38;
   static constexpr size_t kFade = kSnapshotBytes - 9 - kTrailHistoryBytes - 12;
   static constexpr size_t kRing = kGuestStateSize + kInputTableStateBytes;
   static constexpr size_t kRng = kRing + kInputRingBytes;
@@ -86,6 +88,7 @@ class PlayerMatchStart {
       {0x1c, 6}, {0x30, 4}, {0x44, 4}, {0x5c, 12}, {0x70, 14}, {0x108, 4},
       {0x310, 4}, {0x31e, 1}, {0x3a0, 8}, {0x3c0, 20}, {0x414, 4}, {0x43e, 1},
       {0x5d0, 9}, {0x6da, 4}, {0xa80, 5}, {0xe80, 5}, {0xe9c, 1},
+      {0xa9c, 1}, {0xeb2, 1}, {kFade + 3, 1},
       {0x5c20, 2}, {0x5e20, 2}, {0x103f0, 16}, {0x113d0, 16}, {0x113e8, 4},
       {0x11474, 2}, {0x114f8, 1}, {0x11510, 1}, {0x34fc8, 8},
       {0x38970, 20}, {0x38994, 28}, {0x38fee, 2}, {0x391b6, 10}, {0x39470, 32},
@@ -94,17 +97,17 @@ class PlayerMatchStart {
 
   // Each ordinal resolves only to a resource valid for that slot in TU023.
   // Reject unknown layouts instead of accepting an address from a peer.
-  struct Slot { size_t offset; std::array<uint32_t, 3> values; };
+  struct Slot { size_t offset; std::array<uint32_t, 4> values; };
   static constexpr Slot kResources[] = {
       {0x5f8, {0, 0x83de2068, 0x83de2066}}, {0x5fc, {0, 0x83de2048}},
       {0x610, {0, 0x83de2028}}, {0x614, {0, 0x83de1fe8}}, {0x618, {0, 0x83de1fa8}},
-      {0x640, {0, 0x83de1f64}}, {0x644, {0, 0x83de1e78}}, {0x648, {0, 0x83de1d88}},
-      {0x64c, {0, 0x83de1c84, 0x83de1c8c}}, {0x650, {0, 0x83de1ba8}},
+      {0x640, {0, 0x83de1f64, 0x83de1f68}}, {0x644, {0, 0x83de1e78}}, {0x648, {0, 0x83de1d88}},
+      {0x64c, {0, 0x83de1c84, 0x83de1c8c, 0x83de1c98}}, {0x650, {0, 0x83de1ba8}},
       {0x654, {0, 0x83de1ab8}}, {0x658, {0, 0x83de19c8}}, {0x65c, {0, 0x83de18d8}},
       {0x113ac, {0x83de2120}}, {0x113b0, {0x84a265f8}}, {0x113c4, {0xfc2a1000}},
-      {0x38968, {0xfc2aa000, 0xfc2aa080, 0xfc2aa0f0}}, {0x389b4, {0xfc2f8000}},
-      {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8}},
-      {0x389c0, {0, 0xfc2aa000, 0x84b148c8}}, {0x389c4, {0xfc2a0e80}},
+      {0x38968, {0xfc2aa000, 0xfc2aa080, 0xfc2aa0f0, 0xfc2aa090}}, {0x389b4, {0xfc2f8000}},
+      {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8, 0xfc303a58}},
+      {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000}}, {0x389c4, {0xfc2a0e80}},
       {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700}}};
 
   static constexpr size_t Size() {
@@ -115,7 +118,9 @@ class PlayerMatchStart {
 
   static bool Valid(std::span<const uint8_t> state) {
     static_assert(Size() <= kLimit);
-    return !state[0x666] && !state[kFade + 3] &&
+    return !state[0x666] && state[kFade + 3] <= 1 &&
+           !LoadBE32(state.data(), kFade + 4) &&
+           LoadBE32(state.data(), kFade + 8) == (state[kFade + 3] ? kSelectionFade : 0u) &&
            LoadBE32(state.data(), kRng + kRngStateBytes - 4) < 31 &&
            LoadBE32(state.data(), kSnapshotBytes - 4) < 32 &&
            std::all_of(state.begin() + 0x9110, state.begin() + 0x9150, [](uint8_t v) { return v == 0; });
