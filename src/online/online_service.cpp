@@ -122,6 +122,7 @@ void OnlineService::Disable() {
   invites_.clear();
   accepted_invite_.reset();
   joining_ = false;
+  in_waiting_room_ = false;
   friend_code_.clear();
   fetched_ = false;
   connection_ = Connection::kOff;
@@ -323,7 +324,13 @@ void OnlineService::OnResponse(const ServerMessage& message, double now) {
       search_answered_at_ = now_;
       break;
     case Purpose::kPlayerMatchJoin:
+      if (!joining_) break;
       joining_ = false;
+      in_waiting_room_ = message.code == "room_member";
+      if (in_waiting_room_) {
+        Log("player_match joined waiting seat");
+        break;
+      }
       if (!ok || !message.match) {
         Notice(DescribeServiceError(ok ? "bad_request" : message.code));
         Log("player_match join failed code=" + message.code);
@@ -584,7 +591,8 @@ void OnlineService::HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSl
 
 void OnlineService::CancelPlayerMatch() {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (!hosting_) return;
+  if (!hosting_ && !in_waiting_room_ && !joining_) return;
+  in_waiting_room_ = joining_ = false;
   hosting_.reset();
   hosting_session_.clear();
   hosting_qos_.clear();
@@ -755,6 +763,17 @@ bool OnlineService::SignedIn() const {
   return settings_.enabled && Connected();
 }
 
+bool OnlineService::HostingPlayerMatchSeats() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return match_ && match_->role == "host" && !match_->tournament && !match_->casual_duel &&
+         hosting_slots_.Valid() && hosting_slots_.total > 2;
+}
+
+bool OnlineService::WaitingInPlayerMatch() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return in_waiting_room_ && !match_;
+}
+
 std::optional<ActivePeer> OnlineService::Peer() const {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!match_) return std::nullopt;
@@ -817,6 +836,7 @@ void OnlineService::OnMatchStarted(const MatchInfo& info) {
   hosting_session_.clear();
   StopPlayerMatchSearch();
   joining_ = false;
+  in_waiting_room_ = false;
   if (accepted_invite_ && accepted_invite_->session == info.session) {
     Log("invite transition consumed generation=" + std::to_string(accepted_generation_));
     accepted_invite_.reset();
@@ -956,6 +976,7 @@ void OnlineService::OnLinkLost(const std::string& why, double now) {
   step_ = Step::kIdle;
   hosting_session_.clear();
   joining_ = false;
+  in_waiting_room_ = false;
   invites_.clear();
   for (Friend& f : friends_) {
     f.online = false;

@@ -10,6 +10,7 @@
 #include "player_match.h"
 #include "player_match_guest.h"
 #include "player_match_net.h"
+#include "online/player_match_routes.h"
 
 namespace {
 
@@ -298,6 +299,41 @@ void TestSessionIds() {
   CHECK(SessionIdBytes("0123456789abcdeg") == std::vector<uint8_t>(8, 0));
 }
 
+void TestWaitingSeats() {
+  namespace fs = std::filesystem;
+  using Routes = online::PlayerMatchRoutes;
+  const auto now = Routes::Clock::now();
+  const auto root = fs::temp_directory_path() / ("player-match-vdp-" + std::to_string(now.time_since_epoch().count()));
+  if (!fs::create_directory(root)) { CHECK(false); return; }
+  online::EosMenuMailbox box(root);
+  Routes routes(root.string().c_str());
+  const auto uid = VirtualXuid("EOS-aaaabbbbcccc");
+  const auto addr = SyntheticAddress(uid);
+  unsigned lists = 1, rx = 1, tx = 1;
+  CHECK(box.Send("vdp-members", "room:aaaabbbbcccc111122223333", lists));
+  CHECK(routes.Lookup(addr) == uid);
+  CHECK(!routes.Lookup(0));
+  const uint8_t payload[] = {7, 0, 13, 10};
+  CHECK(!routes.Send(0, 1, 2, payload, 4));
+  CHECK(!routes.Send(addr, 1, 2, payload, 2000));
+  CHECK(routes.Send(addr, 45001, 45002, payload, 4));
+  std::string packet;
+  CHECK(box.TakeBytes("vdp-up", packet, tx, 1200));
+  CHECK(packet.starts_with("room:aaaabbbbcccc"));
+  CHECK(box.Send("vdp-down", "old:" + packet.substr(5), rx));
+  CHECK(box.Send("vdp-down", "room:000000000000" + packet.substr(17), rx));
+  CHECK(box.Send("vdp-down", packet, rx));
+  CHECK(!routes.Take(45001));
+  auto received = routes.Take(45002);
+  CHECK(received && received->from_address == addr && received->from_port == 45001);
+  CHECK(received && received->data == std::vector<uint8_t>(payload, payload + 4));
+  CHECK(!routes.Take(45002));
+  CHECK(box.Send("vdp-members", "-", lists));
+  routes.Poll(now + std::chrono::seconds(1));
+  CHECK(!routes.Lookup(addr));
+  CHECK(fs::remove(root));
+}
+
 void TestSearchResultsLayout() {
   constexpr uint32_t kAddress = 0x40001000;
   std::vector<uint8_t> buffer(kSearchHeaderBytes + 3 * kSearchBytesPerResult, 0xCC);
@@ -399,6 +435,7 @@ int main() {
   TestSessionIds();
   TestAcceptedInviteInfoNamesTheHostSession();
   TestSearchResultsLayout();
+  TestWaitingSeats();
   TestEachImageHasItsOwnAddresses();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
