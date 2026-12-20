@@ -231,24 +231,45 @@ ImGuiGamepad::OverlayButtons ImGuiGamepad::ReadOverlayButtons() {
 }
 #endif
 
-void ImGuiGamepad::Update(ImGuiIO& io) {
+bool ImGuiGamepad::Update(ImGuiIO& io, bool capture_cancel) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
   // is in front, which is what releases the keys of a pad that was unplugged or is in use elsewhere.
   Input input;
-  if (!Read(input)) {
-    return;
+  bool available = false;
+#if defined(_WIN32)
+  if (capture_cancel) {
+    available = ReadSdl(input);
+    Input xinput;
+    if (ReadXInput(xinput)) {
+      if (!available) input = xinput;
+      // A mapped joystick must not mask an Xbox controller's cancel button.
+      for (size_t i = 0; i < std::size(kButtons); ++i) {
+        if (kButtons[i].key == ImGuiKey_GamepadFaceRight) input.down[i] |= xinput.down[i];
+      }
+      available = true;
+    }
+    available |= subsystem_;
+  } else
+#endif
+  {
+    available = Read(input);
   }
+  if (!available) return false;
   io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
   if (!ProgramInForeground() || online::DesktopEosInputCaptured()) {
     input.down = {};
     input.amount = {};
   }
+  bool cancel = false;
   for (size_t i = 0; i < std::size(kButtons); ++i) {
-    io.AddKeyEvent(kButtons[i].key, input.down[i]);
+    const bool cancel_key = kButtons[i].key == ImGuiKey_GamepadFaceRight;
+    if (cancel_key) cancel = input.down[i];
+    io.AddKeyEvent(kButtons[i].key, input.down[i] && !(capture_cancel && cancel_key));
   }
   for (size_t i = 0; i < std::size(kSticks); ++i) {
     io.AddKeyAnalogEvent(kSticks[i].key, input.amount[i] > 0.1f, input.amount[i]);
   }
+  return cancel;
 }
 
 void ImGuiGamepad::Release(ImGuiIO& io) {

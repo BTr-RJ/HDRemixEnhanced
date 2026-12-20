@@ -60,15 +60,24 @@ class CloseGate {
   void Request() { requested_ = true; }
   bool requested() const { return requested_; }
 
+  // The first sample may include the button used to open the modal.
+  void SampleCancel(bool held) {
+    if (cancel_sampled_ && held && !cancel_held_) Request();
+    cancel_sampled_ = true;
+    cancel_held_ = held;
+  }
+
   // Once per frame. True when the dialog may go and the game may read its input again.
   bool Step(bool anything_held, double now) {
-    if (!requested_) return false;
+    if (!requested_ || cancel_held_) return false;
     if (since_ < 0.0) since_ = now;
     return InputReleased(anything_held, now - since_, kReleaseTimeoutSeconds);
   }
 
  private:
   bool requested_ = false;
+  bool cancel_sampled_ = false;
+  bool cancel_held_ = false;
   double since_ = -1.0;
 };
 

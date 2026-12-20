@@ -297,8 +297,19 @@ void TestLauncherPageIsReadOnly() {
 void TestOverlayClosesOnBackAndEscape() {
   const std::string modal = ReadSource("modal_dialog.cpp");
   CHECK(Has(modal, "VirtualKey::kEscape"));
-  CHECK(Has(modal, "ImGuiKey_GamepadFaceRight"));
-  CHECK(Has(modal, "close_.Request()"));
+  CHECK(Has(modal, "close_.SampleCancel(gamepad_.Update(io, true))"));
+  CHECK(Has(modal, "open->RequestClose()"));
+  CHECK(Has(modal, "ImGui::FocusWindow(previous_focus_"));
+  CloseGate gate;
+  gate.SampleCancel(true);
+  CHECK(!gate.requested());
+  gate.SampleCancel(false);
+  gate.SampleCancel(true);
+  CHECK(gate.requested());
+  CHECK(!gate.Step(false, 1.0));
+  CHECK(!gate.Step(false, 5.0));
+  gate.SampleCancel(false);
+  CHECK(gate.Step(false, 5.1));
   CHECK(Has(modal, "close_.Step(pressed_.any()"));
   const std::string overlay = ReadSource("achievements_overlay.cpp");
   CHECK(Has(overlay, "X##close_achievements"));

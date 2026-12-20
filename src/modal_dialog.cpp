@@ -3,9 +3,12 @@
 #include <atomic>
 #include <cstddef>
 
+#include <imgui_internal.h>
+
 #include <rex/ui/virtual_key.h>
 #include <rex/ui/window.h>
 
+#include "online/desktop_eos.h"
 #include "window_host.h"
 
 namespace ssf2t {
@@ -22,7 +25,8 @@ class EscapeKey final : public rex::ui::WindowInputListener {
   explicit EscapeKey(rex::ui::Window* window) : window_(window) {}
 
   void OnKeyDown(rex::ui::KeyEvent& e) override {
-    if (e.target() != window_ || e.virtual_key() != rex::ui::VirtualKey::kEscape) {
+    if (e.target() != window_ || e.virtual_key() != rex::ui::VirtualKey::kEscape ||
+        online::DesktopEosInputCaptured()) {
       return;
     }
     if (ModalDialog* open = g_open.load(std::memory_order_acquire)) {
@@ -76,15 +80,14 @@ ModalDialog::~ModalDialog() {
 void ModalDialog::OnDraw(ImGuiIO& io) {
   if (!started_) {
     started_ = true;
+    if (const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow) previous_focus_ = focused->ID;
     saved_nav_flags_ = io.ConfigFlags & kNavFlags;
     saved_has_gamepad_ = io.BackendFlags & ImGuiBackendFlags_HasGamepad;
     io.ConfigFlags |= kNavFlags;
   }
-  gamepad_.Update(io);
+  // The modal owns cancel, even if an ImGui widget or a child window holds the navigation key.
+  close_.SampleCancel(gamepad_.Update(io, true));
   TrackPressedKeys();
-  if (!close_.requested() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-    close_.Request();
-  }
   if (close_.requested()) {
     if (close_.Step(pressed_.any(), ImGui::GetTime())) {
       Close();
@@ -99,6 +102,7 @@ void ModalDialog::OnClose() {
   gamepad_.Release(io);
   io.ConfigFlags = (io.ConfigFlags & ~kNavFlags) | saved_nav_flags_;
   io.BackendFlags = (io.BackendFlags & ~ImGuiBackendFlags_HasGamepad) | saved_has_gamepad_;
+  ImGui::FocusWindow(previous_focus_ ? ImGui::FindWindowByID(previous_focus_) : nullptr);
 }
 
 // The keys and buttons that went down while the dialog was open, until they come up again.
