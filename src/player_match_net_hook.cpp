@@ -413,6 +413,8 @@ struct NetHooks {
     if ((slot == 67 || slot == 68) && std::string_view(G::kName) == "tu023") {
       if (slot == 67 && LiveNow()) FollowLobbyOrder(base);
       ctx.r3.u64 = ssf2t::PollSpectatorEntry(ctx, base, slot == 67);
+      // A mid-fight viewer can bypass the normal XSessionStart notification.
+      if (slot == 67 && ctx.r3.u64) ssf2t::SetSocialLobbyVisible(false);
       return;
     }
     if (std::string_view(G::kName) == "tu023" && slot >= ssf2t::tournament::kOpenFightSettings &&

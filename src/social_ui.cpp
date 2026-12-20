@@ -842,7 +842,9 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
-    if (voice.status == "off" && CanOpenChat() && !ModalDialog::AnyOpen())
+    // Chat remains available to the room through fights and spectator playback.
+    // The shortcut belongs to the visible lobby only.
+    if (voice.status == "off" && g_client->Active() && InLobby() && !ModalDialog::AnyOpen())
       DrawOnlineNotice(std::string(Tr("Voice settings - F9")) + " / Y", false, 1,
                        SocialPanelFont(ImGui::GetIO(), 25.0f));
     if (g_client->VoicePreferences().enabled && voice.status == "ready") {
