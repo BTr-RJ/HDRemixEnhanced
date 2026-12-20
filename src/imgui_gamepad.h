@@ -37,7 +37,7 @@ class ImGuiGamepad {
   ImGuiGamepad(const ImGuiGamepad&) = delete;
   ImGuiGamepad& operator=(const ImGuiGamepad&) = delete;
 
-  void Update(ImGuiIO& io);
+  bool Update(ImGuiIO& io, bool capture_cancel = false);
   void Release(ImGuiIO& io);
 
  private:

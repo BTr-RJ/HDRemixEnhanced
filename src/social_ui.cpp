@@ -1057,11 +1057,14 @@ void DetachSocialUi() {
 }  // namespace ssf2t
 
 #if defined(__ANDROID__)
+void ssf2t::DeliverAndroidUiTouchEvents(ImGuiIO& io) { DeliverTouchEvents(io); }
+
 extern "C" JNIEXPORT jint JNICALL Java_org_ssf2t_hdremix_dev_MainActivity_onlineTouch(
     JNIEnv*, jclass, jfloat x, jfloat y, jboolean begin, jboolean pressed) {
   constexpr jint kIgnored = 0, kShared = 1, kExclusive = 2;
+  const bool modal = ssf2t::ModalDialog::AnyOpen();
   if (begin) {
-    const uint64_t bounds = ssf2t::g_touch_bounds.load();
+    const uint64_t bounds = modal ? ssf2t::kModalTouch : ssf2t::g_touch_bounds.load();
     if (!bounds || x < 0 || y < 0 || x > 1 || y > 1) return kIgnored;
     if (bounds != ssf2t::kModalTouch) {
       const uint64_t nx = ssf2t::TouchCoordinate(x), ny = ssf2t::TouchCoordinate(y);
@@ -1075,6 +1078,6 @@ extern "C" JNIEXPORT jint JNICALL Java_org_ssf2t_hdremix_dev_MainActivity_online
   if (!begin && !events.empty() && events.back().pressed == down) events.back() = {x, y, down};
   else events.push_back({x, y, down});
   ssf2t::g_touch_waiting.store(true);
-  return ssf2t::g_match_playing.load() ? kShared : kExclusive;
+  return !modal && ssf2t::g_match_playing.load() ? kShared : kExclusive;
 }
 #endif

@@ -166,24 +166,26 @@ ImGuiGamepad::~ImGuiGamepad() {
 #endif
 }
 
-void ImGuiGamepad::Update(ImGuiIO& io) {
+bool ImGuiGamepad::Update(ImGuiIO& io, bool capture_cancel) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
   // is in front, which is what releases the keys of a pad that was unplugged or is in use elsewhere.
   Input input;
-  if (!Read(input)) {
-    return;
-  }
+  if (!Read(input)) return false;
   io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
   if (!ProgramInForeground()) {
     input.down = {};
     input.amount = {};
   }
+  bool cancel = false;
   for (size_t i = 0; i < std::size(kButtons); ++i) {
-    io.AddKeyEvent(kButtons[i].key, input.down[i]);
+    const bool cancel_key = kButtons[i].key == ImGuiKey_GamepadFaceRight;
+    if (cancel_key) cancel = input.down[i];
+    io.AddKeyEvent(kButtons[i].key, input.down[i] && !(capture_cancel && cancel_key));
   }
   for (size_t i = 0; i < std::size(kSticks); ++i) {
     io.AddKeyAnalogEvent(kSticks[i].key, input.amount[i] > 0.1f, input.amount[i]);
   }
+  return cancel;
 }
 
 void ImGuiGamepad::Release(ImGuiIO& io) {

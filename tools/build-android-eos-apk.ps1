@@ -186,6 +186,7 @@ if ($TitleUpdate) {
     $gameManifest = $gameManifest.Replace('android:name=".MainActivity"', 'android:name=".MarqueeActivity"')
     $activities = @'
         <activity android:name=".MainActivity" android:exported="false"
+            android:enableOnBackInvokedCallback="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
         <receiver android:name=".MarqueeUpdates$UpdateResult" android:exported="false" />

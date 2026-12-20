@@ -3,9 +3,15 @@
 #include <atomic>
 #include <cstddef>
 
+#include <imgui_internal.h>
+
 #include <rex/ui/virtual_key.h>
 #include <rex/ui/window.h>
 
+#if defined(__ANDROID__)
+#include <jni.h>
+#include "social_ui.h"
+#endif
 #include "window_host.h"
 
 namespace ssf2t {
@@ -16,6 +22,9 @@ constexpr size_t kInputZOrder = 1000;
 constexpr ImGuiConfigFlags kNavFlags = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
 
 std::atomic<ModalDialog*> g_open{nullptr};
+#if defined(__ANDROID__)
+std::atomic_bool g_system_back{false};
+#endif
 
 class EscapeKey final : public rex::ui::WindowInputListener {
  public:
@@ -63,6 +72,9 @@ void ModalDialog::DetachEscapeKey() {
 }
 
 ModalDialog::ModalDialog(rex::ui::ImGuiDrawer* drawer) : ImGuiDialog(drawer) {
+#if defined(__ANDROID__)
+  g_system_back.store(false);
+#endif
   g_open.store(this, std::memory_order_release);
   ::SetCursorOverlayOpen(true);
 }
@@ -74,17 +86,20 @@ ModalDialog::~ModalDialog() {
 }
 
 void ModalDialog::OnDraw(ImGuiIO& io) {
+#if defined(__ANDROID__)
+  DeliverAndroidUiTouchEvents(io);
+  if (g_system_back.exchange(false)) close_.Request();
+#endif
   if (!started_) {
     started_ = true;
+    if (const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow) previous_focus_ = focused->ID;
     saved_nav_flags_ = io.ConfigFlags & kNavFlags;
     saved_has_gamepad_ = io.BackendFlags & ImGuiBackendFlags_HasGamepad;
     io.ConfigFlags |= kNavFlags;
   }
-  gamepad_.Update(io);
+  // The modal owns cancel, even if an ImGui widget or a child window holds the navigation key.
+  close_.SampleCancel(gamepad_.Update(io, true));
   TrackPressedKeys();
-  if (!close_.requested() && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
-    close_.Request();
-  }
   if (close_.requested()) {
     if (close_.Step(pressed_.any(), ImGui::GetTime())) {
       Close();
@@ -99,6 +114,7 @@ void ModalDialog::OnClose() {
   gamepad_.Release(io);
   io.ConfigFlags = (io.ConfigFlags & ~kNavFlags) | saved_nav_flags_;
   io.BackendFlags = (io.BackendFlags & ~ImGuiBackendFlags_HasGamepad) | saved_has_gamepad_;
+  ImGui::FocusWindow(previous_focus_ ? ImGui::FindWindowByID(previous_focus_) : nullptr);
 }
 
 // The keys and buttons that went down while the dialog was open, until they come up again.
@@ -117,3 +133,11 @@ void ModalDialog::TrackPressedKeys() {
 }
 
 }  // namespace ssf2t
+
+#if defined(__ANDROID__)
+extern "C" JNIEXPORT jboolean JNICALL Java_org_ssf2t_hdremix_dev_MainActivity_requestModalBack(JNIEnv*, jclass) {
+  if (!ssf2t::ModalDialog::AnyOpen()) return JNI_FALSE;
+  ssf2t::g_system_back.store(true);
+  return JNI_TRUE;
+}
+#endif

@@ -2,6 +2,8 @@
 
 #include <functional>
 
+struct ImGuiIO;
+
 namespace rex::ui {
 class ImGuiDrawer;
 class Window;
@@ -18,5 +20,8 @@ void SetSocialLobbyVisible(bool visible);
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);
 void SetSocialMatchPlaying(bool playing);
+#if defined(__ANDROID__)
+void DeliverAndroidUiTouchEvents(ImGuiIO& io);
+#endif
 
 }  // namespace ssf2t

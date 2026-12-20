@@ -45,6 +45,7 @@ class ModalDialog : public rex::ui::ImGuiDialog {
   std::bitset<ImGuiKey_NamedKey_COUNT> pressed_;
   ImGuiConfigFlags saved_nav_flags_ = 0;
   ImGuiBackendFlags saved_has_gamepad_ = 0;
+  ImGuiID previous_focus_ = 0;
   bool started_ = false;
   CloseGate close_;
 };
