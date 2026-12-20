@@ -1886,7 +1886,7 @@ GGPO-Next 1.0.0 (statically linked into the game)
 Source: https://github.com/irregularthanis/ggpo-next (tag v1.0.0, commit f060cb0ce4421efbd518530f86d656ec2795d7db)
 Maintainer: irregularthanis. A fork of the original GGPO SDK (https://github.com/pond3r/ggpo) by Tony Cannon,
 GroundStorm Studios, whose copyright and license it keeps.
-Modified: two patches in patches/ggpo (first sync request resend, rollback window chosen at run time).
+Modified: patches in patches/ggpo add a first sync request resend, a runtime rollback window, and an optional confirmed-input callback.
 License: MIT
 
 The MIT License

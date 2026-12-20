@@ -18,7 +18,7 @@ Epic Games. It contains no file of the original game: it runs from the player's 
 ## Rollback netcode
 
 - **[GGPO-Next](https://github.com/irregularthanis/ggpo-next)** by **irregularthanis**, the rollback library that
-  online matches run on (v1.0.0, MIT License, two small patches in `patches/ggpo`).
+  online matches run on (v1.0.0, MIT License, with local changes in `patches/ggpo`).
 - **[GGPO](https://github.com/pond3r/ggpo)**, the original rollback networking SDK by **Tony Cannon**, GroundStorm
   Studios (MIT License). GGPO-Next is a fork of it and keeps its copyright.
 
