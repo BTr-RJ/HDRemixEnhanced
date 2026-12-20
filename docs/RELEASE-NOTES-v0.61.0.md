@@ -5,7 +5,7 @@ This release fixes a local compilation failure in the Windows and Linux updater.
 ## Updating
 
 - On Windows and Linux, open Marquee, choose Updates and restart when the update is ready. If your previous attempt failed during compilation, start the update again. Keep your existing game and data folders.
-- The original Linux v0.50 launcher cannot install an update. For that version only, open the new AppImage once with the same Linux account. It can use your existing files. Wait for preparation to finish and select Restart to update.
+- Only Linux v0.50 users need to download the new AppImage once. Open it with the same Linux account. This preserves your existing game files, saves and settings. Wait for preparation to finish and select Restart to update.
 - Android uses the signed ARM64 APK, version code 61000. Android may ask you to confirm installation.
 
 For a failed desktop build, look for `build-cache/last-build.log` on Windows or `build-cache/linux/last-build.log` on Linux in your installation data directory.
