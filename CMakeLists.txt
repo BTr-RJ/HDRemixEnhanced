@@ -399,8 +399,10 @@ add_dependencies(ssf2t_rexglue_staging ssf2t_hd_remix)
 function(ssf2t_enable_thinlto target)
     set(_lto "$<CONFIG:Release,RelWithDebInfo>")
     if(WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
+        # lld-link queries free space using a narrow path. Keep the cache in the
+        # linker working directory even when the build root contains Unicode.
         set(_link -flto=thin "$<$<CONFIG:Release>:-Wl,/opt:lldlto=3>"
-            "-Wl,/lldltocache:${CMAKE_BINARY_DIR}/lto-cache")
+            "-Wl,/lldltocache:lto-cache")
     elseif(UNIX AND NOT APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         set(_link -flto=thin -fuse-ld=lld "-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache")
     else()
