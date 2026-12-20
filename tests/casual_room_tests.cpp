@@ -130,6 +130,27 @@ void TestRosterAfterRotation() {
         "renegotiate availability for the rotated opponents using the existing rule");
 }
 
+void TestResultAgreement() {
+  using Result = CasualRoom::ReportResult;
+  CasualRoom room("agreement", "owner", 8);
+  for (const auto member : {"one", "two", "three"}) {
+    Check(room.Join(member) == Join::kJoined && room.SetQueued(member, true), "register result test fighters");
+  }
+  Check(room.StartNext("owner"), "start a fight for agreement");
+  const auto first = room.CurrentFight()->id;
+  Check(room.Report(first, "owner", 1) == Result::kIgnored, "the spectator who owns the room cannot vote");
+  Check(room.Report(first, "one", 1) == Result::kWaiting && room.CurrentFight(), "keep the fight until both report");
+  Check(room.Report(first, "one", 2) == Result::kIgnored, "ignore duplicate or replaced reports");
+  Check(room.Report(first, "two", 2) == Result::kDisputed && !room.CurrentFight(), "keep the room after a disagreement");
+  Check(room.StartNext("owner"), "allow a retry after disagreement");
+  const auto retry = room.CurrentFight()->id;
+  Check(room.Report(first, "two", 1) == Result::kIgnored, "ignore late reports from the cancelled fight");
+  Check(room.Report(retry, "two", 1) == Result::kWaiting && room.Report(retry, "one", 1) == Result::kAgreed,
+        "accept an outcome reported by both assigned players");
+  Check(room.StartNext("owner") && room.CurrentFight()->players[0] == "one" && room.CurrentFight()->players[1] == "three",
+        "advance the winner and next challenger");
+}
+
 }  // namespace
 
 int main() {
@@ -137,6 +158,7 @@ int main() {
   TestRotation();
   TestSpectatorRecovery();
   TestRosterAfterRotation();
+  TestResultAgreement();
   CasualRoom pair("pair", "owner", 2);
   Check(pair.Join("one") == Join::kJoined && pair.Join("two") == Join::kFull, "honor a smaller room capacity");
   std::cout << "Casual room: " << checks << " checks passed\n";

@@ -32,6 +32,7 @@ class CasualRoom {
 
   enum class JoinResult { kJoined, kAlreadyMember, kFull, kClosed, kInvalid };
   enum class Role { kWatching, kQueued, kFighting, kWaitingForChallenger };
+  enum class ReportResult { kIgnored, kWaiting, kAgreed, kDisputed, kInterrupted };
 
   struct MemberView {
     std::string id;
@@ -118,7 +119,7 @@ class CasualRoom {
     if (incumbent_ == member) incumbent_.clear();
     if (queued != queue_.end()) queue_.erase(queued);
     members_.erase(entry);
-    if (fighter) fight_.reset();
+    if (fighter) ResetFight();
     return true;
   }
 
@@ -132,6 +133,27 @@ class CasualRoom {
     return true;
   }
 
+  // Outcomes are numbered from the host's fighter assignment. Only the two
+  // authenticated fighters can agree on a result. Zero interrupts the fight.
+  ReportResult Report(const FightId& id, std::string_view fighter, unsigned outcome) {
+    if (!Matches(id) || !IsFighter(fighter) || outcome > 3) return ReportResult::kIgnored;
+    if (outcome == 0) {
+      Cancel(id);
+      return ReportResult::kInterrupted;
+    }
+    const size_t slot = fight_->players[0] == fighter ? 0 : 1;
+    if (results_[slot]) return ReportResult::kIgnored;
+    results_[slot] = outcome;
+    if (!results_[1 - slot]) return ReportResult::kWaiting;
+    if (results_[1 - slot] != outcome) {
+      Cancel(id);
+      return ReportResult::kDisputed;
+    }
+    if (outcome == 3) Cancel(id);
+    else Finish(id, fight_->players[outcome - 1]);
+    return ReportResult::kAgreed;
+  }
+
   // Consume a result validated by the coordinator. Reject results for old rooms,
   // fights, and non-combatants before doing anything to the queue.
   bool Finish(const FightId& id, std::string_view winner) {
@@ -141,7 +163,7 @@ class CasualRoom {
     const auto entry = std::ranges::find(members_, loser, &Member::id);
     if (entry != members_.end() && entry->requeue_on_loss) queue_.push_back(loser);
     incumbent_.assign(winner);
-    fight_.reset();
+    ResetFight();
     return true;
   }
 
@@ -151,7 +173,7 @@ class CasualRoom {
     if (!Matches(id)) return false;
     const auto& players = fight_->players;
     queue_.insert(queue_.begin(), players.begin(), players.end());
-    fight_.reset();
+    ResetFight();
     return true;
   }
 
@@ -165,6 +187,10 @@ class CasualRoom {
     return fight_ && (fight_->players[0] == id || fight_->players[1] == id);
   }
   bool Matches(const FightId& id) const { return fight_ && fight_->id == id; }
+  void ResetFight() {
+    fight_.reset();
+    results_ = {};
+  }
 
   std::string lobby_, owner_;
   size_t capacity_;
@@ -172,6 +198,7 @@ class CasualRoom {
   std::vector<Member> members_;
   std::vector<std::string> queue_;
   std::optional<Fight> fight_;
+  std::array<unsigned, 2> results_{};
   std::string incumbent_;
 };
 
