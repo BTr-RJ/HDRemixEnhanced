@@ -15,3 +15,14 @@ The Android version was developed and tested on a **Motorola Edge 50 Pro** with 
 - **irregularthanis ? GGPO-NEXT 1.0**. Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play. [Project on GitHub](https://github.com/irregularthanis/ggpo-next/)
 
 Players supply compatible original XBLA and TU023 packages. See [Credits](CREDITS.md) for the technical component revisions and notices.
+
+## Player Match
+
+Open **Multiplayer ? Online Match ? Create Match**. In the original Player Match screen, choose **# Players** (2?6, including the host) and **# Private Slots**. Keep one public place for the host. Set the other places to private for an invitation-only room.
+
+- Use **Custom Match** to search for a public seat. If the public seats are occupied, ask the host for an invitation.
+- Two players fight. Up to four other participants can watch and wait. Join during a fight and let the game catch up. Leave through the lobby without stopping the fight.
+- After Results, follow the game's built-in rotation. The next two fighters negotiate their optional characters. Spectators do not restrict character selection. Casual results do not affect Ranked ratings.
+- Use Friends, Lobby Chat and Lobby Voice in the same room. On Windows, X opens the Epic overlay. On Linux, X opens Friends. Use the on-screen controls on Android.
+
+Update everyone in the room to v0.60 before playing. The original release of v0.54 uses an older match handshake.
