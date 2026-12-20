@@ -59,6 +59,7 @@ rex::ui::Window* g_key_window = nullptr;
 std::atomic<bool> g_lobby_visible = false;
 std::atomic<bool> g_match_playing = false;
 bool g_ptt_held = false;  // UI thread only.
+bool g_casual_ptt_held = false;
 #if defined(__ANDROID__)
 std::atomic_bool g_mic_granted = false;
 std::atomic_bool g_mic_prompt = false;
@@ -619,6 +620,10 @@ class FriendsList final : public ModalDialog {
  protected:
   void DrawContent(ImGuiIO& io) override {
     if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6")) {
+      if (initial_room_) {
+        casual_visible_ = g_casual_room && g_casual_room->InRoom();
+        initial_room_ = false;
+      }
       if (casual_visible_ && g_casual_room) {
         if (ImGui::SmallButton(Tr("Friends"))) casual_visible_ = false;
         if (g_casual_room->InRoom() && !g_mic_granted.load() && ImGui::SmallButton(Tr("Enable voice")))
@@ -693,6 +698,7 @@ class FriendsList final : public ModalDialog {
  private:
   const bool in_lobby_;
   bool casual_visible_ = false;
+  bool initial_room_ = true;
   char name_[65]{};
   bool focused_ = false;
 };
@@ -751,30 +757,6 @@ class LobbyChat final : public ModalDialog {
   char draft_[online::kLobbyChatTextBytes + 1] = {};
 };
 
-bool PickVoiceDevice(const char* label, const std::vector<online::VoiceDevice>& devices, std::string& selected) {
-  const char* preview = Tr("System default");
-  for (const auto& device : devices) {
-    if (device.id == selected) preview = device.name.c_str();
-  }
-  bool changed = false;
-  if (ImGui::BeginCombo(label, preview)) {
-    if (ImGui::Selectable(Tr("System default"), selected.empty())) {
-      selected.clear();
-      changed = true;
-    }
-    for (const auto& device : devices) {
-      ImGui::PushID(device.id.c_str());
-      if (ImGui::Selectable(device.name.c_str(), selected == device.id)) {
-        selected = device.id;
-        changed = true;
-      }
-      ImGui::PopID();
-    }
-    ImGui::EndCombo();
-  }
-  return changed;
-}
-
 class LobbyVoice final : public ModalDialog {
  public:
   explicit LobbyVoice(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
@@ -815,8 +797,8 @@ class LobbyVoice final : public ModalDialog {
           const std::string mute = std::string(Tr("Mute")) + ' ' + name + "##mute_voice";
           changed |= ImGui::Checkbox(mute.c_str(), &settings.muted);
           changed |= ImGui::SliderInt(Tr("Voice volume"), &settings.volume, 0, 100);
-          changed |= PickVoiceDevice(Tr("Microphone"), voice.inputs, settings.input);
-          changed |= PickVoiceDevice(Tr("Audio output"), voice.outputs, settings.output);
+          changed |= online::PickLobbyVoiceDevice(Tr("Microphone"), voice.inputs, settings.input);
+          changed |= online::PickLobbyVoiceDevice(Tr("Audio output"), voice.outputs, settings.output);
         }
         if (changed) {
           if (!settings.enabled) g_ptt_held = false;
@@ -843,6 +825,16 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     DeliverTouchEvents(io);
     const bool touch_talk = DrawTouchControls(io);
 #endif
+    const bool has_focus = !online::DesktopEosInputCaptured() && g_key_window && g_key_window->HasFocus();
+#if defined(__ANDROID__)
+    const bool can_transmit = has_focus && g_mic_granted.load();
+    const bool touch_in_room = touch_talk && g_casual_room && g_casual_room->InRoom();
+#else
+    const bool can_transmit = has_focus;
+    constexpr bool touch_in_room = false;
+#endif
+    if (!can_transmit || !g_casual_room || !g_casual_room->VoiceReady()) g_casual_ptt_held = false;
+    if (g_casual_room) g_casual_room->TickVoice(g_casual_ptt_held || touch_in_room, can_transmit);
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
@@ -877,7 +869,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     }
     bool talk = g_ptt_held;
 #if defined(__ANDROID__)
-    talk = (talk || touch_talk) && g_mic_granted.load() && g_key_window && g_key_window->HasFocus() &&
+    talk = (talk || (touch_talk && !touch_in_room)) && g_mic_granted.load() && g_key_window && g_key_window->HasFocus() &&
            voice.lobby == previous_lobby && g_client->VoicePreferences().enabled && voice.status == "ready";
 #endif
     if (talk || talk_sent_) g_client->VoiceTalk(talk);
@@ -935,8 +927,9 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       return false;
     }
     const bool in_fight = g_match_playing.load();
-    const bool push_to_talk = g_mic_granted.load() && g_client->VoicePreferences().enabled &&
-                             g_client->Voice().status == "ready";
+    const bool group = g_casual_room && g_casual_room->InRoom();
+    const bool push_to_talk = g_mic_granted.load() && (group ? g_casual_room->VoiceReady()
+        : g_client->VoicePreferences().enabled && g_client->Voice().status == "ready");
     if (in_fight && !push_to_talk) {
       g_touch_bounds.store(0);
       return false;
@@ -989,6 +982,11 @@ class FriendsKey final : public rex::ui::WindowInputListener {
 
   void OnKeyDown(rex::ui::KeyEvent& e) override {
     if (online::DesktopEosInputCaptured() || e.target() != window_ || !window_->HasFocus()) return;
+    if (e.virtual_key() == rex::ui::VirtualKey::kF8 && g_casual_room && g_casual_room->InRoom()) {
+      if (IsFreshKeyPress(e.prev_state()) && g_casual_room->VoiceReady()) g_casual_ptt_held = true;
+      e.set_handled(true);
+      return;
+    }
     if (e.virtual_key() == rex::ui::VirtualKey::kF8 && g_client->VoicePreferences().enabled) {
       if (IsFreshKeyPress(e.prev_state()) && g_client->Voice().status == "ready") g_ptt_held = true;
       e.set_handled(true);
@@ -1018,6 +1016,11 @@ class FriendsKey final : public rex::ui::WindowInputListener {
   void OnKeyUp(rex::ui::KeyEvent& e) override {
     if (e.target() != window_ || e.virtual_key() != rex::ui::VirtualKey::kF8) return;
     g_ptt_held = false;
+    g_casual_ptt_held = false;
+    if (g_casual_room && g_casual_room->InRoom()) {
+      e.set_handled(true);
+      return;
+    }
     if (g_client->VoicePreferences().enabled) {
       g_client->VoiceTalk(false);
       e.set_handled(true);

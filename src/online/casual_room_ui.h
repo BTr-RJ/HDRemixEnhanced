@@ -12,8 +12,31 @@
 
 namespace ssf2t::online {
 
-// Developer UI for exercising the persistent room without starting a native
-// fight. The same mailboxes run on desktop and Android.
+inline bool PickLobbyVoiceDevice(const char* label, const std::vector<VoiceDevice>& devices, std::string& selected) {
+  const char* preview = Tr("System default");
+  for (const auto& device : devices) {
+    if (device.id == selected) preview = device.name.c_str();
+  }
+  bool changed = false;
+  if (ImGui::BeginCombo(label, preview)) {
+    if (ImGui::Selectable(Tr("System default"), selected.empty())) {
+      selected.clear();
+      changed = true;
+    }
+    for (const auto& device : devices) {
+      ImGui::PushID(device.id.c_str());
+      if (ImGui::Selectable(device.name.c_str(), selected == device.id)) {
+        selected = device.id;
+        changed = true;
+      }
+      ImGui::PopID();
+    }
+    ImGui::EndCombo();
+  }
+  return changed;
+}
+
+// The same room and voice mailboxes run on desktop and Android.
 class CasualRoomUi {
  public:
   explicit CasualRoomUi(const std::filesystem::path& session)
@@ -31,8 +54,9 @@ class CasualRoomUi {
         lines_.clear();
         draft_.fill('\0');
         status_.clear();
-        voice_enabled_ = false;
+        voice_settings_ = {};
         was_talking_ = false;
+        panel_mic_frame_ = -2;
       }
       state_ = *next;
     }
@@ -50,6 +74,19 @@ class CasualRoomUi {
 
   bool Available() const { return state_.IsObject(); }
   bool InRoom() const { return !id_.empty(); }
+  bool VoiceEnabled() const { return InRoom() && voice_settings_.enabled; }
+  bool VoiceReady() const {
+    return VoiceEnabled() && VoiceString(voice_state_, "lobby") == id_ && VoiceString(voice_state_, "status") == "ready";
+  }
+
+  void TickVoice(bool held, bool can_transmit) {
+    const bool panel_held = panel_mic_frame_ >= ImGui::GetFrameCount() - 1;
+    const bool talking = can_transmit && (held || panel_held) && VoiceReady();
+    if (!talking && !was_talking_) return;
+    if (talking && ImGui::GetTime() < next_talk_) return;
+    if (VoiceRequest("talk", talking ? ",\"held\":true" : ",\"held\":false")) was_talking_ = talking;
+    next_talk_ = ImGui::GetTime() + 0.1;
+  }
 
   void Draw(bool can_use_mic) {
     if (!InRoom()) {
@@ -171,21 +208,26 @@ class CasualRoomUi {
     const auto status = VoiceString(voice_state_, "status");
     if (status == "unavailable" || status.empty()) return;
     ImGui::Separator();
-    if (ImGui::Checkbox(Tr("Enable voice"), &voice_enabled_)) {
-      if (!VoiceRequest("settings", voice_enabled_ ? ",\"enabled\":true" : ",\"enabled\":false"))
-        voice_enabled_ = !voice_enabled_;
+    auto settings = voice_settings_;
+    bool changed = ImGui::Checkbox(Tr("Enable voice"), &settings.enabled);
+    if (settings.enabled && status != "off") {
+      const auto inputs = ReadVoiceDevices(voice_state_, "inputs");
+      const auto outputs = ReadVoiceDevices(voice_state_, "outputs");
+      if (!inputs.empty()) changed |= PickLobbyVoiceDevice(Tr("Microphone"), inputs, settings.input);
+      if (!outputs.empty()) changed |= PickLobbyVoiceDevice(Tr("Audio output"), outputs, settings.output);
     }
-    if (!voice_enabled_) return;
+    if (changed && VoiceRequest("settings", std::string(",\"enabled\":") + (settings.enabled ? "true" : "false") +
+                 ",\"input\":" + social_wire::Quote(settings.input) + ",\"output\":" + social_wire::Quote(settings.output)))
+      voice_settings_ = std::move(settings);
+    if (!VoiceEnabled()) return;
     if (status != "ready") {
       ImGui::TextDisabled("%s", status == "failed" ? Tr("Not available right now.") : Tr("Connecting..."));
       return;
     }
+    ImGui::PushID("casual_ptt");
     ImGui::Button(Tr("Microphone"));
-    const bool talking = ImGui::IsItemActive() || ImGui::IsKeyDown(ImGuiKey_F8);
-    if ((talking || was_talking_) && ImGui::GetTime() >= next_talk_) {
-      if (VoiceRequest("talk", talking ? ",\"held\":true" : ",\"held\":false")) was_talking_ = talking;
-      next_talk_ = ImGui::GetTime() + 0.1;
-    }
+    panel_mic_frame_ = ImGui::IsItemActive() ? ImGui::GetFrameCount() : -2;
+    ImGui::PopID();
     const auto* participants = voice_state_.Find("participants");
     if (!participants || !participants->IsArray()) return;
     for (const auto& participant : participants->AsArray()) {
@@ -216,8 +258,10 @@ class CasualRoomUi {
   unsigned state_received_ = 1, command_sent_ = 1, chat_received_ = 1, chat_sent_ = 1;
   unsigned voice_received_ = 1, voice_sent_ = 1;
   int capacity_ = 8;
+  int panel_mic_frame_ = -2;
   double next_talk_ = 0;
-  bool private_ = false, requeue_ = true, voice_enabled_ = false, was_talking_ = false;
+  VoiceSettings voice_settings_;
+  bool private_ = false, requeue_ = true, was_talking_ = false;
 };
 
 }  // namespace ssf2t::online
