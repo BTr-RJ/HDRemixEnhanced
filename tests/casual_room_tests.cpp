@@ -1,4 +1,5 @@
 #include "online/casual_room.h"
+#include "netplay/spectator_input_buffer.h"
 
 #include <array>
 #include <cstdlib>
@@ -73,11 +74,40 @@ void TestRotation() {
         "reject late join and result callbacks after close");
 }
 
+void TestSpectatorRecovery() {
+  using Buffer = ssf2t::netplay::SpectatorInputBuffer;
+  using Receive = Buffer::Receive;
+  Buffer viewer;
+  const CasualRoom::FightId fight{"room", 5};
+  const std::array<Buffer::FrameInputs, 2> inputs{{{0x0020, 0}, {0, 0x2000}}};
+  Check(viewer.Insert(fight, 100, inputs) == Receive::kOldFight, "ignore input until a starting point is loaded");
+  viewer.Begin(fight, 100);
+  Check(viewer.Insert({"room", 4}, 100, inputs) == Receive::kOldFight, "discard an earlier fight's packets");
+  Check(viewer.Insert(fight, 102, inputs) == Receive::kAccepted && !viewer.Pop(), "buffer out-of-order input without predicting");
+  Check(viewer.Insert(fight, 102, inputs) == Receive::kAccepted, "accept exact retransmissions");
+  const std::array<Buffer::FrameInputs, 2> conflict{{{0x0200, 0}, {0, 0x8000}}};
+  Check(viewer.Insert(fight, 101, conflict) == Receive::kConflict && !viewer.Pop(), "reject a conflicting batch atomically");
+  Check(viewer.Insert(fight, 100, inputs) == Receive::kAccepted, "fill the missing frames");
+  for (int i = 0; i < 2; ++i) {
+    for (const auto& frame : inputs) Check(viewer.Pop() == frame, "consume the two fighters' exact inputs in order");
+  }
+  Check(!viewer.Pop() && viewer.NextFrame() == 104, "pause when the viewer runs out of current input");
+  Check(viewer.Insert(fight, 104 + Buffer::kWindow - 1, inputs) == Receive::kNeedStartingPoint,
+        "a stalled viewer requests recovery instead of blocking the simulation");
+  viewer.Begin(fight, 800);
+  Check(!viewer.Pop() && viewer.Insert(fight, 100, inputs) == Receive::kAccepted && !viewer.Pop(),
+        "ignore old frames after recovery at a new starting point");
+  Check(viewer.Insert(fight, 800, inputs) == Receive::kAccepted && viewer.Pop() == inputs[0], "resume from the recovered frame");
+  viewer.Begin({"room", 6}, 0);
+  Check(!viewer.Pop() && viewer.Insert(fight, 0, inputs) == Receive::kOldFight, "rotation flushes the prior fight");
+}
+
 }  // namespace
 
 int main() {
   TestConcurrentJoinOrder();
   TestRotation();
+  TestSpectatorRecovery();
   CasualRoom pair("pair", "owner", 2);
   Check(pair.Join("one") == Join::kJoined && pair.Join("two") == Join::kFull, "honor a smaller room capacity");
   std::cout << "Casual room: " << checks << " checks passed\n";
