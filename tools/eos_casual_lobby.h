@@ -124,9 +124,61 @@ class EosCasualLobby {
     owner_ = nullptr;
   }
 
+  void ObserveNativeFight(const EosMenuMailbox& box, EOS_ProductUserId opponent,
+                          const std::string& session, Clock::time_point now) {
+    if (!coordinator_ || !members_.contains(opponent) || now < next_native_fight_) return;
+    next_native_fight_ = now + std::chrono::milliseconds(100);
+    std::string message;
+    for (int n = 0; n < 4 && box.Take("vdp-fight", message, native_fights_); ++n) {
+      if (message.size() != 33 || !message.starts_with(session) ||
+          message.find_first_not_of("0123456789abcdef", 17) != message.npos) continue;
+      const auto token = message.substr(17);
+      if (message[16] == '+' && native_topic_ != token &&
+          coordinator_->ObserveNativePair(tournament::ProductId(local_), tournament::ProductId(opponent))) {
+        native_topic_ = token;
+      } else if (message[16] == '-' && native_topic_ == token) {
+        coordinator_->EndNativePair();
+        native_topic_.clear();
+      }
+    }
+  }
+
+  // Carry the original Player Match VDP messages to additional seats.
+  // The bridge identifies senders by EOS, never by a guest-supplied address.
+  // Only the lobby owner relays packets. No GGPO data uses this path.
+  void PumpNativeRoutes(const EosMenuMailbox& box, Clock::time_point now, EOS_ProductUserId opponent) {
+    if ((!Native() && route_list_.empty()) || now < next_routes_) return;
+    next_routes_ = now + std::chrono::milliseconds(12);
+    std::string list;
+    if (Native() && owner_ && members_.size() > 2) {
+      list = id_ + ':';
+      for (const auto& [peer, _] : members_) {
+        if (peer != local_ && peer != opponent) list += RouteCode(peer);
+      }
+    }
+    if (list != route_list_ && box.CanSend("vdp-members", route_lists_, 4) &&
+        box.Send("vdp-members", list.empty() ? "-" : list, route_lists_)) route_list_ = list;
+    if (list.empty()) return;
+    std::string packet;
+    const auto prefix = id_ + ':';
+    for (int n = 0; n < 12 && box.TakeBytes("vdp-up", packet, route_sent_, 1200); ++n) {
+      if (!packet.starts_with(prefix)) continue;
+      const auto data = std::string_view(packet).substr(prefix.size());
+      if (data.size() <= 16 || data.size() > 1076) continue;
+      const auto to = RouteMember(data.substr(0, 12));
+      if (!to || to == local_ || to == opponent) continue;
+      if (coordinator_) Send(to, 'V', RouteCode(local_) + std::string(data.substr(12)));
+      else Send(owner_, 'V', data);
+    }
+  }
+
   void Pump(const EosMenuMailbox& mailbox, Clock::time_point now, const Duel* source = nullptr,
             std::string_view local_match = {}) {
-    if (!service_ || now < next_tick_) return;
+    if (!service_) return;
+    if (now < next_tick_) {
+      if (Native() && owner_ && members_.size() > 2 && now >= next_routes_) Receive(mailbox, now);
+      return;
+    }
     next_tick_ = now + std::chrono::milliseconds(200);
     std::string wire;
     if (!Native() && mailbox.Take("casual-command", wire, received_)) Dispatch(wire);
@@ -143,10 +195,11 @@ class EosCasualLobby {
         }
       }
       Receive(mailbox, now);
+      if (Native()) spectator_.Watch(true);
       if (const auto fight = ActiveFight()) {
         const auto match = source && source->first && source->id == fight->id ? local_match : std::string_view{};
         spectator_.Pump(mailbox, fight->id, FindMember(fight->players[0]), FindMember(fight->players[1]),
-                        Members(), match, now);
+                        Members(), Native() ? std::string_view(native_topic_) : match, now);
       } else {
         spectator_.Pump(mailbox, {}, nullptr, nullptr, {}, {}, now);
       }
@@ -340,6 +393,7 @@ class EosCasualLobby {
     StopTransport();
     id_.clear();
     native_bucket_.clear();
+    native_topic_.clear();
     room_json_ = "null";
     coordinator_.reset();
     last_serial_.clear();
@@ -457,6 +511,41 @@ class EosCasualLobby {
            socket && std::strncmp(socket->SocketName, socket_.SocketName, sizeof(socket_.SocketName)) == 0;
   }
 
+  unsigned native_fights_ = 1;
+  Clock::time_point next_native_fight_{};
+  std::string native_topic_;
+  unsigned route_lists_ = 1, route_sent_ = 1, route_received_ = 1;
+  Clock::time_point next_routes_{};
+  std::string route_list_;
+
+  static std::string RouteCode(EOS_ProductUserId user) {
+    return tournament::ProductId(user).substr(0, 12);
+  }
+
+  EOS_ProductUserId RouteMember(std::string_view code) const {
+    EOS_ProductUserId result = nullptr;
+    for (const auto& [member, _] : members_) {
+      if (RouteCode(member) != code) continue;
+      if (result) return nullptr;
+      result = member;
+    }
+    return result;
+  }
+
+  void RouteGuest(const EosMenuMailbox& box, EOS_ProductUserId from, std::string_view data) {
+    if (!Native() || members_.size() <= 2 || data.size() <= 16 || data.size() > 1076) return;
+    const auto member = RouteMember(data.substr(0, 12));
+    if (!member) return;
+    if (coordinator_ && member != local_) {
+      if (from != member) Send(member, 'V', RouteCode(from) + std::string(data.substr(12)));
+      return;
+    }
+    const auto sender = coordinator_ ? from : member;
+    if (sender == local_ || (!coordinator_ && from != owner_)) return;
+    if (box.CanSend("vdp-down", route_received_, 32))
+      box.Send("vdp-down", id_ + ':' + RouteCode(sender) + std::string(data.substr(12)), route_received_);
+  }
+
   static constexpr uint8_t kRoomChannel = 252;
 
   void Send(EOS_ProductUserId remote, char kind, std::string_view payload) const {
@@ -465,7 +554,7 @@ class EosCasualLobby {
     if (packet.size() > EOS_P2P_MAX_PACKET_SIZE) return;
     // Snapshots contain a complete view. A missing one can be replaced by
     // the next, without filling the reliable queue of a slow recipient.
-    const bool snapshot = kind == 'S' || kind == 'N';
+    const bool snapshot = kind == 'S' || kind == 'N' || kind == 'V';
     const EOS_P2P_SendPacketOptions send{EOS_P2P_SENDPACKET_API_LATEST, local_, remote, &socket_, kRoomChannel,
         uint32_t(packet.size()), packet.data(), snapshot ? EOS_FALSE : EOS_TRUE,
         snapshot ? EOS_EPacketReliability::EOS_PR_UnreliableUnordered : EOS_EPacketReliability::EOS_PR_ReliableOrdered,
@@ -497,7 +586,9 @@ class EosCasualLobby {
       if (!wire.starts_with(id_)) continue;
       const char kind = wire[id_.size()];
       const auto data = wire.substr(id_.size() + 1);
-      if (coordinator_ && kind == 'M' && DecodeLobbyChatText(data) && members_[from].Allow(now)) {
+      if (kind == 'V') {
+        RouteGuest(mailbox, from, data);
+      } else if (coordinator_ && kind == 'M' && DecodeLobbyChatText(data) && members_[from].Allow(now)) {
         BroadcastChat(mailbox, from, std::string(data));
       } else if (coordinator_ && kind == 'N' && data.size() <= 64) {
         const auto name = trg::update::json::Parse(data);

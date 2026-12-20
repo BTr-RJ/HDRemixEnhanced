@@ -1403,6 +1403,12 @@ class FightRuntime {
           REXLOG_ERROR("EOS {} result mailbox failure", channel);
       }
     }
+    if (!native_stream_.empty()) {
+      const char* dir = std::getenv("SSF2T_EOS_MENU_CONTROL");
+      if (dir && *dir) ssf2t::online::EosMenuMailbox(dir).Send(
+          "vdp-fight", ranked_lobby_ + '-' + native_stream_, native_announcements_);
+      native_stream_.clear();
+    }
     ranked_lobby_.clear();
     tournament_fight_ = false;
     casual_duel_ = false;
@@ -1470,14 +1476,25 @@ class FightRuntime {
       const auto peer = ssf2t::Online().Peer();
       const char* capture = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel &&
                             ssf2t::DeveloperControlsEnabled() ? std::getenv("SSF2T_SPECTATOR_CAPTURE") : nullptr;
-      const char* stream = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
-      const auto match = peer ? std::string_view(peer->match) : std::string_view{};
+      const bool native_room = peer && peer->host && ssf2t::Online().HostingPlayerMatchSeats();
+      const char* stream = G::kGuest == np::GuestId::kTitleUpdate023 && peer && (peer->casual_duel || native_room) && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
+      auto match = peer ? std::string_view(peer->match) : std::string_view{};
+      std::string native_topic;
+      if (stream && *stream && native_room) {
+        char text[17]{};
+        std::snprintf(text, sizeof(text), "%08x%08x", ssf2t::SessionTag(peer->match), native_announcements_);
+        native_topic = text;
+        match = native_topic;
+      }
       if (!profile || !ggpo_fight_->Start(session_->local_player(), ggpo_port,
                                           EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile, capture, stream, match)) {
         Shutdown(now_ms, "ggpo_start_failed");
         return false;
       }
       if (peer) {
+        if (!native_topic.empty() && ssf2t::online::EosMenuMailbox(stream).Send(
+                "vdp-fight", peer->match + '+' + native_topic, native_announcements_))
+          native_stream_ = native_topic;
         ranked_lobby_ = peer->match;
         tournament_fight_ = peer->tournament;
         casual_duel_ = peer->casual_duel;
@@ -1912,6 +1929,8 @@ class FightRuntime {
   bool tournament_fight_ = false;
   bool casual_duel_ = false;
   unsigned casual_duel_sequence_ = 1;
+  unsigned native_announcements_ = 1;
+  std::string native_stream_;
   std::string ranked_lobby_;
 #endif
   uint32_t generation_ = 0;
@@ -1954,7 +1973,7 @@ struct PlayerMatchViewer {
   std::optional<np::SpectatorPlayback> replay;
   std::unique_ptr<np::GuestSimulation<G>> sim;
   std::array<uint8_t, np::kInputTableStateBytes> inputs{};
-  uint64_t next_poll = 0, progress = 0;
+  uint64_t next_poll = 0, progress = 0, awaiting_until = 0;
   uint32_t previous_stage = 0, lobby_seed = 0;
   uint8_t previous_mode = 0, previous_rotation = 0;
   bool ready = false, ended = false, return_to_lobby = false;
@@ -1994,7 +2013,7 @@ struct PlayerMatchViewer {
     replay->Poll(*mailbox, blocks);
   }
 
-  void Enter(PPCContext& ctx, uint8_t* base) {
+  void Enter(PPCContext& ctx, uint8_t* base, bool already_in_game = false) {
     const uint64_t now = NetplayNowMs();
     Poll(now);
     if (playing || !target || !replay || !replay->InitialBlock() || ssf2t::Online().Peer() ||
@@ -2011,8 +2030,12 @@ struct PlayerMatchViewer {
     previous_stage = ssf2t::LoadBE32(base, G::kOnlineStage);
     base[G::kGameMode] = 3;
     ssf2t::StoreBE32(base, G::kOnlineStage, settings->stage);
-    PPCContext select = ctx;
-    __imp__tu023_sub_823EA2D0(select, base);
+    if (already_in_game) {
+      Barrier();
+    } else {
+      PPCContext select = ctx;
+      __imp__tu023_sub_823EA2D0(select, base);
+    }
     REXLOG_INFO("spectator entered Player Match fight={}", playing->number);
   }
 
@@ -2107,6 +2130,24 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   g_spectator_owns_tail = false;
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
   if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
+    if (g_player_viewer.awaiting_until) {
+      auto& viewer = g_player_viewer;
+      const bool member = ssf2t::Online().WaitingInPlayerMatch();
+      if (member) viewer.Enter(ctx, base, true);
+      if (!viewer.playing && member && NetplayNowMs() < viewer.awaiting_until) {
+        g_spectator_owns_tail = true;
+        ssf2t::StoreBE32(base, G::kPaceCounter, ssf2t::LoadBE32(base, G::kPaceCounter) + 1);
+        return;
+      }
+      viewer.awaiting_until = 0;
+      if (!viewer.playing) {
+        REXLOG_WARN("spectator left before the confirmed start arrived");
+        PPCContext close = ctx;
+        __imp__tu023_sub_823EC0A0(close, base);
+        viewer.return_to_lobby = member;
+        return;
+      }
+    }
     if (g_player_viewer.playing) {
       if (!g_player_viewer.Tick(ctx, base, calls)) calls.step(ctx, base);
       return;
@@ -2169,6 +2210,14 @@ void NetSyncStart(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
   if (G::kGuest == np::GuestId::kTitleUpdate023 && g_player_viewer.playing) {
     g_player_viewer.Barrier(); return;
+  }
+  // A spectator present before the fight already reached InGame through
+  // TU023. Its former Xbox NetSync cannot receive inputs from GGPO peers.
+  if (G::kGuest == np::GuestId::kTitleUpdate023 && base[G::kGameMode] == 3 &&
+      ssf2t::Online().WaitingInPlayerMatch()) {
+    if (!g_player_viewer.awaiting_until) g_player_viewer.awaiting_until = NetplayNowMs() + 15000;
+    REXLOG_INFO("spectator native Player Match waiting for confirmed inputs");
+    return;
   }
 #endif
   if (FightRuntime<G>::Instance().PlayerMatchFight(base)) {
@@ -2387,7 +2436,7 @@ bool PollSpectatorEntry(PPCContext& ctx, uint8_t* base, bool enter) {
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
   if (enter) {
     g_player_viewer.return_to_lobby = false;
-    g_player_viewer.Enter(ctx, base);
+    if (ssf2t::Online().WaitingInPlayerMatch()) g_player_viewer.Enter(ctx, base);
     return g_player_viewer.playing.has_value();
   }
   const bool done = g_player_viewer.return_to_lobby;

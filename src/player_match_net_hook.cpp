@@ -17,6 +17,7 @@
 #include "player_match.h"
 #include "player_match_guest.h"
 #include "player_match_net.h"
+#include "online/player_match_routes.h"
 #include "social_ui.h"
 #include "online/tournament.h"
 #include "title_update_image.h"
@@ -64,6 +65,10 @@ class MuxLink final : public ssf2t::LobbyLink {
 std::mutex g_shim_mutex;
 ssf2t::VdpShim g_shim;
 MuxLink g_link;
+ssf2t::online::PlayerMatchRoutes& ExtraRoutes() {
+  static ssf2t::online::PlayerMatchRoutes routes(std::getenv("SSF2T_EOS_MENU_CONTROL"));
+  return routes;
+}
 thread_local uint32_t g_pending_error = 0;
 uint32_t g_sent = 0;
 uint32_t g_received = 0;
@@ -115,6 +120,14 @@ struct NetHooks {
     const uint32_t out = ctx.r4.u32;
     const auto route = ssf2t::IsSyntheticAddress(address) && out ? ActiveRoute() : std::nullopt;
     if (!route || route->address != address) {
+      if (out && ssf2t::IsSyntheticAddress(address)) {
+        std::lock_guard<std::mutex> lock(g_shim_mutex);
+        if (const auto xuid = ExtraRoutes().Lookup(address)) {
+          ssf2t::WriteXnAddr(GuestPtr(base, out), *xuid);
+          ctx.r3.u64 = 0;
+          return;
+        }
+      }
       original(ctx, base);
       return;
     }
@@ -128,6 +141,13 @@ struct NetHooks {
     const bool synthetic = ssf2t::IsSyntheticAddress(address);
     const auto route = synthetic ? ActiveRoute() : std::nullopt;
     if (!route || route->address != address) {
+      if (synthetic) {
+        std::lock_guard<std::mutex> lock(g_shim_mutex);
+        if (ExtraRoutes().Lookup(address)) {
+          ctx.r3.u64 = ssf2t::kXnetConnected;
+          return;
+        }
+      }
       // A match that could not connect (neither directly nor through the relay) is lost now, not after a timeout.
       const auto failed = synthetic ? ssf2t::RouteFor(ssf2t::Online().FailedPeer()) : std::nullopt;
       if (failed && failed->address == address) {
@@ -273,7 +293,10 @@ struct NetHooks {
     bool routed = false;
     {
       std::lock_guard<std::mutex> lock(g_shim_mutex);
-      routed = g_shim.SendTo(handle, address, port, data, size, route, g_link);
+      if (route && route->address == address)
+        routed = g_shim.SendTo(handle, address, port, data, size, route, g_link);
+      else if (ssf2t::IsSyntheticAddress(address))
+        routed = ExtraRoutes().Send(address, g_shim.bound_port(handle), port, data, size);
     }
     if (ShouldLogPacket(++g_sent)) {
       REXLOG_INFO("player_match lobby packet tx n={} handle={:08X} to={}:{} bytes={} routed={} head={}",
@@ -297,6 +320,7 @@ struct NetHooks {
       const auto route = ActiveRoute();
       std::lock_guard<std::mutex> lock(g_shim_mutex);
       received = g_shim.RecvFrom(handle, route, g_link);
+      if (!received) received = ExtraRoutes().Take(g_shim.bound_port(handle));
     }
     if (!received) {
       g_pending_error = ssf2t::kWouldBlock;

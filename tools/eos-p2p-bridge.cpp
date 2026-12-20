@@ -1314,7 +1314,10 @@ class EosBridge {
       if (casual_voice_mailbox_) casual_room_.SetDisplayName(PublishedName());
       const std::string stream_match = casual_duel_ && casual_duel_->first && !lobby_id_.empty()
                                           ? GuestSessionId(lobby_id_) : std::string{};
+      if (casual_room_.Native() && lobby_owner_ && remote_)
+        casual_room_.ObserveNativeFight(mailbox, remote_, GuestSessionId(lobby_id_), casual_now);
       casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
+      casual_room_.PumpNativeRoutes(mailbox, casual_now, remote_);
       if ((!casual_room_.Id().empty() || casual_duel_) && !casual_room_.Native()) {
         if (!PumpCasualDuel(mailbox, social_mailbox, casual_now)) return false;
       }
@@ -2263,6 +2266,20 @@ class EosBridge {
       if (!name.empty() && !PublishMemberName(name)) return false;
       log_ << "menu_lobby=joined\n" << std::flush;
       menu_join_sequence_ = *sequence->AsInt64();
+      if (casual_room_.Native()) {
+        const EOS_Lobby_CopyLobbyDetailsHandleOptions copy{EOS_LOBBY_COPYLOBBYDETAILSHANDLE_API_LATEST,
+                                                          lobby_id_.c_str(), local_};
+        EOS_HLobbyDetails joined = nullptr;
+        if (EOS_Lobby_CopyLobbyDetailsHandle(lobby_, &copy, &joined) == EOS_Success && joined) {
+          const EOS_LobbyDetails_GetMemberCountOptions count{EOS_LOBBYDETAILS_GETMEMBERCOUNT_API_LATEST};
+          const auto size = EOS_LobbyDetails_GetMemberCount(joined, &count);
+          EOS_LobbyDetails_Release(joined);
+          if (size > 2) {
+            log_ << "native_player_match waiting seat members=" << size << '\n' << std::flush;
+            return reply({}, "room_member");
+          }
+        }
+      }
       return true;
     }
     if (operation == "pm.cancel" || operation == "match.leave") {

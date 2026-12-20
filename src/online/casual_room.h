@@ -125,6 +125,17 @@ class CasualRoom {
     return true;
   }
 
+  // Mirror the pair selected by TU023. Do not apply the separate
+  // coordinator's queue or winner policy to a native Player Match.
+  bool ObserveNativePair(std::string_view first, std::string_view second) {
+    if (!Open() || first == second || !IsMember(first) || !IsMember(second)) return false;
+    ResetFight();
+    fight_ = Fight{{lobby_, ++next_fight_}, {std::string(first), std::string(second)}};
+    return true;
+  }
+
+  void EndNativePair() { ResetFight(); }
+
   bool StartNext(std::string_view caller) {
     const size_t needed = incumbent_.empty() ? 2 : 1;
     if (caller != owner_ || !Open() || fight_ || queue_.size() < needed) return false;

@@ -124,6 +124,8 @@ class OnlineService {
   bool SignedIn() const;
   OnlineProfile Profile() const;
   std::optional<ActivePeer> Peer() const;
+  bool WaitingInPlayerMatch() const;
+  bool HostingPlayerMatchSeats() const;
   // The peer of the last match that ended because no connection could be made, for a while after it ended.
   std::optional<ActivePeer> FailedPeer() const;
   ServiceCapabilities Capabilities() const;
@@ -224,6 +226,7 @@ class OnlineService {
   uint32_t search_epoch_ = 0;
   double search_answered_at_ = -1e9;
   bool joining_ = false;
+  bool in_waiting_room_ = false;
   double notice_at_ = 0;
   std::vector<std::string> notices_;
 
