@@ -1,5 +1,6 @@
 #include "ping_display.h"
 
+#include <cstdlib>
 #include <string>
 
 #include <rex/cvar.h>
@@ -22,8 +23,12 @@ class PingOverlay final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
-    if (!PingVisible(REXCVAR_GET(ssf2t_online_enabled), REXCVAR_GET(ssf2t_online_ping_display))) return;
+    if (!REXCVAR_GET(ssf2t_online_enabled)) return;
     const auto [link, rtt] = Online().netplay_info();
+    // Marquee defaults to showing ping, but an untouched preference has no environment override.
+    static const bool automatic = std::getenv("SSF2T_EOS_MENU_CONTROL") && !std::getenv("SSF2T_ANDROID_PING");
+    if (!REXCVAR_GET(ssf2t_online_ping_display) &&
+        !(automatic && (link == online::NetplayLink::kConnected || link == online::NetplayLink::kFighting))) return;
     const bool counter = FrameCounterVisible(REXCVAR_GET(ssf2t_show_frame_counter), GetGuestFrameStats());
     DrawCornerText(PingText(MeasuredRtt(link, rtt)), PingSlot(counter));
   }
