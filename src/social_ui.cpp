@@ -57,6 +57,7 @@ std::atomic<bool> g_match_playing = false;
 std::atomic<uint16_t> g_menu_pad_buttons{0};
 #endif
 bool g_ptt_held = false;  // UI thread only.
+bool g_casual_ptt_held = false;
 tournament::View g_tournament;
 std::atomic_bool g_tournament_menu = false;
 std::atomic_bool g_show_tournament = false;
@@ -576,6 +577,10 @@ class FriendsList final : public SocialPanelDialog {
                                  : std::min(SocialPanelFont(io, 25.0f), 34.0f);
     if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, in_lobby_ ? 31.0f : 28.0f,
                          in_lobby_ ? PanelPlacement::kLobbyActions : PanelPlacement::kFriends, "F6", size)) {
+      if (initial_room_) {
+        casual_visible_ = g_casual_room && g_casual_room->InRoom();
+        initial_room_ = false;
+      }
       if (casual_visible_ && g_casual_room) {
         if (ImGui::SmallButton(Tr("Friends"))) casual_visible_ = false;
         g_casual_room->Draw(true);
@@ -647,6 +652,7 @@ class FriendsList final : public SocialPanelDialog {
 
  private:
   bool casual_visible_ = false;
+  bool initial_room_ = true;
   char name_[65]{};
   const bool in_lobby_;
   bool focused_ = false;
@@ -706,30 +712,6 @@ class LobbyChat final : public ModalDialog {
   char draft_[online::kLobbyChatTextBytes + 1] = {};
 };
 
-bool PickVoiceDevice(const char* label, const std::vector<online::VoiceDevice>& devices, std::string& selected) {
-  const char* preview = Tr("System default");
-  for (const auto& device : devices) {
-    if (device.id == selected) preview = device.name.c_str();
-  }
-  bool changed = false;
-  if (ImGui::BeginCombo(label, preview)) {
-    if (ImGui::Selectable(Tr("System default"), selected.empty())) {
-      selected.clear();
-      changed = true;
-    }
-    for (const auto& device : devices) {
-      ImGui::PushID(device.id.c_str());
-      if (ImGui::Selectable(device.name.c_str(), selected == device.id)) {
-        selected = device.id;
-        changed = true;
-      }
-      ImGui::PopID();
-    }
-    ImGui::EndCombo();
-  }
-  return changed;
-}
-
 class LobbyVoice final : public SocialPanelDialog {
  public:
   explicit LobbyVoice(rex::ui::ImGuiDrawer* drawer) : SocialPanelDialog(drawer, SocialPanel::kVoice) {}
@@ -758,8 +740,8 @@ class LobbyVoice final : public SocialPanelDialog {
           const std::string mute = std::string(Tr("Mute")) + ' ' + name + "##mute_voice";
           changed |= ImGui::Checkbox(mute.c_str(), &settings.muted);
           changed |= ImGui::SliderInt(Tr("Voice volume"), &settings.volume, 0, 100);
-          changed |= PickVoiceDevice(Tr("Microphone"), voice.inputs, settings.input);
-          changed |= PickVoiceDevice(Tr("Audio output"), voice.outputs, settings.output);
+          changed |= online::PickLobbyVoiceDevice(Tr("Microphone"), voice.inputs, settings.input);
+          changed |= online::PickLobbyVoiceDevice(Tr("Audio output"), voice.outputs, settings.output);
         }
         if (changed) {
           if (!settings.enabled) g_ptt_held = false;
@@ -857,6 +839,9 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
       held_ = {true, true, true};
     }
     OpenRequestedSocialPanel();
+    const bool can_transmit = !overlay_captured && g_key_window && g_key_window->HasFocus();
+    if (!can_transmit || !g_casual_room || !g_casual_room->VoiceReady()) g_casual_ptt_held = false;
+    if (g_casual_room) g_casual_room->TickVoice(g_casual_ptt_held, can_transmit);
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
@@ -994,6 +979,11 @@ class FriendsKey final : public rex::ui::WindowInputListener {
       }
       return;
     }
+    if (e.virtual_key() == rex::ui::VirtualKey::kF8 && g_casual_room && g_casual_room->InRoom()) {
+      if (IsFreshKeyPress(e.prev_state()) && g_casual_room->VoiceReady()) g_casual_ptt_held = true;
+      e.set_handled(true);
+      return;
+    }
     if (e.virtual_key() == rex::ui::VirtualKey::kF8 && g_client->VoicePreferences().enabled) {
       if (IsFreshKeyPress(e.prev_state()) && g_client->Voice().status == "ready") g_ptt_held = true;
       e.set_handled(true);
@@ -1020,6 +1010,11 @@ class FriendsKey final : public rex::ui::WindowInputListener {
   void OnKeyUp(rex::ui::KeyEvent& e) override {
     if (e.target() != window_ || e.virtual_key() != rex::ui::VirtualKey::kF8) return;
     g_ptt_held = false;
+    g_casual_ptt_held = false;
+    if (g_casual_room && g_casual_room->InRoom()) {
+      e.set_handled(true);
+      return;
+    }
     if (g_client->VoicePreferences().enabled) {
       g_client->VoiceTalk(false);
       e.set_handled(true);
