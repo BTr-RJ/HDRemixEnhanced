@@ -170,6 +170,7 @@ struct ActivePeer {
   bool host = false;
   std::string peer_name;
   bool tournament = false;
+  bool casual_duel = false;
 };
 
 // What AddFriend did with the text it was given; only kSent reaches the service.

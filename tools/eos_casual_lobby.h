@@ -14,18 +14,55 @@ namespace ssf2t::online {
 class EosCasualLobby {
  public:
   using Clock = std::chrono::steady_clock;
+  struct Duel {
+    CasualRoom::FightId id;
+    EOS_ProductUserId peer = nullptr;
+    bool first = false;
+    bool operator==(const Duel&) const = default;
+    std::string Token() const { return id.lobby + ':' + std::to_string(id.number); }
+  };
 
   void Configure(EOS_HLobby service, EOS_HP2P p2p, EOS_ProductUserId local, std::string_view bucket, bool voice) {
     service_ = service;
     p2p_ = p2p;
     local_ = local;
     bucket_ = CasualLobbyBucket(bucket);
+    fight_bucket_ = bucket_ + "-duel";
     voice_ = voice;
   }
 
   const std::string& Id() const { return id_; }
   bool Busy() const { return operation_ != Operation::kNone; }
   bool Public() const { return !id_.empty() && !private_; }
+  bool OwnsDuel(const tournament::LobbyInfo& info) const {
+    return service_ && info.bucket == fight_bucket_;
+  }
+  const std::string& FightBucket() const { return fight_bucket_; }
+
+  std::optional<Duel> AssignedDuel() const {
+    if (!owner_ || id_.empty()) return {};
+    if (coordinator_) {
+      const auto& fight = coordinator_->CurrentFight();
+      if (!fight) return {};
+      return ResolveDuel(fight->id.number, fight->players[0], fight->players[1]);
+    }
+    const auto view = trg::update::json::Parse(room_json_);
+    if (!view || !VoiceBool(*view, "authoritative")) return {};
+    const auto* number = view->Find("fight");
+    const auto fight = number ? number->AsInt64().value_or(0) : 0;
+    const auto* fighters = view->Find("fighters");
+    if (fight <= 0 || !fighters || !fighters->IsArray()) return {};
+    const auto& players = fighters->AsArray();
+    if (players.size() != 2 || !players[0].IsString() || !players[1].IsString()) return {};
+    return ResolveDuel(uint64_t(fight), players[0].AsString(), players[1].AsString());
+  }
+
+  bool ReportLocal(const Duel& duel, unsigned outcome) {
+    if (outcome > 3 || AssignedDuel() != duel) return false;
+    if (coordinator_) Record(local_, duel.id.number, outcome);
+    else Send(owner_, 'R', std::to_string(duel.id.number) + ':' + std::to_string(outcome));
+    return true;
+  }
   bool IsRoom(const tournament::LobbyInfo& info) const {
     return service_ && !info.id.empty() && info.bucket == bucket_ && info.owner && info.owner != local_ &&
            info.seats >= 2 && info.seats <= int(CasualRoom::kMaxMembers);
@@ -106,6 +143,17 @@ class EosCasualLobby {
   using Permission = EOS_ELobbyPermissionLevel;
   using Attributes = EOS_ELobbyAttributeVisibility;
   enum class Operation { kNone, kHost, kJoin, kFind, kLeave };
+
+  std::optional<Duel> ResolveDuel(uint64_t number, std::string_view a, std::string_view b) const {
+    const auto self = tournament::ProductId(local_);
+    if (a.empty() || b.empty() || a == b || (a != self && b != self)) return {};
+    const bool first = a == self;
+    const auto peer_id = first ? b : a;
+    for (const auto& [member, _] : members_) {
+      if (tournament::ProductId(member) == peer_id) return Duel{{id_, number}, member, first};
+    }
+    return {};
+  }
 
   void Dispatch(const std::string& wire) {
     if (Busy()) return;
@@ -538,7 +586,7 @@ class EosCasualLobby {
   std::map<EOS_ProductUserId, LobbyChatRate> members_;
   std::map<EOS_ProductUserId, std::string> names_;
   std::optional<CasualRoom> coordinator_;
-  std::string id_, bucket_, status_ = "idle", room_json_ = "null", rooms_json_ = "[]", last_view_;
+  std::string id_, bucket_, fight_bucket_, status_ = "idle", room_json_ = "null", rooms_json_ = "[]", last_view_;
   std::string desired_seat_, published_seat_, pending_id_, pending_seat_;
   std::string sent_room_;
   std::string local_name_;

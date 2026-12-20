@@ -222,6 +222,7 @@ bool ReadMatch(const json::Value& v, MatchInfo& out) {
   out.match = StringOf(v.Find("match"));
   out.relay_token = RelayTokenOf(v.Find("relay_token"));
   out.tournament = BoolOf(v.Find("tournament"), false);
+  out.casual_duel = BoolOf(v.Find("casual_duel"), false);
   out.session = StringOf(v.Find("session"));
   out.role = StringOf(v.Find("role"));
   out.guest = StringOf(v.Find("guest"));

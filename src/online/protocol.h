@@ -85,6 +85,7 @@ struct MatchInfo {
   uint32_t relay_token = 0;  // nonzero: the service relays this match's frames, if it ever has to
   std::optional<MatchSecrets> secret;  // the room's secret characters; empty from a service that does not say
   bool tournament = false;
+  bool casual_duel = false;
 };
 
 // What the service says it can do, in its hello answer; an older service says nothing, which reads as all false.
@@ -100,6 +101,7 @@ struct ServiceCapabilities {
   bool public_lobby = false;       // the service has the public Lobby (lobby.publish, lobby.list)
   bool bug_reports = false;        // the service takes problem reports (incident.file, incident.status, incident.read)
   bool tournament = false;
+  bool casual_duel = false;
 };
 
 // What the service says of one report its owner holds a receipt for.
