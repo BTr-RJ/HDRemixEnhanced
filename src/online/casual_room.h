@@ -46,6 +46,8 @@ class CasualRoom {
   }
 
   bool Open() const { return !members_.empty(); }
+  const std::string& LobbyId() const { return lobby_; }
+  const std::string& Owner() const { return owner_; }
   size_t Count() const { return members_.size(); }
   size_t Capacity() const { return capacity_; }
   const std::vector<std::string>& Queue() const { return queue_; }
