@@ -109,34 +109,27 @@ bool PatchMultiplayer(std::string& s) {
   return ok && EraseAnimEvent(s, "Highlight_PositionAnim_L4");
 }
 
-// EOS matches always have two public slots. The agreed launcher roster replaces the original Akuma setting.
+// Only the old Classic Akuma switch is superseded by roster negotiation.
+// Keep TU023's own grids, value callbacks, help text and focus order.
 bool PatchCreateMatch(std::string& s) {
-  constexpr const char* kSlotTexts[] = {"PrivateSlots_hilight",    "PrivateSlotsvalue_hilight",
-                                        "PrivateSlots",            "PrivateSlotsvalue",
-                                        "NumberofPlayers_hilight", "NumberofPlayersvalue_hilight",
-                                        "NumberofPlayers",         "NumberofPlayersvalue",
-                                        "ClassicAkuma_hilight",    "classicakumavalue_hilight",
-                                        "ClassicAkuma",            "classicakumavalue"};
-  bool ok = Erase(s, "row", "classicakuma_values") && EraseAnimEvent(s, "Highlight_CreateMatch_L5");
-  for (const char* row : {"numprivateslots_values", "numplayers_values"}) {
-    ok = ok && Erase(s, "row", row) && Erase(s, "UIGrid", row);
+  if (!Erase(s, "row", "classicakuma_values") || !EraseAnimEvent(s, "Highlight_CreateMatch_L5")) return false;
+  for (const char* name : {"ClassicAkuma_hilight", "classicakumavalue_hilight", "ClassicAkuma", "classicakumavalue"})
+    if (!Hide(s, "UIText", name)) return false;
+  struct Row { const char* label; const char* value; int x; int y; };
+  constexpr Row rows[] = {{"Handicap", "handicapvalue", -100, 590}, {"PrivateSlots", "PrivateSlotsvalue", -80, 640},
+                          {"NumberofPlayers", "NumberofPlayersvalue", -60, 690}, {"VoiceChat", "VoiceChatvalue", -40, 740}};
+  const auto pos = [](int x, int y) { return "<pos>" + std::to_string(x) + " " + std::to_string(y) + " "; };
+  int line = 5;
+  for (const auto& [label, value, x, y] : rows) {
+    for (const char* suffix : {"", "_hilight"}) {
+      if (!Move(s, "UIText", std::string(label) + suffix, pos(x, y), pos(x - 20, y - 50)) ||
+          !Move(s, "UIText", std::string(value) + suffix, pos(x + 600, y + 5), pos(x + 580, y - 45))) return false;
+    }
+    const auto anim = [](int n) { return "<anim>Highlight_CreateMatch_L" + std::to_string(n) + "</anim>"; };
+    if (!ReplaceOnce(s, anim(line + 1), anim(line))) return false;
+    ++line;
   }
-  for (const char* name : kSlotTexts) ok = ok && Hide(s, "UIText", name);
-  for (const char* name : {"Handicap_hilight", "Handicap"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>-100 590 ", "<pos>-120 540 ");
-  }
-  for (const char* name : {"handicapvalue_hilight", "handicapvalue"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>500 595 ", "<pos>480 545 ");
-  }
-  for (const char* name : {"VoiceChat_hilight", "VoiceChat"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>-40 740 ", "<pos>-100 590 ");
-  }
-  for (const char* name : {"VoiceChatvalue_hilight", "VoiceChatvalue"}) {
-    ok = ok && Move(s, "UIText", name, "<pos>560 745 ", "<pos>500 595 ");
-  }
-  return ok && EraseAnimEvent(s, "Highlight_CreateMatch_L7") && EraseAnimEvent(s, "Highlight_CreateMatch_L8") &&
-         ReplaceOnce(s, "<anim>Highlight_CreateMatch_L6</anim>", "<anim>Highlight_CreateMatch_L5</anim>") &&
-         ReplaceOnce(s, "<anim>Highlight_CreateMatch_L9</anim>", "<anim>Highlight_CreateMatch_L6</anim>");
+  return true;
 }
 
 bool PatchCustomMatch(std::string& s) {
@@ -544,7 +537,7 @@ HelpTextPatch PatchHelpText(uint8_t* table, bool tournament) {
     patch.multiplayer = RemoveHelpRow(entry, 3);
   }
   if (uint8_t* entry = HelpEntry(table, kCreatePlayerMatchScreen); entry && LoadBE32(entry, 4) == 9) {
-    patch.create_match = RemoveHelpRow(entry, 7) && RemoveHelpRow(entry, 6) && RemoveHelpRow(entry, 4);
+    patch.create_match = RemoveHelpRow(entry, 4);
   }
   if (uint8_t* entry = HelpEntry(table, "CustomPlayerMatch"); entry && LoadBE32(entry, 4) == 7)
     RemoveHelpRow(entry, 3);

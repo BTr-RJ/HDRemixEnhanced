@@ -48,7 +48,7 @@ inline constexpr uint32_t kNoConnectionErrorCode = 3;
 inline constexpr char kOnlineUnavailableTitle[] = "ONLINE UNAVAILABLE";
 inline constexpr char kOnlineUnavailableMessage[] = "Unable to connect to the online service.";
 
-// Online Match is one against one; the lobby sizes above two (Quarter Match) are not offered.
+// Number of combatants in a duel, independent of Player Match capacity.
 inline constexpr uint32_t kPlayerMatchSlots = 2;
 
 // The game's create-match settings block, ten big-endian words.

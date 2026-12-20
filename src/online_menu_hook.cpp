@@ -214,7 +214,7 @@ struct OnlineMenuHooks {
       g_multiplayer_patched = patch->multiplayer;
       LogMultiplayerItems(G::kName);
       REXLOG_INFO("online_match menu items find=1 custom=1 create=1 guest={}", G::kName);
-      REXLOG_INFO("create_player_match players control removed={} guest={}", patch->create_match,
+      REXLOG_INFO("create_player_match roster option removed={} guest={}", patch->create_match,
                   G::kName);
       REXLOG_INFO("leaderboards menu ladder select={} select_in_game={} guest={}", patch->leaderboard_select,
                   patch->leaderboard_select_in_game, G::kName);

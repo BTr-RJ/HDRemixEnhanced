@@ -1,5 +1,5 @@
 // Online Match menu tests: the UIScreenSet edits (Multiplayer with Local Match, Ranked Match and Player Match, Create
-// Player Match without private slots or the lobby size, one Ranked ladder in Leaderboard Select), the help-line table, the
+// Player Match with native private slots and capacity, one Ranked ladder in Leaderboard Select), the help-line table, the
 // ranked zone of the multiplayer flow, the stats results the Leaderboard screen reads, and the hook wiring for both images.
 // Pure logic and source reads, no window or game files.
 // Run: ssf2t_online_menu_tests
@@ -473,29 +473,24 @@ void TestCreateMatchHasNoLobbySize() {
   }
   const std::string screen = ScreenOf(patch->xml, "CreatePlayerMatch");
   const std::vector<std::string> rows = GridRows(screen);
-  CHECK(rows.size() == 6);
-  CHECK(!rows.empty() && rows.back() == "voicechat_values");
-  // Two players in two public slots: no control for private slots or the lobby size remains.
-  CHECK(!Has(screen, "numplayers_values") && !Has(screen, "numprivateslots_values"));
-  CHECK(Count(screen, "<UIGrid>") == 2);
+  CHECK(rows.size() == 8);
+  CHECK(rows.size() == 8 && rows[5] == "numprivateslots_values" && rows[6] == "numplayers_values" &&
+        rows.back() == "voicechat_values");
+  CHECK(Count(screen, "<UIGrid>") == 4);
   CHECK(std::find(rows.begin(), rows.end(), "classicakuma_values") == rows.end());
   CHECK(Has(screen, "<anim>Highlight_CreateMatch_L5</anim>\n\t\t\t\t\t\t<event>activateHandicap</event>"));
   // The update script still writes those values, so their texts are hidden rather than removed.
-  for (const char* name : {"PrivateSlots_hilight", "PrivateSlotsvalue_hilight", "PrivateSlots", "PrivateSlotsvalue",
-                           "NumberofPlayers_hilight", "NumberofPlayersvalue_hilight", "NumberofPlayers",
-                           "NumberofPlayersvalue", "ClassicAkuma_hilight", "classicakumavalue_hilight", "ClassicAkuma",
+  for (const char* name : {"ClassicAkuma_hilight", "classicakumavalue_hilight", "ClassicAkuma",
                            "classicakumavalue"}) {
     const std::string text = ElementOf(screen, "UIText", name);
     CHECK(Has(text, "</descName>\n\t\t\t\t\t\t<visible>false</visible>\n"));
   }
   CHECK(Has(ElementOf(screen, "UIText", "Handicap"), "<pos>-120 540 14</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat"), "<pos>-100 590 14</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat_hilight"), "<pos>-100 590 11</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue"), "<pos>500 595 14</pos>"));
-  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue_hilight"), "<pos>500 595 11</pos>"));
-  CHECK(Has(screen, "<anim>Highlight_CreateMatch_L6</anim>\n\t\t\t\t\t\t<event>activateVoiceChat</event>"));
-  CHECK(!Has(screen, "Highlight_CreateMatch_L7") && !Has(screen, "Highlight_CreateMatch_L8") && !Has(screen, "Highlight_CreateMatch_L9"));
-  CHECK(!Has(screen, "<event>activatePrivateSlots</event>\n\t\t\t\t\t</animEvent>"));
+  CHECK(Has(ElementOf(screen, "UIText", "PrivateSlots"), "<pos>-100 590 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "NumberofPlayers"), "<pos>-80 640 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChat"), "<pos>-60 690 14</pos>"));
+  CHECK(Has(ElementOf(screen, "UIText", "VoiceChatvalue_hilight"), "<pos>540 695 11</pos>"));
+  CHECK(Has(screen, "Highlight_CreateMatch_L8") && !Has(screen, "Highlight_CreateMatch_L9"));
 }
 
 void TestPatchIsAllOrNothingPerScreen() {
@@ -652,7 +647,7 @@ void TestHelpLinesFollowTheRows() {
   CHECK((HelpLines(table, 12) == std::vector<uint32_t>{0xC0, 0xC1, 0xC2}));
   CHECK((HelpLines(table, 13) == std::vector<uint32_t>{0xD0, 0xD1, 0xD2, 0xD3}));
   CHECK(LoadBE32(table.data() + 9 * kHelpTextEntryBytes, 12 + 4 * 3) == 0);
-  CHECK((HelpLines(table, 5) == std::vector<uint32_t>{0x50, 0x51, 0x52, 0x53, 0x55, 0x58}));
+  CHECK((HelpLines(table, 5) == std::vector<uint32_t>{0x50, 0x51, 0x52, 0x53, 0x55, 0x56, 0x57, 0x58}));
   CHECK((HelpLines(table, 10) == std::vector<uint32_t>{0xA0, 0xA1, 0xA2, 0xA3}));
   CHECK((HelpLines(table, 0) == std::vector<uint32_t>{0x11, 0x12}));
   // The one board keeps the help line of its own row (the all-time one); the Main Menu keeps all its lines.
@@ -703,11 +698,12 @@ void TestGateHookUsesTheProvenConvention() {
   CHECK(!Has(hook, "NotAvailable") && !Has(hook, "82442210") && !Has(hook, "82442940"));
   CHECK(Has(hook, "REX_HOOK_RAW(base013_sub_823EAEE8) { Base::SetError("));
   CHECK(Has(hook, "REX_HOOK_RAW(tu023_sub_823EB5D8) { Update::SetError("));
-  // Create Player Match is held at two players on every path.
-  CHECK(Count(hook, "ForcePlayerMatchSlots<G>(base);") == 3);
+  // Native TU023 capacity is kept unless the session is a tournament duel.
+  CHECK(Has(hook, "G::kCreateMatchSettings + ssf2t::kCreateMatchTournamentOffset)) return;"));
+  CHECK(Count(hook, "ApplyDuelSlotLimit<G>(base);") == 3);
   const size_t lobby = hook.find("static void CreateLobby(");
   CHECK(lobby != std::string::npos &&
-        hook.find("ForcePlayerMatchSlots<G>(base);", lobby) < hook.find("original(ctx, base);", lobby));
+        hook.find("ApplyDuelSlotLimit<G>(base);", lobby) < hook.find("original(ctx, base);", lobby));
   CHECK(Has(hook, "StoreBE32(base, private_at, 0);"));
   CHECK(Has(hook, "REX_HOOK_RAW(base013_sub_823BD588) { Base::CreateLobby(") &&
         Has(hook, "REX_HOOK_RAW(tu023_sub_823BD540) { Update::CreateLobby("));

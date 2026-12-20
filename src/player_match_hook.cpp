@@ -131,7 +131,12 @@ void ShowPopup(PPCContext& ctx, uint8_t* base, PPCFunc* set_error, uint32_t titl
 }
 
 template <typename G>
-void ForcePlayerMatchSlots(uint8_t* base) {
+void ApplyDuelSlotLimit(uint8_t* base) {
+  // TU023 Player Match implements 2..6, default 6, and already adjusts
+  // private slots after a size change. Preserve dedicated tournament duels.
+  if constexpr (std::string_view(G::kName) == "tu023") {
+    if (!LoadBE32(base, G::kCreateMatchSettings + ssf2t::kCreateMatchTournamentOffset)) return;
+  }
   const uint32_t players_at = G::kCreateMatchSettings + ssf2t::kCreateMatchPlayersOffset;
   const uint32_t private_at = G::kCreateMatchSettings + ssf2t::kCreateMatchPrivateSlotsOffset;
   const uint32_t players = LoadBE32(base, players_at);
@@ -562,18 +567,16 @@ struct PlayerMatchHooks {
 
   static void CreateMatchDefaults(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     original(ctx, base);
-    ForcePlayerMatchSlots<G>(base);
+    ApplyDuelSlotLimit<G>(base);
   }
 
-  // The lobby-size row is removed from the screen; this only keeps any other path at one against one.
   static void CreateMatchNumPlayers(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     original(ctx, base);
-    ForcePlayerMatchSlots<G>(base);
+    ApplyDuelSlotLimit<G>(base);
   }
 
-  // Whatever path filled the settings, the lobby is created with two public slots.
   static void CreateLobby(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
-    ForcePlayerMatchSlots<G>(base);
+    ApplyDuelSlotLimit<G>(base);
     original(ctx, base);
   }
 
