@@ -253,7 +253,8 @@ class EosCasualLobby {
       if (const auto fight = ActiveFight()) {
         const auto match = source && source->first && source->id == fight->id ? local_match : std::string_view{};
         spectator_.Pump(mailbox, fight->id, FindMember(fight->players[0]), FindMember(fight->players[1]),
-                        Members(), Native() ? std::string_view(native_topic_) : match, now);
+                        Members(), Native() ? std::string_view(native_topic_) : match, now,
+                        Native() ? owner_ : nullptr, Native() ? &socket_ : nullptr);
       } else {
         spectator_.Pump(mailbox, {}, nullptr, nullptr, {}, {}, now);
       }
