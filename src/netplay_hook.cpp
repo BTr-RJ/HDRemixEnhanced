@@ -13,6 +13,8 @@
 #include <thread>
 #include <vector>
 
+#include "netplay/spectator_replay.h"
+
 #ifdef SSF2T_GGPO_SYNCTEST
 #include <ggponet.h>
 #endif
@@ -667,6 +669,69 @@ bool RunLoopbackFight(np::Simulation& sim, const std::filesystem::path& path, in
 }
 #endif
 
+bool RunSpectatorReplayProbe(np::Simulation& sim, const std::filesystem::path& path) {
+  const char* replay_path = std::getenv("SSF2T_SPECTATOR_REPLAY");
+  const char* capture_dir = std::getenv("SSF2T_SPECTATOR_CAPTURE");
+  if (!replay_path && !capture_dir) return false;
+  std::vector<uint8_t> state;
+  const auto checksum = [&]() -> std::optional<uint32_t> {
+    if (!sim.Save(state)) return {};
+    const uint64_t hash = np::Fnv1a64(state.data(), state.size());
+    return uint32_t(hash ^ (hash >> 32));
+  };
+  const auto start = checksum();
+  if (!start) {
+    REXLOG_ERROR("spectator probe could not checksum its locally initialized match");
+    return true;
+  }
+  if (replay_path) {
+    std::ifstream file(replay_path, std::ios::binary);
+    const auto tape = np::SpectatorReplay::Read(file);
+    if (!tape) {
+      REXLOG_ERROR("spectator probe rejected the replay format");
+      return true;
+    }
+    if (start != tape->ChecksumAt(0)) {
+      REXLOG_ERROR("spectator probe frame=0 mismatch local={:08X} source={:08X}", *start, tape->ChecksumAt(0));
+      return true;
+    }
+    for (uint32_t frame = 0; frame < tape->Frames(); ++frame) {
+      const auto pair = tape->At(frame);
+      const np::InputWord inputs[np::kPlayers] = {pair[0], pair[1]};
+      if (!sim.Advance(inputs, true)) {
+        REXLOG_ERROR("spectator probe could not advance frame={}", frame);
+        return true;
+      }
+      const uint32_t reached = frame + 1;
+      if (reached % np::SpectatorReplay::kInterval == 0 && checksum() != tape->ChecksumAt(reached)) {
+        REXLOG_ERROR("spectator probe checksum mismatch frame={}", reached);
+        return true;
+      }
+    }
+    REXLOG_INFO("spectator probe replayed frames={} checksum_intervals={}",
+                tape->Frames(), tape->Frames() / np::SpectatorReplay::kInterval);
+    return true;
+  }
+  np::SpectatorReplay tape;
+  tape.ConfirmChecksum(0, *start);
+  for (uint32_t frame = 0; frame < kPhase1bFrames; ++frame) {
+    np::InputWord inputs[np::kPlayers]{};
+    Phase1bInputs(frame + 1, inputs);
+    if (!sim.Advance(inputs, false)) return true;
+    tape.Record(frame, {inputs[0], inputs[1]});
+    const uint32_t reached = frame + 1;
+    if (reached % np::SpectatorReplay::kInterval != 0) continue;
+    const auto sum = checksum();
+    if (!sum) return true;
+    tape.ConfirmChecksum(reached, *sum);
+  }
+  std::ofstream file(path / "local-confirmed.hdrp", std::ios::binary);
+  if (tape.Write(file)) REXLOG_INFO("spectator probe recorded frames={} checksum_intervals={}",
+                                   tape.Frames(), tape.Frames() / np::SpectatorReplay::kInterval);
+  else REXLOG_ERROR("spectator probe could not save the replay");
+  return true;
+}
+
 template <typename G>
 bool RunPhase1b(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   namespace ch = ssf2t::character;
@@ -697,6 +762,9 @@ bool RunPhase1b(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
 
   const std::filesystem::path path(Phase1bDirectory());
   GuestSimulation<G> sim(ctx, base, calls, np::FrameKind::kRollbackFrame);
+  if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
+    if (RunSpectatorReplayProbe(sim, path)) return true;
+  }
 #ifdef SSF2T_GGPO_SYNCTEST
   const int player = REXCVAR_GET(ssf2t_ggpo_loopback_player);
   if (player != 0) {
@@ -1338,12 +1406,15 @@ class FightRuntime {
     if (ggpo_port) {
       ggpo_fight_ = std::make_unique<np::GgpoLive>(*live_sim_, base);
       const np::NetProfile* profile = np::NetProfileByDelay(session_->negotiated_input_delay());
+      const auto peer = ssf2t::Online().Peer();
+      const char* capture = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel &&
+                            ssf2t::DeveloperControlsEnabled() ? std::getenv("SSF2T_SPECTATOR_CAPTURE") : nullptr;
       if (!profile || !ggpo_fight_->Start(session_->local_player(), ggpo_port,
-                                          EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile)) {
+                                          EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile, capture)) {
         Shutdown(now_ms, "ggpo_start_failed");
         return false;
       }
-      if (const auto peer = ssf2t::Online().Peer()) {
+      if (peer) {
         ranked_lobby_ = peer->match;
         tournament_fight_ = peer->tournament;
         casual_duel_ = peer->casual_duel;
