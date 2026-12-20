@@ -37,6 +37,10 @@ void TestRequestsAreWellFormed() {
   CHECK(EncodePlayerMatchHost(5, {{"rounds", 2}, {"timer", 1}}) ==
         "{\"op\":\"pm.host\",\"seq\":5,\"slots\":2,\"rules\":{\"rounds\":2,\"timer\":1}}");
   CHECK(EncodePlayerMatchHost(6, {}) == "{\"op\":\"pm.host\",\"seq\":6,\"slots\":2,\"rules\":{}}");
+  CHECK(EncodePlayerMatchHost(6, {}, {}, {4, 2}) ==
+        "{\"op\":\"pm.host\",\"seq\":6,\"slots\":4,\"private_slots\":2,\"rules\":{}}");
+  CHECK(EncodePlayerMatchHost(6, {}, {}, {7, 0}).empty());
+  CHECK(EncodePlayerMatchHost(6, {}, {}, {4, 4}).empty());
   CHECK(EncodePlayerMatchJoin(7, "00112233445566aa") == "{\"op\":\"pm.join\",\"seq\":7,\"session\":\"00112233445566aa\"}");
   CHECK(EncodePlayerMatchSearch(1) == "{\"op\":\"pm.search\",\"seq\":1}");
   CHECK(EncodePlayerMatchCancel(1) == "{\"op\":\"pm.cancel\",\"seq\":1}");

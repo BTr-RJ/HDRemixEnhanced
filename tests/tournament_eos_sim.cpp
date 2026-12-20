@@ -52,6 +52,8 @@ struct EOS_LobbyModificationHandle {
   EOS_ProductUserId member;
   Attributes lobby;
   Attributes player;
+  uint32_t limit = 0;
+  EOS_ELobbyPermissionLevel permission = EOS_LPL_INVITEONLY;
 };
 
 EOS_EResult EOS_CALL EOS_ProductUserId_ToString(EOS_ProductUserId user, char* out, int32_t* len) {
@@ -185,9 +187,26 @@ EOS_EResult EOS_CALL EOS_LobbyModification_AddMemberAttribute(EOS_HLobbyModifica
   return EOS_Success;
 }
 
+EOS_EResult EOS_CALL EOS_LobbyModification_SetPermissionLevel(
+    EOS_HLobbyModification h, const EOS_LobbyModification_SetPermissionLevelOptions* o) {
+  h->permission = o->PermissionLevel;
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbyModification_SetMaxMembers(
+    EOS_HLobbyModification h, const EOS_LobbyModification_SetMaxMembersOptions* o) {
+  h->limit = o->MaxMembers;
+  return EOS_Success;
+}
+
 void EOS_CALL EOS_Lobby_UpdateLobby(EOS_HLobby service, const EOS_Lobby_UpdateLobbyOptions* o, void* ctx,
                                    EOS_Lobby_OnUpdateLobbyCallback callback) {
   service->work.emplace_back([=, changes = *o->LobbyModificationHandle] {
+    if (changes.limit) {
+      CHECK(changes.member == service->owner && changes.limit >= service->members.size());
+      service->permission = changes.permission;
+      service->capacity = changes.limit;
+    }
     CHECK(changes.lobby.empty() || changes.member == service->owner);
     for (const auto& [key, value] : changes.lobby) service->attrs[key] = value;
     for (const auto& [key, value] : changes.player) service->members.at(changes.member)[key] = value;
@@ -370,8 +389,8 @@ void SimulateCasual() {
   using namespace ssf2t::online;
   EOS_LobbyHandle sdk;
   sdk.bucket = CasualLobbyBucket("mock");
-  sdk.capacity = 8;
-  std::array<EOS_ProductUserIdDetails, 9> ids;
+  sdk.capacity = 6;
+  std::array<EOS_ProductUserIdDetails, 7> ids;
   for (size_t i = 0; i < ids.size(); ++i) ids[i].text = std::string(31, '0') + char('0' + i);
   sdk.owner = &ids.front();
   EOS_Lobby_LocalRTCOptions muted{};
@@ -379,21 +398,21 @@ void SimulateCasual() {
   muted.bLocalAudioDeviceInputStartsMuted = EOS_TRUE;
   const auto private_room = MakeCasualLobbyOptions(sdk.owner, sdk.bucket.c_str(), 9, true, &muted);
   const auto public_room = MakeCasualLobbyOptions(sdk.owner, sdk.bucket.c_str(), 4, false, nullptr);
-  CHECK(private_room.MaxLobbyMembers == 8 && private_room.PermissionLevel == EOS_LPL_INVITEONLY);
+  CHECK(private_room.MaxLobbyMembers == 6 && private_room.PermissionLevel == EOS_LPL_INVITEONLY);
   CHECK(private_room.bEnableRTCRoom && private_room.bDisableHostMigration && private_room.bAllowInvites);
   CHECK(private_room.RTCRoomJoinActionType == EOS_ELobbyRTCRoomJoinActionType::EOS_LRRJAT_ManualJoin);
   CHECK(public_room.MaxLobbyMembers == 4 && public_room.PermissionLevel == EOS_LPL_PUBLICADVERTISED);
   CHECK(!public_room.bEnableRTCRoom && !public_room.LocalRTCOptions);
 
   CasualRoom room(sdk.id, ids[0].text, sdk.capacity);
-  for (size_t i = 0; i < 8; ++i) sdk.members[&ids[i]] = {};
+  for (size_t i = 0; i < 6; ++i) sdk.members[&ids[i]] = {};
   EOS_LobbyDetailsHandle details{sdk};
   CHECK(!ReadCasualMembers(&details, room, "other-version"));
-  CHECK(ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 8);
+  CHECK(ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 6);
   CHECK(room.Queue().empty());
-  details.copy.members[&ids[8]] = {};
-  CHECK(!ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 8);
-  details.copy.members.erase(&ids[8]);
+  details.copy.members[&ids[6]] = {};
+  CHECK(!ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 6);
+  details.copy.members.erase(&ids[6]);
 
   std::array<uint64_t, 3> last{};
   details.copy.members[&ids[0]]["casual_seat_v1"] = "1:queue";
@@ -410,9 +429,9 @@ void SimulateCasual() {
   CHECK(room.Queue() == std::vector<std::string>({ids[2].text, ids[1].text}));
   CHECK(room.StartNext(ids[0].text));
   details.copy.members.erase(&ids[2]);
-  details.copy.members[&ids[8]] = {};
+  details.copy.members[&ids[6]] = {};
   CHECK(ReadCasualMembers(&details, room, sdk.bucket));
-  CHECK(!room.CurrentFight() && room.Open() && room.IsMember(ids[8].text));
+  CHECK(!room.CurrentFight() && room.Open() && room.IsMember(ids[6].text));
   CHECK(!ApplyCasualSeatRequest(&details, room, &ids[2], last[2]));
   details.copy.owner = &ids[3];
   CHECK(!ReadCasualMembers(&details, room, sdk.bucket));
@@ -423,10 +442,10 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   using ssf2t::online::EosMenuMailbox;
   EOS_LobbyHandle lobby;
   EOS_P2PHandle p2p;
-  std::array<EOS_ProductUserIdDetails, 9> ids;
-  std::array<EosCasualLobby, 9> bridges;
-  std::array<unsigned, 9> command{}, state{}, chat{}, chat_command{};
-  std::array<std::string, 9> view;
+  std::array<EOS_ProductUserIdDetails, 7> ids;
+  std::array<EosCasualLobby, 7> bridges;
+  std::array<unsigned, 7> command{}, state{}, chat{}, chat_command{};
+  std::array<std::string, 7> view;
   std::string match;
   std::optional<EosCasualLobby::Duel> stream_duel;
   std::vector<EosMenuMailbox> mailboxes;
@@ -458,7 +477,7 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     CHECK(mailboxes[i].Send("casual-command", text, command[i]));
   };
 
-  request(0, R"({"op":"host","capacity":8,"private":true})");
+  request(0, R"({"op":"host","capacity":6,"private":true})");
   tick();
   CHECK(bridges[0].Id() == lobby.id && lobby.permission == EOS_LPL_INVITEONLY);
   request(1, R"({"op":"search"})");
@@ -467,18 +486,33 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   request(0, R"({"op":"leave","id":"simulation"})");
   tick(6);
   CHECK(bridges[0].Id().empty() && lobby.members.empty());
+  lobby.id = "mixed";
+  CHECK(!bridges[0].HostPlayerMatch({7, 0}));
+  CHECK(!bridges[0].HostPlayerMatch({4, 4}));
+  CHECK(bridges[0].HostPlayerMatch({4, 2}));
+  tick(6);
+  CHECK(lobby.permission == EOS_LPL_PUBLICADVERTISED && lobby.capacity == 2);
+  lobby.members[&ids[1]] = {};
+  tick(8);
+  CHECK(lobby.permission == EOS_LPL_INVITEONLY && lobby.capacity == 4);
+  lobby.members.erase(&ids[1]);
+  tick(8);
+  CHECK(lobby.permission == EOS_LPL_PUBLICADVERTISED && lobby.capacity == 2);
+  bridges[0].Leave();
+  tick(6);
+  CHECK(bridges[0].Id().empty() && lobby.members.empty());
   lobby.id = "test-public";
 
-  request(0, R"({"op":"host","capacity":8,"private":false})");
+  request(0, R"({"op":"host","capacity":6,"private":false})");
   tick();
   for (size_t i = 1; i < bridges.size(); ++i) request(i, R"({"op":"search"})");
   tick();
-  CHECK(view[8].find("test-public") != std::string::npos);
+  CHECK(view[6].find("test-public") != std::string::npos);
   for (size_t i = 1; i < bridges.size(); ++i) request(i, R"({"op":"join","id":"test-public"})");
   tick(6);
-  CHECK(lobby.members.size() == 8 && bridges[8].Id().empty());
+  CHECK(lobby.members.size() == 6 && bridges[6].Id().empty());
   CHECK(view[1].find(R"("authoritative":true)") != std::string::npos);
-  CHECK(view[1].find(ids[7].text) != std::string::npos);
+  CHECK(view[1].find(ids[5].text) != std::string::npos);
   CHECK(lobby.attrs.empty());  // No identities, seat assignment or queue in search attributes.
 
   request(1, R"({"op":"queue","id":"test-public"})");
@@ -487,21 +521,21 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   tick();
   request(0, R"({"op":"assign","id":"test-public"})");
   tick();
-  CHECK(view[7].find(R"("fight":1)") != std::string::npos);
+  CHECK(view[5].find(R"("fight":1)") != std::string::npos);
   const auto first = bridges[1].AssignedDuel();
   const auto second = bridges[2].AssignedDuel();
   CHECK(first && first->first && first->peer == &ids[2] && first->Token() == "test-public:1");
   CHECK(second && !second->first && second->peer == &ids[1] && second->id == first->id);
-  CHECK(!bridges[0].AssignedDuel() && !bridges[7].AssignedDuel() && !bridges[8].AssignedDuel());
-  CHECK(!bridges[7].ReportLocal(*first, 2));
-  CHECK(mailboxes[7].Send("casual-chat-send", R"({"id":"test-public","text":"Spectator message"})", chat_command[7]));
+  CHECK(!bridges[0].AssignedDuel() && !bridges[5].AssignedDuel() && !bridges[6].AssignedDuel());
+  CHECK(!bridges[5].ReportLocal(*first, 2));
+  CHECK(mailboxes[5].Send("casual-chat-send", R"({"id":"test-public","text":"Spectator message"})", chat_command[5]));
   tick();
   std::string line;
-  for (size_t i = 0; i < 8; ++i) {
+  for (size_t i = 0; i < 6; ++i) {
     CHECK(mailboxes[i].Take("casual-chat", line, chat[i]));
-    CHECK(line.find("Spectator message") != std::string::npos && line.find(ids[7].text) != std::string::npos);
+    CHECK(line.find("Spectator message") != std::string::npos && line.find(ids[5].text) != std::string::npos);
   }
-  CHECK(!mailboxes[8].Take("casual-chat", line, chat[8]));
+  CHECK(!mailboxes[6].Take("casual-chat", line, chat[6]));
   {
     using ssf2t::netplay::SpectatorBlock;
     using ssf2t::netplay::SpectatorStream;
@@ -512,7 +546,7 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
       for (size_t i = 0; i < count; ++i) {
         SpectatorBlock block;
         block.first = (sent - 1) * SpectatorStream::kInterval;
-        if (!block.first) block.start = std::string(504, char(0x8f));
+        if (!block.first) block.start = std::string(507, char(0x8f));
         block.start_checksum = sent - 1;
         block.end_checksum = sent;
         block.inputs[0] = {0x1234, 0};
@@ -523,14 +557,14 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     tick(3);    // fighters have already published confirmed frames when the observers opt in.
     p2p.replay_drops = 3;
     p2p.reorder_replay = true;
-    for (size_t index : {0u, 2u, 3u, 4u, 5u, 6u, 7u})
+    for (size_t index : {0u, 2u, 3u, 4u, 5u})
       request(index, R"({"op":"spectate","id":"test-public"})");
     tick(14);
     unsigned target_seq = 1;
     CHECK(!mailboxes[2].Take("spectator-target", line, target_seq));
     CHECK(mailboxes[3].Take("spectator-target", line, target_seq) && line == lobby.id + ":1");
     const size_t room_bytes = lobby.id.size() + 1;
-    std::array<unsigned, 9> received{};
+    std::array<unsigned, 7> received{};
     received.fill(1);
     const auto drain = [&](size_t index, uint64_t epoch, size_t count, uint32_t initial) {
       for (size_t i = 0; i < count; ++i) {
@@ -539,34 +573,34 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
         CHECK(line.starts_with(lobby.id) && line[lobby.id.size()] == '\0');
         const auto packet = SpectatorStream::Decode(std::string_view(line).substr(room_bytes));
         CHECK(packet && packet->block && packet->fight == epoch);
-        CHECK(packet->block->start == (packet->first ? std::string{} : std::string(504, char(0x8f))));
+        CHECK(packet->block->start == (packet->first ? std::string{} : std::string(507, char(0x8f))));
         CHECK(packet->first == (initial + i) * SpectatorStream::kInterval &&
               packet->block->inputs[0][0] == 0x1234);
       }
     };
-    for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 6, 0);
+    for (size_t viewer : {0u, 3u, 4u}) drain(viewer, 1, 6, 0);
     CHECK(!mailboxes[2].TakeBytes("spectator-receive", line, received[2], room_bytes + SpectatorStream::kMaxPacket));
     publish(14);
     tick(16);
-    for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 14, 6);
-    drain(7, 1, 16, 0);  // its stalled mailbox never held back anybody else
+    for (size_t viewer : {0u, 3u, 4u}) drain(viewer, 1, 14, 6);
+    drain(5, 1, 16, 0);  // its stalled mailbox never held back anybody else
     tick(6);
-    drain(7, 1, 4, 16);
+    drain(5, 1, 4, 16);
     request(3, R"({"op":"queue","id":"test-public"})");
     tick();
-    request(7, R"({"op":"result","id":"test-public","fight":1,"outcome":2})");
+    request(5, R"({"op":"result","id":"test-public","fight":1,"outcome":2})");
     CHECK(bridges[1].ReportLocal(*first, 1));
     tick();
-    CHECK(view[7].find(R"("fight":1)") != std::string::npos);
+    CHECK(view[5].find(R"("fight":1)") != std::string::npos);
     CHECK(bridges[2].ReportLocal(*second, 1));
     tick(5);
-    CHECK(view[7].find(R"("fight":2)") != std::string::npos);
+    CHECK(view[5].find(R"("fight":2)") != std::string::npos);
     match = "0000000000000002";
     stream_duel = bridges[1].AssignedDuel();
     sent = 1;
     publish(3);
     tick(10);
-    drain(7, 2, 3, 0);
+    drain(5, 2, 3, 0);
     CHECK(!mailboxes[3].TakeBytes("spectator-receive", line, received[3], room_bytes + SpectatorStream::kMaxPacket));
     CHECK(bridges[3].AssignedDuel() && bridges[3].AssignedDuel()->id.number == 2);
     CHECK(!bridges[1].ReportLocal(*first, 2));
@@ -575,7 +609,7 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   request(1, R"({"op":"leave","id":"test-public"})");
   tick(6);
   CHECK(bridges[0].Id() == lobby.id && bridges[1].Id().empty());
-  CHECK(view[7].find(R"("fight":1)") == std::string::npos);
+  CHECK(view[5].find(R"("fight":1)") == std::string::npos);
   request(0, R"({"op":"leave","id":"test-public"})");
   tick(6);
   for (auto& bridge : bridges) CHECK(bridge.Id().empty());
@@ -587,7 +621,7 @@ int main(int argc, char** argv) {
   SimulateCasual();
   if (std::string_view(argv[1]) == "--casual") {
     SimulateCasualBridge(std::filesystem::temp_directory_path() / ("hdremix-casual-" + std::to_string(stamp)));
-    std::cout << "EOS simulation: private and public Casual, eight seats, queue assignment and chat passed\n";
+    std::cout << "EOS simulation: private and public Casual, six seats, mixed reservations, queue assignment and chat passed\n";
     return 0;
   }
   const auto directory = std::filesystem::path(argv[1]) / std::to_string(stamp);

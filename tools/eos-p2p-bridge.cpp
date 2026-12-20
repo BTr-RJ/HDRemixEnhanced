@@ -1243,7 +1243,7 @@ class EosBridge {
       StartOverlay();
 #endif
       voice_.Start(platform_, lobby_, local_, log_);
-      if (menu_guest_ == "tu023" && Env("SSF2T_EOS_CASUAL_ROOM_TEST") == "1") {
+      if (menu_guest_ == "tu023") {
         casual_room_voice_.Start(platform_, lobby_, local_, log_);
         casual_room_.Configure(lobby_, p2p_, local_, casual_bucket_, casual_room_voice_.Available());
         std::error_code voice_directory;
@@ -1315,7 +1315,7 @@ class EosBridge {
       const std::string stream_match = casual_duel_ && casual_duel_->first && !lobby_id_.empty()
                                           ? GuestSessionId(lobby_id_) : std::string{};
       casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
-      if (!casual_room_.Id().empty() || casual_duel_) {
+      if ((!casual_room_.Id().empty() || casual_duel_) && !casual_room_.Native()) {
         if (!PumpCasualDuel(mailbox, social_mailbox, casual_now)) return false;
       }
       if (casual_voice_mailbox_ && casual_now >= casual_voice_poll_) {
@@ -1798,8 +1798,8 @@ class EosBridge {
   // higher one whatever the ping (the tier travels in the advertisement), and by ping inside a tier.
   int64_t RatingTier(int64_t elo) const { return elo < 0 ? 1000 : std::abs(elo - ranked_elo_) / 150; }
 
-  static int64_t LobbyElo(EOS_HLobbyDetails details) {
-    const EOS_LobbyDetails_CopyAttributeByKeyOptions options{EOS_LOBBYDETAILS_COPYATTRIBUTEBYKEY_API_LATEST, "elo"};
+  static int64_t LobbyElo(EOS_HLobbyDetails details, const char* key = "elo") {
+    const EOS_LobbyDetails_CopyAttributeByKeyOptions options{EOS_LOBBYDETAILS_COPYATTRIBUTEBYKEY_API_LATEST, key};
     EOS_Lobby_Attribute* attribute = nullptr;
     int64_t elo = -1;
     if (EOS_LobbyDetails_CopyAttributeByKey(details, &options, &attribute) == EOS_Success && attribute) {
@@ -1807,6 +1807,18 @@ class EosBridge {
       EOS_Lobby_Attribute_Release(attribute);
     }
     return elo;
+  }
+
+  using Seats = ssf2t::online::PlayerMatchSlots;
+  static Seats ReadSeats(EOS_HLobbyDetails details) {
+    const int64_t bits = LobbyElo(details, "tu023_slots");
+    if (bits == -1) return {};
+    if (bits < 0 || bits > 0xffff) return {0, 0};
+    return {uint32_t(bits >> 8), uint32_t(bits & 255)};
+  }
+  bool NativeCasual() const {
+    return open_ && casual_ && !menu_ranked_ && !menu_tournament_ && !tournament_pair_ &&
+           !casual_duel_ && menu_guest_ == "tu023";
   }
 
   bool MenuEvent(ssf2t::online::EosMenuMailbox& mailbox, const std::string& event) {
@@ -1832,11 +1844,16 @@ class EosBridge {
       EOS_Lobby_Attribute_Release(attribute);
     }
     if (qos.find_first_not_of("0123456789abcdef") != std::string::npos) qos.clear();
+    auto seats = NativeCasual() ? ReadSeats(details) : Seats{};
+    if (!seats.Valid()) seats = {};
+    uint32_t occupied = 1;
     std::string player = "EOS-P1", name = "EOS P1";
     if (open_) {
       const EOS_LobbyDetails_CopyInfoOptions copy_info{EOS_LOBBYDETAILS_COPYINFO_API_LATEST};
       EOS_LobbyDetails_Info* info = nullptr;
       if (EOS_LobbyDetails_CopyInfo(details, &copy_info, &info) == EOS_Success && info) {
+        if (info->MaxMembers > info->AvailableSlots && info->MaxMembers <= seats.total)
+          occupied = info->MaxMembers - info->AvailableSlots;
         player = name = PlayerCode(info->LobbyOwnerUserId, "EOS-P1");
         EOS_LobbyDetails_Info_Release(info);
       }
@@ -1849,7 +1866,9 @@ class EosBridge {
       }
     }
     return "{\"session\":\"" + session + "\",\"player\":\"" + player + "\",\"name\":" + ssf2t::online::social_wire::Quote(name) + ","
-           "\"guest\":\"" + menu_guest_ + "\",\"build\":3,\"slots\":2,\"platform\":\"Windows\",\"version\":\"" +
+           "\"guest\":\"" + menu_guest_ + "\",\"build\":3,\"slots\":" + std::to_string(seats.total) +
+           ",\"rules\":{\"private_slots\":" + std::to_string(seats.reserved) +
+           ",\"occupied\":" + std::to_string(occupied) + "},\"platform\":\"Windows\",\"version\":\"" +
            MenuCasualFilters()[0] + "\",\"qos\":\"" + qos + "\"" +
            (ping >= 0 ? ",\"ping\":" + std::to_string(ping) : std::string()) +
            (menu_ranked_ && LobbyElo(details) >= 0 ? ",\"elo\":" + std::to_string(LobbyElo(details)) : std::string()) +
@@ -2094,7 +2113,17 @@ class EosBridge {
           }
         } else {
           if (menu_ranked_ && !RankedRating()) return false;
-          const bool hosted = casual_ ? AdvertiseCasual(EOS_LPL_PUBLICADVERTISED, menu_ranked_ ? kRankedFilters : MenuCasualFilters())
+          Seats seats;
+          if (NativeCasual()) {
+            const auto* total = request->Find("slots");
+            const auto* reserved = request->Find("private_slots");
+            const auto size = total ? total->AsInt64().value_or(0) : 2;
+            const auto hidden = reserved ? reserved->AsInt64().value_or(-1) : 0;
+            if (size < 2 || size > Seats::kMaximum || hidden < 0 || hidden >= size)
+              return reply({}, "invalid_slots");
+            seats = {uint32_t(size), uint32_t(hidden)};
+          }
+          const bool hosted = casual_ ? AdvertiseCasual(EOS_LPL_PUBLICADVERTISED, menu_ranked_ ? kRankedFilters : MenuCasualFilters(), seats)
                                       : CreateLobby(EOS_LPL_INVITEONLY, casual_bucket_.c_str());
           if (!hosted) return false;
         }
@@ -2647,11 +2676,11 @@ class EosBridge {
     return open_ && epic_account_ && !menu_ranked_ && social_privacy_ == social::Privacy::kFull;
   }
 
-  bool CreateLobby(EOS_ELobbyPermissionLevel permission, const char* bucket) {
+  bool CreateLobby(EOS_ELobbyPermissionLevel permission, const char* bucket, uint32_t limit = 2) {
     EOS_Lobby_CreateLobbyOptions create{};
     create.ApiVersion = EOS_LOBBY_CREATELOBBY_API_LATEST;
     create.LocalUserId = local_;
-    create.MaxLobbyMembers = 2;
+    create.MaxLobbyMembers = limit;
     create.PermissionLevel = permission;
     create.bAllowInvites = (permission == EOS_LPL_INVITEONLY || (open_ && !menu_ranked_)) ? EOS_TRUE : EOS_FALSE;
     create.bDisableHostMigration = EOS_TRUE;
@@ -2707,6 +2736,11 @@ class EosBridge {
 
   bool JoinLobby(EOS_HLobbyDetails details, const char* operation, bool overlay = false) {
     const bool menu_join = open_ && menu_started_;
+    const Seats seats = menu_join && NativeCasual() ? ReadSeats(details) : Seats{};
+    if (!seats.Valid()) {
+      EOS_LobbyDetails_Release(details);
+      return false;
+    }
     std::string expected_lobby;
     if (menu_join && !PrepareMenuJoin(details, expected_lobby)) {
       EOS_LobbyDetails_Release(details);
@@ -2730,6 +2764,8 @@ class EosBridge {
       // The selected room already passed its search, invite, or Tournament check.
       // EOS may return the same lobby after a guest leaves and its owner keeps it.
       if (lobby_id_ == expected_lobby) {
+        if ((seats.total > 2 || seats.reserved) &&
+            !casual_room_.AttachPlayerMatch(lobby_id_, casual_bucket_, seats, false)) return false;
         if (lobby_id_ == previous_lobby_) log_ << "menu_lobby=rejoined\n" << std::flush;
         return true;
       }
@@ -2745,7 +2781,17 @@ class EosBridge {
     return (!lobby_id_.empty() && lobby_id_ != previous_lobby_) || Fail("expected a new EOS lobby");
   }
 
-  bool AdvertiseCasual(EOS_ELobbyPermissionLevel permission, const CasualFilters& filters) {
+  bool AdvertiseCasual(EOS_ELobbyPermissionLevel permission, const CasualFilters& filters, Seats seats = {}) {
+    if (NativeCasual() && (seats.total != 2 || seats.reserved)) {
+      const auto access = seats.InviteOnly(1) ? EOS_LPL_INVITEONLY : permission;
+      if (!CreateLobby(access, casual_bucket_.c_str(), seats.MemberLimit(1))) return false;
+      if (!SetLobbyAttributes({{kCasualKeys[0], filters[0]}, {kCasualKeys[1], filters[1]}, {kCasualKeys[2], filters[2]}},
+                              "tu023_slots", (seats.total << 8) | seats.reserved)) return false;
+      if (!casual_room_.AttachPlayerMatch(lobby_id_, casual_bucket_, seats, true)) return false;
+      log_ << "native_player_match capacity=" << seats.total << " reserved=" << seats.reserved
+           << " public_limit=" << seats.PublicCapacity() << '\n' << std::flush;
+      return true;
+    }
     if (menu_ranked_) {
       return CreateLobby(permission, casual_bucket_.c_str()) &&
           SetLobbyAttributes({{kCasualKeys[0], filters[0]}, {kCasualKeys[1], filters[1]},
@@ -3137,11 +3183,13 @@ class EosBridge {
     if (result != EOS_Success || !info) return false;
     // Only the closed test flow requires a newly created lobby each time.
     const bool allow_previous = open_ && menu_started_;
+    const auto seats = NativeCasual() ? ReadSeats(details) : Seats{};
     const bool expected = info->LobbyId && (allow_previous || info->LobbyId != previous_lobby_) && info->BucketId &&
                           info->BucketId == casual_bucket_ &&
                           (open_ ? info->LobbyOwnerUserId != local_ : info->LobbyOwnerUserId == invite_peer_) &&
-                          info->PermissionLevel == EOS_LPL_PUBLICADVERTISED && info->MaxMembers == 2 &&
-                          info->AvailableSlots == 1;
+                          info->PermissionLevel == EOS_LPL_PUBLICADVERTISED && seats.Valid() &&
+                          info->MaxMembers == seats.PublicCapacity() && info->AvailableSlots > 0 &&
+                          info->AvailableSlots < info->MaxMembers;
     EOS_LobbyDetails_Info_Release(info);
     if (!expected) return false;
     for (size_t i = 0; i < filters.size(); ++i) {
@@ -3170,6 +3218,8 @@ class EosBridge {
     if (members != 2) {
       EOS_LobbyDetails_Release(details);
       if (members < 2) retiring_peer_ = nullptr;
+      // Room membership is not a GGPO player list.
+      if (casual_room_.Native() && members <= Seats::kMaximum) return false;
       return members > 2 && Fail("unexpected EOS lobby member count");
     }
     EOS_LobbyDetails_GetMemberByIndexOptions member{EOS_LOBBYDETAILS_GETMEMBERBYINDEX_API_LATEST, 0};
@@ -3184,7 +3234,9 @@ class EosBridge {
     const auto permission = casual_ && !tournament_pair_ && !casual_duel_ ? EOS_LPL_PUBLICADVERTISED : EOS_LPL_INVITEONLY;
     const bool owner_ok = lobby_owner_ ? info->LobbyOwnerUserId == local_
                           : open_ ? info->LobbyOwnerUserId != local_ : info->LobbyOwnerUserId == invite_peer_;
-    const bool expected = owner_ok && info->PermissionLevel == permission && info->MaxMembers == 2;
+    const bool expected = owner_ok && (casual_room_.Native()
+        ? info->MaxMembers >= 2 && info->MaxMembers <= Seats::kMaximum
+        : info->PermissionLevel == permission && info->MaxMembers == 2);
     EOS_LobbyDetails_Info_Release(info);
     const auto other = first == local_ ? second : second == local_ ? first : nullptr;
     if (other && other == retiring_peer_) return false;
@@ -3243,6 +3295,7 @@ class EosBridge {
     // NotFound on leave: the owner closed first and destroyed the lobby, so there is nothing left to leave.
     if (lobby_result_ != EOS_Success && !((ranked_ui_ || casual_duel_ || !lobby_owner_) && lobby_result_ == EOS_NotFound))
       return Fail(step, lobby_result_);
+    casual_room_.DetachPlayerMatch();
     previous_lobby_.swap(lobby_id_);
     lobby_id_.clear();
     retiring_peer_ = nullptr;

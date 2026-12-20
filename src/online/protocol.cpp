@@ -240,13 +240,15 @@ std::string EncodeSecretUpdate(int seq, const SecretCapabilities& secret) {
   return Envelope("secret.update", seq, ",\"secret\":" + SecretJson(secret.Normalized()));
 }
 
-std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex) {
+std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex, PlayerMatchSlots slots) {
+  if (!slots.Valid()) return {};
   std::string object = "{";
   for (size_t i = 0; i < rules.size(); ++i) {
     object += (i ? "," : "") + Quote(rules[i].first) + ":" + std::to_string(rules[i].second);
   }
   const std::string qos = qos_hex.empty() ? std::string() : ",\"qos\":" + Quote(qos_hex);
-  return Envelope("pm.host", seq, ",\"slots\":2,\"rules\":" + object + "}" + qos);
+  const std::string reserved = slots.reserved ? ",\"private_slots\":" + std::to_string(slots.reserved) : "";
+  return Envelope("pm.host", seq, ",\"slots\":" + std::to_string(slots.total) + reserved + ",\"rules\":" + object + "}" + qos);
 }
 
 std::string EncodePlayerMatchCancel(int seq) { return Envelope("pm.cancel", seq); }

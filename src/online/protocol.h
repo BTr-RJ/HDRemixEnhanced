@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "online/secret_characters.h"
+#include "online/player_match_slots.h"
 
 namespace trg::update::json {
 class Value;
@@ -119,7 +120,7 @@ struct HelloFields {
 std::string EncodeHello(int seq, const HelloFields& hello);
 // The same capabilities again after the player changed an option while signed in.
 std::string EncodeSecretUpdate(int seq, const SecretCapabilities& secret);
-std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex = {});
+std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex = {}, PlayerMatchSlots slots = {});
 std::string EncodePlayerMatchCancel(int seq);
 std::string EncodePlayerMatchSearch(int seq);
 std::string EncodePlayerMatchJoin(int seq, const std::string& session);

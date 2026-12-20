@@ -335,6 +335,17 @@ void TestSearchResultsLayout() {
   std::vector<uint8_t> tiny(4, 0xCC);
   CHECK(WriteSearchResults(tiny.data(), kAddress, 4, 1, ads) == 0);
   CHECK(tiny[0] == 0xCC);
+  auto room = ads.front();
+  room.slots = 4;
+  for (int n = 1; n <= 4; ++n) {
+    room.rules = {{"private_slots", 2}, {"occupied", n}};
+    CHECK(WriteSearchResults(one.data(), kAddress, uint32_t(one.size()), 1, {room}) == 1);
+    const auto* slots = one.data() + kSearchHeaderBytes + kSessionInfoBytes;
+    CHECK(LoadBE32(slots, 0) == uint32_t(std::max(2 - n, 0)));
+    CHECK(LoadBE32(slots, 4) == uint32_t(std::min(4 - n, 2)));
+    CHECK(LoadBE32(slots, 8) == uint32_t(std::min(n, 2)));
+    CHECK(LoadBE32(slots, 12) == uint32_t(std::max(n - 2, 0)));
+  }
   std::vector<uint8_t> none(kSearchHeaderBytes, 0xCC);
   CHECK(WriteSearchResults(none.data(), kAddress, kSearchHeaderBytes, 4, {}) == 0);
   CHECK(LoadBE32(none.data(), 0) == 0 && LoadBE32(none.data(), 4) == 0);

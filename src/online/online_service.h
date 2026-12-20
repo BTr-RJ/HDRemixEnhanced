@@ -97,7 +97,7 @@ class OnlineService {
   void Update(double now);
 
   // Advertises this player's Player Match until cancelled or joined.
-  void HostPlayerMatch(const PlayerMatchRules& rules);
+  void HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSlots slots = {});
   void CancelPlayerMatch();
   // The game's QoS listen data for its hosted Player Match; QoS probes of other players return it.
   void SetPlayerMatchQos(const std::vector<uint8_t>& data);
@@ -213,6 +213,7 @@ class OnlineService {
   uint32_t invite_generation_ = 0;
   std::string friend_code_;  // this player's code on the service
   std::optional<PlayerMatchRules> hosting_;
+  PlayerMatchSlots hosting_slots_;
   std::string hosting_session_;
   std::string hosting_qos_;
   double next_host_refresh_ = 0;

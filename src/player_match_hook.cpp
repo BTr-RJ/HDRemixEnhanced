@@ -593,7 +593,10 @@ struct PlayerMatchHooks {
     if (!live) return;
     if (flags & ssf2t::kSessionCreateHost) {
       const ssf2t::CreateMatchSettings settings = ssf2t::ReadCreateMatchSettings(base + G::kCreateMatchSettings);
-      ssf2t::Online().HostPlayerMatch(ssf2t::PlayerMatchRulesFrom(settings));
+      ssf2t::online::PlayerMatchSlots slots;
+      if (std::string_view(G::kName) == "tu023" && !settings.tournament)
+        slots = {settings.players, settings.private_slots};
+      ssf2t::Online().HostPlayerMatch(ssf2t::PlayerMatchRulesFrom(settings), slots);
       return;
     }
     if (join_session.empty()) return;
