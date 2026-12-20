@@ -365,9 +365,8 @@ struct NetHooks {
 
   static void GetIsReady(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const int32_t slot = ctx.r3.s32;
-    if (slot == 67 && std::string_view(G::kName) == "tu023") {
-      ssf2t::PollSpectatorEntry(ctx, base);
-      ctx.r3.u64 = 0;
+    if ((slot == 67 || slot == 68) && std::string_view(G::kName) == "tu023") {
+      ctx.r3.u64 = ssf2t::PollSpectatorEntry(ctx, base, slot == 67);
       return;
     }
     if (std::string_view(G::kName) == "tu023" && slot >= ssf2t::tournament::kOpenFightSettings &&

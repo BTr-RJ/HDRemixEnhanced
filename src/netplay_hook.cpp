@@ -2360,9 +2360,12 @@ bool TakePlayerMatchLobby(netplay::LobbyDatagram& out) {
   return g_lobby && g_lobby->TakeLobby(out);
 }
 
-void PollSpectatorEntry(PPCContext& ctx, uint8_t* base) {
+bool PollSpectatorEntry(PPCContext& ctx, uint8_t* base, bool enter) {
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
-  g_player_viewer.Enter(ctx, base);
+  if (enter) g_player_viewer.Enter(ctx, base);
+  return g_player_viewer.playing.has_value() == enter;
+#else
+  return false;
 #endif
 }
 
