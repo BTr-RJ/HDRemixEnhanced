@@ -1132,7 +1132,7 @@ class EosBridge {
     pending_owner_request_ = false;
   }
 
-  bool ConnectPeer(bool initiate, const std::string& marker) {
+  bool ConnectPeer(bool initiate, const std::string& marker, bool background = false) {
     if (open_ && !menu_started_) initiate = true;
     if (!ListenForPeer()) return false;
     const EOS_P2P_AddNotifyPeerConnectionEstablishedOptions established{
@@ -1147,10 +1147,21 @@ class EosBridge {
       if (!Accept()) return false;
       log_ << (initiate ? "connection=initiated\n" : "connection=accepted_pending\n") << std::flush;
     }
+    if (background) return true;
     return Wait("EOS P2P connection timeout", [&] { return route_ != EOS_NCT_NoConnection; });
   }
 
+  bool RestoreRotationPolicy() {
+    if (!rotation_relay_) return true;
+    if (!ConfigureRoute("auto")) return false;
+    rotation_relay_ = false;
+    return true;
+  }
+
   bool ClosePeer() {
+    rotation_waiting_ = false;
+    rotation_drain_ = false;
+    if (!RestoreRotationPolicy()) return false;
     StopListeningForPeer();
     if (established_ != EOS_INVALID_NOTIFICATIONID) EOS_P2P_RemoveNotifyPeerConnectionEstablished(p2p_, established_);
     established_ = EOS_INVALID_NOTIFICATIONID;
@@ -1314,7 +1325,7 @@ class EosBridge {
       if (casual_voice_mailbox_) casual_room_.SetDisplayName(PublishedName());
       const std::string stream_match = casual_duel_ && casual_duel_->first && !lobby_id_.empty()
                                           ? GuestSessionId(lobby_id_) : std::string{};
-      if (casual_room_.Native() && remote_)
+      if (casual_room_.Native() && remote_ && !rotation_waiting_)
         casual_room_.ObserveNativeFight(mailbox, remote_, GuestSessionId(lobby_id_), casual_now);
       casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
       if (const auto pair = casual_room_.TakeNativePair(mailbox, casual_now)) {
@@ -1340,7 +1351,41 @@ class EosBridge {
           }
         }
       }
-      casual_room_.PumpNativeRoutes(mailbox, casual_now, remote_);
+      if (rotation_waiting_) {
+        if (rotation_confirmed_ && route_ != EOS_NCT_NoConnection) {
+          log_ << "native_player_match rotation verified\n" << std::flush;
+          rotation_waiting_ = false;
+          if (!RestoreRotationPolicy() || !AnnounceMenuPeer(mailbox, bridge_port, true)) return false;
+        } else if (casual_now >= rotation_until_) {
+          log_ << "native_player_match rotation connection timeout\n" << std::flush;
+          if (!ClosePeer()) return false;
+        } else if (rotation_drain_) {
+          if (casual_now >= rotation_probe_) {
+            rotation_drain_ = false;
+            if (!ConfigureRoute("relay")) return false;
+            rotation_relay_ = true;
+            if (!ConnectPeer(true, {}, true)) return false;
+          }
+        } else if (rotation_auto_ && !rotation_relay_ && casual_now >= rotation_fallback_) {
+          // The SDK can report a direct connection to one side only. Drop just
+          // this pair's socket and let EOS drain it before opening a relay.
+          const auto peer = remote_;
+          if (!ClosePeer()) return false;
+          remote_ = peer;
+          rotation_waiting_ = rotation_drain_ = true;
+          rotation_confirmed_ = false;
+          rotation_token_ = NowUs();
+          rotation_probe_ = casual_now + 250ms;
+          SetMenuSocket(GuestSessionId(lobby_id_), true);
+          log_ << "native_player_match rotation retry relay\n" << std::flush;
+        } else if (casual_now >= rotation_probe_) {
+          // An establishment notification on one machine alone is not proof that
+          // both ends have switched. Keep the owner's VDP route until a round trip.
+          SendPing(remote_, socket_id_, 3, rotation_token_, true);
+          rotation_probe_ = casual_now + 250ms;
+        }
+      }
+      casual_room_.PumpNativeRoutes(mailbox, casual_now, rotation_waiting_ ? nullptr : remote_);
       if ((!casual_room_.Id().empty() || casual_duel_) && !casual_room_.Native()) {
         if (!PumpCasualDuel(mailbox, social_mailbox, casual_now)) return false;
       }
@@ -1376,8 +1421,8 @@ class EosBridge {
                                              ",\"code\":\"tournament_connection_failed\"}")) return false;
         }
       }
-      if (!PumpSecret(mailbox)) return false;
-      if (remote_ && (!Forward() || !Forward(menu_ggpo_udp_, menu_ggpo_port_, kMenuGgpoChannel,
+      if (!rotation_waiting_ && !PumpSecret(mailbox)) return false;
+      if (remote_ && !rotation_waiting_ && (!Forward() || !Forward(menu_ggpo_udp_, menu_ggpo_port_, kMenuGgpoChannel,
                                               menu_ggpo_sent_, menu_ggpo_received_))) return false;
       ServePings();
       PingPeer();
@@ -2667,8 +2712,8 @@ class EosBridge {
     return ad;
   }
 
-  void SetMenuSocket(std::string_view match) {
-    const std::string socket_name = "SF2MENU" + std::string(match);
+  void SetMenuSocket(std::string_view match, bool retry = false) {
+    const std::string socket_name = (retry ? "SF2RTRY" : "SF2MENU") + std::string(match);
     std::memset(socket_id_.SocketName, 0, sizeof(socket_id_.SocketName));
     std::memcpy(socket_id_.SocketName, socket_name.data(), socket_name.size());
   }
@@ -2693,7 +2738,27 @@ class EosBridge {
     playing_first_ = rotation.value_or(lobby_owner_);
     const auto match = GuestSessionId(lobby_id_);
     SetMenuSocket(match);
+    if (rotation && open_) {
+      // The native room expires participants long before EOS gives up on NAT traversal.
+      // Keep forwarding its VDP traffic through the owner until the new route is ready.
+      if (!ConnectPeer(true, match + "-listening", true)) return false;
+      rotation_waiting_ = true;
+      rotation_confirmed_ = false;
+      rotation_token_ = NowUs();
+      const auto policy = Env("SSF2T_EOS_ROUTE");
+      rotation_auto_ = policy.empty() || policy == "auto";
+      const auto now = std::chrono::steady_clock::now();
+      rotation_fallback_ = now + 4s;
+      rotation_until_ = now + 30s;
+      rotation_probe_ = {};
+      return true;
+    }
     if (!ConnectPeer(rotation.has_value() || playing_first_, match + "-listening")) return false;
+    return AnnounceMenuPeer(mailbox, bridge_port, rotation.has_value());
+  }
+
+  bool AnnounceMenuPeer(ssf2t::online::EosMenuMailbox& mailbox, uint16_t bridge_port, bool rotation) {
+    const auto match = GuestSessionId(lobby_id_);
     const auto expected_route = Env("SSF2T_EOS_ROUTE");
     if (!expected_route.empty() && expected_route != "auto" &&
         route_ != (expected_route == "relay" ? EOS_NCT_RelayedConnection : EOS_NCT_DirectConnection))
@@ -2703,7 +2768,7 @@ class EosBridge {
     const std::string other_id = PlayerCode(remote_, playing_first_ ? "EOS-P2" : "EOS-P1");
     const std::string other_name = open_ ? PeerDisplayName(other_id) : other_id;
     log_ << "menu_lobby_members=2\n" << std::flush;
-    const std::string envelope = (playing_first_ || rotation.has_value()) ? "{\"ev\":\"match.created\"" :
+    const std::string envelope = (playing_first_ || rotation) ? "{\"ev\":\"match.created\"" :
         "{\"re\":" + std::to_string(menu_join_sequence_) + ",\"code\":\"ok\"";
     const std::string assignment = envelope + ",\"match\":\"" + match + "\",\"session\":\"" + match +
         "\",\"role\":\"" + role + "\",\"guest\":\"" + menu_guest_ + "\",\"build\":3" +
@@ -3060,6 +3125,14 @@ class EosBridge {
       std::memcpy(&stamp, data.data() + 4, sizeof(stamp));
       const bool probe = std::strncmp(socket.SocketName, kProbeSocket, sizeof(socket.SocketName)) == 0;
       const bool match = remote_ && Matches(from, &socket);
+      if (match && data[1] == 3 && route_ != EOS_NCT_NoConnection && casual_room_.Native()) {
+        SendPing(from, socket, 4, stamp, false);
+        continue;
+      }
+      if (match && data[1] == 4 && rotation_waiting_ && stamp == rotation_token_) {
+        rotation_confirmed_ = true;
+        continue;
+      }
       if (data[1] == 1) {
         if (match || (probe && lobby_owner_ && !lobby_id_.empty())) SendPing(from, socket, 2, stamp, false);
         continue;
@@ -3572,6 +3645,11 @@ class EosBridge {
   int tournament_game_number_ = 0;
   unsigned tournament_results_ = 1;
   bool peer_gone_ = false;
+  bool rotation_waiting_ = false, rotation_confirmed_ = false;
+  uint32_t rotation_token_ = 0;
+  bool rotation_relay_ = false, rotation_drain_ = false, rotation_auto_ = false;
+  std::chrono::steady_clock::time_point rotation_until_{}, rotation_probe_{}, rotation_fallback_{};
+
   uint32_t sent_ = 0, received_ = 0;
 };
 
