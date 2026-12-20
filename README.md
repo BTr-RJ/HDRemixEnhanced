@@ -19,7 +19,7 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.60 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.60.0).
+**v0.60.1 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.60.1).
 
 ## How to play
 
