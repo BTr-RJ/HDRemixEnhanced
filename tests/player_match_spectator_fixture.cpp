@@ -1,0 +1,60 @@
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <filesystem>
+#include <cstring>
+#include "netplay/player_match_start.h"
+#include "netplay/spectator_stream.h"
+#include "netplay/determinism.h"
+
+using namespace ssf2t::netplay;
+
+std::vector<uint8_t> Read(const std::filesystem::path& path) {
+  std::ifstream in(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+
+uint32_t Fold(const std::vector<uint8_t>& v) {
+  const auto h = Fnv1a64(v.data(), v.size());
+  return uint32_t(h ^ (h >> 32));
+}
+
+// Optional private fixture. No snapshots or game data are part of the test.
+int main(int argc, char** argv) {
+  if (argc != 4) return 2;
+  const auto source = [&](unsigned i) { return Read(argv[1] + std::to_string(i) + ".bin"); };
+  auto local = Read(argv[2]);
+  const auto zero = source(0);
+  SpectatorBlock block;
+  block.start = PlayerMatchStart::Encode(zero, 3, 0, 0xa1b2c3d4, 7);
+  const auto settings = PlayerMatchStart::Read(block.start);
+  if (!settings || settings->rotation != 7 || settings->lobby_seed != 0xa1b2c3d4) return 12;
+  if (block.start.empty() || block.start.size() > PlayerMatchStart::kLimit) return 3;
+  if (!PlayerMatchStart::Encode(zero, 32, 0, 0, 0).empty() || !PlayerMatchStart::Encode(zero, 0, 8, 0, 0).empty()) return 4;
+  block.start_checksum = Fold(zero);
+  for (unsigned i = 1; i <= block.inputs.size(); ++i) {
+    const auto frame = source(i);
+    if (frame.size() != zero.size()) return 5;
+    std::memcpy(block.inputs[i - 1].data(), frame.data() + kSimStateSize, 4);
+    block.end_checksum = Fold(frame);
+  }
+  const auto wire = SpectatorStream::Encode(11, block);
+  auto message = SpectatorStream::Decode(wire);
+  if (!message || message->block != block || message->fight != 11) return 6;
+  auto corrupt = wire;
+  corrupt[wire.size() - 6] ^= 1;
+  if (SpectatorStream::Decode(corrupt) || SpectatorStream::Decode(wire.substr(1))) return 7;
+  auto bad = block.start;
+  bad[bad.size() - 2] = char(255);
+  auto copy = local;
+  if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
+  if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;
+  block.first = 30;
+  if (!SpectatorStream::Encode(11, block).empty()) return 10;
+  std::ofstream out(argv[3], std::ios::binary);
+  out << wire;
+  if (!out) return 11;
+  std::cout << "Player Match initial bytes=" << local.size() << " metadata=" << block.start.size()
+            << " packet=" << wire.size() << " frame0=" << std::hex << block.start_checksum
+            << " frame30=" << block.end_checksum << '\n';
+}

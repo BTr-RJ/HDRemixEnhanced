@@ -17,6 +17,7 @@ struct SpectatorBlock {
   uint32_t start_checksum = 0;
   uint32_t end_checksum = 0;
   std::array<SpectatorReplay::Inputs, SpectatorReplay::kInterval> inputs{};
+  std::string start;
   bool operator==(const SpectatorBlock&) const = default;
 };
 
@@ -29,6 +30,8 @@ class SpectatorStream {
   static constexpr size_t kHeaderBytes = 17;
   static constexpr size_t kBlockBytes = kHeaderBytes + 8 + 4 * kInterval + 4;
 
+  static constexpr size_t kMaxPacket = kBlockBytes + 896;
+
   struct Message {
     uint64_t fight = 0;
     uint32_t first = 0;
@@ -40,25 +43,31 @@ class SpectatorStream {
   }
 
   static std::string Encode(uint64_t fight, const SpectatorBlock& block) {
+    if ((!block.start.empty() && block.first) || block.start.size() > kMaxPacket - kBlockBytes) return {};
     auto wire = Header(Kind::kBlock, fight, block.first);
+    if (!block.start.empty()) wire[3] = '2';
     wire.reserve(kBlockBytes);
     Put(wire, block.start_checksum);
     Put(wire, block.end_checksum);
     for (const auto& frame : block.inputs) Put(wire, uint32_t(frame[0]) << 16 | frame[1]);
+    wire += block.start;
     Put(wire, WireChecksum(wire));
     return wire;
   }
 
   static std::optional<Message> Decode(std::string_view wire) {
-    if (wire.size() < kHeaderBytes || !wire.starts_with("SFR1")) return {};
+    const bool init = wire.starts_with("SFR2");
+    if (wire.size() < kHeaderBytes || (!init && !wire.starts_with("SFR1"))) return {};
     const auto kind = Kind(uint8_t(wire[4]));
     const uint64_t fight = uint64_t(Get(wire, 5)) << 32 | Get(wire, 9);
     const uint32_t first = Get(wire, 13);
     if (!fight || first >= kLimit || first % kInterval) return {};
-    if (kind == Kind::kRequest && wire.size() == kHeaderBytes) return Message{fight, first, std::nullopt};
-    if (kind != Kind::kBlock || wire.size() != kBlockBytes ||
-        WireChecksum(wire.substr(0, kBlockBytes - 4)) != Get(wire, kBlockBytes - 4)) return {};
+    if (!init && kind == Kind::kRequest && wire.size() == kHeaderBytes) return Message{fight, first, std::nullopt};
+    if (kind != Kind::kBlock || wire.size() > kMaxPacket ||
+        (init ? first != 0 || wire.size() <= kBlockBytes : wire.size() != kBlockBytes) ||
+        WireChecksum(wire.substr(0, wire.size() - 4)) != Get(wire, wire.size() - 4)) return {};
     SpectatorBlock block;
+    if (init) block.start = wire.substr(kBlockBytes - 4, wire.size() - kBlockBytes);
     block.first = first;
     block.start_checksum = Get(wire, kHeaderBytes);
     block.end_checksum = Get(wire, kHeaderBytes + 4);

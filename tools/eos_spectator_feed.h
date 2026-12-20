@@ -22,6 +22,7 @@ class EosSpectatorFeed {
   using FightId = CasualRoom::FightId;
   using Block = netplay::SpectatorBlock;
   using Stream = netplay::SpectatorStream;
+  static_assert(Stream::kMaxPacket + 60 <= EOS_P2P_MAX_PACKET_SIZE);
 
   void Configure(EOS_HP2P p2p, EOS_ProductUserId local) {
     p2p_ = p2p;
@@ -43,6 +44,11 @@ class EosSpectatorFeed {
             std::span<const EOS_ProductUserId> members, std::string_view local_match, Clock::time_point now) {
     if (!p2p_) return;
     if (fight != fight_) ResetFight(fight);
+    const bool viewing = watching_ && fight.number && first && second && local_ != first && local_ != second &&
+                         std::ranges::find(members, local_) != members.end();
+    const std::string target = viewing ? fight.lobby + ':' + std::to_string(fight.number) : std::string{};
+    if (target != target_ && mailbox.CanSend("spectator-target", target_sequence_, 4) &&
+        mailbox.Send("spectator-target", target + '\n', target_sequence_)) target_ = target;
     if (!fight_.number || !first || !second) return;
     first_ = first;
     second_ = second;
@@ -118,7 +124,7 @@ class EosSpectatorFeed {
     if (producer_match_ != match) return;  // a different child session needs a new room assignment
     const std::string topic = "spectator-publish-" + producer_match_;
     std::string bytes;
-    for (unsigned n = 0; n < 4 && mailbox.TakeBytes(topic, bytes, producer_sequence_, Stream::kBlockBytes); ++n) {
+    for (unsigned n = 0; n < 4 && mailbox.TakeBytes(topic, bytes, producer_sequence_, Stream::kMaxPacket); ++n) {
       const auto segment = Stream::Decode(bytes);
       if (!segment || segment->fight != 1 || !segment->block ||
           segment->first != archive_.size() * Stream::kInterval) continue;
@@ -196,6 +202,8 @@ class EosSpectatorFeed {
   netplay::SpectatorReceiveWindow receiver_;
   std::string producer_match_;
   unsigned producer_sequence_ = 1, observer_sequence_ = 1;
+  std::string target_;
+  unsigned target_sequence_ = 1;
   bool watching_ = false;
 };
 
