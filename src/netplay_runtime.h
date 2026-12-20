@@ -3,8 +3,12 @@
 #include <cstdint>
 
 #include "netplay/lobby_mux.h"
+#include <rex/hook.h>
 
 namespace ssf2t {
+
+// Called from the TU023 Multiplayer menu on the guest thread.
+void PollSpectatorEntry(PPCContext& ctx, uint8_t* base);
 
 // Supplies a virtual pad for the offline Base013 diagnostic's menu setup.
 bool ReadPhase1bMenuPad(const uint8_t* base, int32_t user, uint8_t* state);
