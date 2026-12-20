@@ -77,7 +77,7 @@ bool InLobby() {
 }
 
 bool CanOpenChat() {
-  return InLobby() && g_client->Active();
+  return g_client->Active() && (InLobby() || (g_casual_room && g_casual_room->InRoom()));
 }
 
 void RequestSocialPanel(SocialPanel panel) {
