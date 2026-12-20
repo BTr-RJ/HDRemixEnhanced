@@ -53,9 +53,7 @@ class CasualRoomUi {
         id_ = std::move(id);
         lines_.clear();
         draft_.fill('\0');
-        status_.clear();
         voice_settings_ = {};
-        watching_ = false;
         was_talking_ = false;
         panel_mic_frame_ = -2;
       }
@@ -89,49 +87,6 @@ class CasualRoomUi {
     next_talk_ = ImGui::GetTime() + 0.1;
   }
 
-  void Draw(bool can_use_mic) {
-    if (!InRoom()) {
-      ImGui::SliderInt(Tr("Capacity"), &capacity_, 2, 8);
-      ImGui::Checkbox(Tr("Private room"), &private_);
-      if (ImGui::Button(Tr("Create room"))) {
-        Send("host", {}, ",\"capacity\":" + std::to_string(capacity_) + ",\"private\":" + (private_ ? "true" : "false"));
-      }
-      ImGui::SameLine();
-      if (ImGui::Button(Tr("Search"))) Send("search", {});
-      if (const auto* rooms = state_.Find("rooms"); rooms && rooms->IsArray()) {
-        size_t index = 0;
-        for (const auto& room : rooms->AsArray()) {
-          ImGui::PushID(int(++index));
-          const auto* capacity = room.Find("capacity");
-          ImGui::Text("%s %zu (%lld)", Tr("Room"), index, static_cast<long long>(capacity ? capacity->AsInt64().value_or(0) : 0));
-          ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Join"))) Send("join", VoiceString(room, "id"));
-          ImGui::PopID();
-        }
-      }
-    } else {
-      DrawMembers();
-      if (ImGui::SmallButton(watching_ ? Tr("Stop watching") : Tr("Watch match"))) {
-        if (Send(watching_ ? "spectate.stop" : "spectate", id_)) watching_ = !watching_;
-      }
-      if (watching_) ImGui::TextWrapped("%s", Tr("Open Multiplayer to watch the current match."));
-      if (ImGui::SmallButton(Tr("Enter queue"))) Send(requeue_ ? "queue_again" : "queue", id_);
-      ImGui::SameLine();
-      if (ImGui::SmallButton(Tr("Leave queue"))) Send("watch", id_);
-      ImGui::SameLine();
-      if (ImGui::SmallButton(Tr("Leave room"))) Send("leave", id_);
-      ImGui::Checkbox(Tr("Rejoin queue after losing"), &requeue_);
-      if (VoiceBool(state_, "owner") && ImGui::SmallButton(Tr("Assign fighters"))) Send("assign", id_);
-      DrawChat();
-      if (can_use_mic) DrawVoice();
-    }
-    const auto status = VoiceString(state_, "status");
-    if (status == "creating" || status == "searching" || status == "joining") ImGui::TextDisabled("%s", Tr("Connecting..."));
-    if (status == "room_unavailable" || status == "search_failed" || status == "leave_failed")
-      ImGui::TextWrapped("%s", Tr("Not available right now."));
-    if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-  }
-
  private:
   using Value = trg::update::json::Value;
   struct ChatLine {
@@ -139,52 +94,13 @@ class CasualRoomUi {
     std::string text;
   };
 
-  bool Send(std::string_view op, std::string_view id, const std::string& options = {}) {
-    if (!room_.CanSend("casual-command", command_sent_, 4) ||
-        !room_.Send("casual-command", "{\"op\":" + social_wire::Quote(op) + ",\"id\":" + social_wire::Quote(id) +
-                                       options + '}', command_sent_))
-      status_ = Tr("Not available right now.");
-    else
-      status_.clear();
-    return status_.empty();
-  }
-
   std::string Name(const std::string& id) const {
     const auto* names = state_.Find("names");
     const auto name = names ? VoiceString(*names, id.c_str()) : std::string{};
     return name.empty() ? Tr("Epic player") : name;
   }
 
-  void DrawMembers() const {
-    const auto* view = state_.Find("room");
-    const auto* members = view ? view->Find("members") : nullptr;
-    if (!members || !members->IsArray()) return;
-    const auto* queue = view->Find("queue");
-    for (const auto& member : members->AsArray()) {
-      const auto id = VoiceString(member, "id");
-      const auto* key = member.Find("role");
-      static constexpr const char* roles[] = {"Watching", "In queue", "Fighting", "Waiting for challenger"};
-      const auto role = key ? key->AsInt64().value_or(-1) : -1;
-      const auto name = Name(id);
-      ImGui::Text("%s%s", name.c_str(), VoiceBool(member, "owner") ? " *" : "");
-      if (role >= 0 && role <= 3) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", Tr(roles[role]));
-      }
-      if (role == 1 && queue && queue->IsArray()) {
-        size_t position = 0;
-        for (const auto& entry : queue->AsArray()) {
-          ++position;
-          if (entry.IsString() && entry.AsString() == id) {
-            ImGui::SameLine();
-            ImGui::TextDisabled("#%zu", position);
-            break;
-          }
-        }
-      }
-    }
-  }
-
+ public:
   void DrawChat() {
     ImGui::Separator();
     if (ImGui::BeginChild("##casual_chat_history", ImVec2(0.0f, ImGui::GetTextLineHeightWithSpacing() * 4.0f))) {
@@ -256,19 +172,18 @@ class CasualRoomUi {
     }
   }
 
+ private:
   EosMenuMailbox room_, voice_;
   Value state_, voice_state_;
-  std::string id_, status_;
+  std::string id_;
   std::deque<ChatLine> lines_;
   std::array<char, kLobbyChatTextBytes + 1> draft_{};
-  unsigned state_received_ = 1, command_sent_ = 1, chat_received_ = 1, chat_sent_ = 1;
+  unsigned state_received_ = 1, chat_received_ = 1, chat_sent_ = 1;
   unsigned voice_received_ = 1, voice_sent_ = 1;
-  int capacity_ = 8;
   int panel_mic_frame_ = -2;
   double next_talk_ = 0;
   VoiceSettings voice_settings_;
-  bool watching_ = false;
-  bool private_ = false, requeue_ = true, was_talking_ = false;
+  bool was_talking_ = false;
 };
 
 }  // namespace ssf2t::online

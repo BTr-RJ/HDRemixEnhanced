@@ -620,26 +620,11 @@ class FriendsList final : public ModalDialog {
  protected:
   void DrawContent(ImGuiIO& io) override {
     if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6")) {
-      if (initial_room_) {
-        casual_visible_ = g_casual_room && g_casual_room->InRoom();
-        initial_room_ = false;
-      }
-      if (casual_visible_ && g_casual_room) {
-        if (ImGui::SmallButton(Tr("Friends"))) casual_visible_ = false;
-        if (g_casual_room->InRoom() && !g_mic_granted.load() && ImGui::SmallButton(Tr("Enable voice")))
-          RequestMicrophone();
-        g_casual_room->Draw(g_mic_granted.load());
-        if (CloseControl()) RequestClose();
-        EndOnlinePanel();
-        return;
-      }
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
-        if (!in_lobby_ && g_casual_room && g_casual_room->Available() &&
-            ImGui::SmallButton(Tr("Casual rooms"))) casual_visible_ = true;
         if (online::DesktopEosOverlayAvailable() && ImGui::SmallButton(Tr("Epic Social Overlay")) &&
             online::ShowDesktopEosFriends()) RequestClose();
         for (const auto& invite : s.invites) {
@@ -697,8 +682,6 @@ class FriendsList final : public ModalDialog {
 
  private:
   const bool in_lobby_;
-  bool casual_visible_ = false;
-  bool initial_room_ = true;
   char name_[65]{};
   bool focused_ = false;
 };
@@ -715,6 +698,12 @@ class LobbyChat final : public ModalDialog {
     }
 
     if (BeginOnlinePanel("##lobby_chat", Tr("Lobby chat"), io, &focused_, 43.0f, PanelPlacement::kLobby, "F7")) {
+      if (g_casual_room && g_casual_room->InRoom()) {
+        g_casual_room->DrawChat();
+        Hint(Tr("B  Close"));
+        EndOnlinePanel();
+        return;
+      }
       auto& chat = g_client->Chat();
       chat.MarkRead();
       if (chat.Room().empty()) {
@@ -769,6 +758,12 @@ class LobbyVoice final : public ModalDialog {
     }
 
     if (BeginOnlinePanel("##lobby_voice", Tr("Lobby voice"), io, &focused_, 40.0f, PanelPlacement::kLobby, "F9")) {
+      if (g_casual_room && g_casual_room->InRoom()) {
+        g_casual_room->DrawVoice();
+        Hint(Tr("B  Close"));
+        EndOnlinePanel();
+        return;
+      }
       const auto& voice = g_client->Voice();
       if (voice.status.empty() || voice.status == "unavailable") {
         Hint(Tr("Voice is unavailable in this lobby."));
