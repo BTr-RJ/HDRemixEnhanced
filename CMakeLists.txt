@@ -490,7 +490,7 @@ foreach(_test physical_heap_stress title_thread_shutdown_tests)
     add_dependencies(ssf2t_runtime_tests ${_name})
 endforeach()
 
-add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp)
+add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp src/online/secret_characters.cpp)
 target_include_directories(ssf2t_casual_room_tests PRIVATE src)
 target_compile_features(ssf2t_casual_room_tests PRIVATE cxx_std_20)
 add_dependencies(ssf2t_runtime_tests ssf2t_casual_room_tests)
