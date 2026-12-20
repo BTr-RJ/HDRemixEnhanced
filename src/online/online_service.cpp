@@ -463,7 +463,7 @@ bool OnlineService::SignedIn() const {
 std::optional<ActivePeer> OnlineService::Peer() const {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!match_) return std::nullopt;
-  return ActivePeer{match_->match, match_->peer_player, match_->role == "host", match_->peer_name, match_->tournament};
+  return ActivePeer{match_->match, match_->peer_player, match_->role == "host", match_->peer_name, match_->tournament, match_->casual_duel};
 }
 
 std::optional<ActivePeer> OnlineService::FailedPeer() const {
@@ -580,7 +580,7 @@ void OnlineService::LeaveMatch(bool keep_casual_room) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!match_) return;
   const std::string id = match_->match;
-  const bool keep = keep_casual_room && match_->role == "host" && !match_->tournament;
+  const bool keep = keep_casual_room && match_->role == "host" && !match_->tournament && !match_->casual_duel;
   if (Connected()) Send(Purpose::kLeave, [&id, keep](int seq) { return EncodeMatchLeave(seq, id, keep); });
   ClearMatch();
 }
@@ -624,7 +624,7 @@ void OnlineService::SendEndpoint() {
 
 void OnlineService::MarkMatchFailed(const std::string& reason) {
   if (!match_) return;
-  failed_peer_ = ActivePeer{match_->match, match_->peer_player, match_->role == "host", match_->peer_name, match_->tournament};
+  failed_peer_ = ActivePeer{match_->match, match_->peer_player, match_->role == "host", match_->peer_name, match_->tournament, match_->casual_duel};
   failed_at_ = now_;
   (void)reason;
 }

@@ -79,6 +79,7 @@ struct ActivePeer {
   bool host = false;
   std::string peer_name;  // the opponent's Epic display name; empty when the bridge did not give one
   bool tournament = false;
+  bool casual_duel = false;
 };
 
 // The player's connection to the online service, which today is the EOS bridge: Player Match advertisements and the

@@ -51,6 +51,7 @@ struct MatchInfo {
   std::string peer_name;
   std::optional<MatchSecrets> secret;  // the room's secret characters; empty from a service that does not say
   bool tournament = false;
+  bool casual_duel = false;
 };
 
 // What the service says it can do, in its hello answer.

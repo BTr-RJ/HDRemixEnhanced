@@ -1261,21 +1261,22 @@ class FightRuntime {
     if (ggpo_fight_ && fight_reporter_.active()) {
       const char* ranked = std::getenv("SSF2T_EOS_RANKED_MENU");
       const char* directory = std::getenv("SSF2T_EOS_MENU_CONTROL");
-      const bool send_ranked = !tournament_fight_ && ((ranked && *ranked == '1') || ssf2t::EosRankedMenuDirectory());
-      if ((tournament_fight_ || send_ranked) && directory && *directory && !ranked_lobby_.empty()) {
+      const bool send_ranked = !casual_duel_ && !tournament_fight_ && ((ranked && *ranked == '1') || ssf2t::EosRankedMenuDirectory());
+      if ((casual_duel_ || tournament_fight_ || send_ranked) && directory && *directory && !ranked_lobby_.empty()) {
         const auto result = ssf2t::online::ResultOf(last_snapshot_);
         const bool valid = reached_results && identity_ready_ && ggpo_fight_->ResultReady();
         const char winner = ggpo_fight_->Desynced() ? '4' : !valid ? '0' : result == ssf2t::online::FightResult::kPlayer1 ? '1' :
                                           result == ssf2t::online::FightResult::kPlayer2 ? '2' :
                                           result == ssf2t::online::FightResult::kDraw ? '3' : '0';
-        const auto channel = tournament_fight_ ? "tournament-fight" : "ranked-fight";
-        auto& sequence = tournament_fight_ ? tournament_sequence_ : ranked_sequence_;
+        const auto channel = casual_duel_ ? "casual-duel-result" : tournament_fight_ ? "tournament-fight" : "ranked-fight";
+        auto& sequence = casual_duel_ ? casual_duel_sequence_ : tournament_fight_ ? tournament_sequence_ : ranked_sequence_;
         if (!ssf2t::online::EosMenuMailbox(directory).Send(channel, ranked_lobby_ + ' ' + winner, sequence))
           REXLOG_ERROR("EOS {} result mailbox failure", channel);
       }
     }
     ranked_lobby_.clear();
     tournament_fight_ = false;
+    casual_duel_ = false;
     ggpo_fight_.reset();
 #else
     (void)reached_results;
@@ -1345,6 +1346,7 @@ class FightRuntime {
       if (const auto peer = ssf2t::Online().Peer()) {
         ranked_lobby_ = peer->match;
         tournament_fight_ = peer->tournament;
+        casual_duel_ = peer->casual_duel;
       }
       REXLOG_INFO("EOS GGPO fight started side={}", session_->local_player() + 1);
     }
@@ -1774,6 +1776,8 @@ class FightRuntime {
   unsigned ranked_sequence_ = 1;
   unsigned tournament_sequence_ = 1;
   bool tournament_fight_ = false;
+  bool casual_duel_ = false;
+  unsigned casual_duel_sequence_ = 1;
   std::string ranked_lobby_;
 #endif
   uint32_t generation_ = 0;

@@ -142,6 +142,7 @@ bool ReadMatch(const json::Value& v, MatchInfo& out) {
     out.peer_name = StringOf(peer->Find("name"));
   }
   out.tournament = BoolOf(v.Find("tournament"), false);
+  out.casual_duel = BoolOf(v.Find("casual_duel"), false);
   out.secret = ReadMatchSecrets(v.Find("secret"));
   return !out.match.empty() && (out.role == "host" || out.role == "join") && !out.guest.empty();
 }
