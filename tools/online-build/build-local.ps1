@@ -133,11 +133,17 @@ if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$ownedStage = $null
 try {
     # Older launchers remove their temporary logs on failure. Keep a local build transcript.
     $diagnostic = Get-LocalBuildPath $work 'last-build.log'
     $transcript = [IO.StreamWriter]::new($diagnostic, $false, [Text.UTF8Encoding]::new($false))
     $transcript.AutoFlush = $true
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($DataRoot))
+    $transcript.WriteLine("Windows build $([Environment]::OSVersion.Version), x64=$([Environment]::Is64BitOperatingSystem), free bytes=$($drive.AvailableFreeSpace), kit=$($catalog.version)")
+    if (![Environment]::Is64BitOperatingSystem) { throw 'HD Remix Enhanced requires Windows x64.' }
+    if ($drive.AvailableFreeSpace -lt 256MB) { throw 'Insufficient disk space. Free space on the installation drive and retry.' }
+    if ($DataRoot.Length -gt 110) { Write-Host 'Long installation path. If extraction fails, choose a shorter folder near the drive root.' }
     Write-BuildProgress 0.04 'Validating your original game and Title Update'
     $setupArgs = @("--install=$DataRoot")
     if ($GamePackage) { $setupArgs += "--game=$GamePackage" }
@@ -164,6 +170,7 @@ try {
     $game = Join-Path $DataRoot 'game'
     $cmakeBuild = Join-Path $work 'cmake'
     $tools = Get-LocalBuildTools (Join-Path $work 'tools') -AllowInstall:$AllowToolInstall
+    $transcript.WriteLine("MSVC $env:VCToolsVersion / Windows SDK $env:WindowsSDKVersion / LLVM 20.1.8")
     $ps = Join-Path $PSHOME 'powershell.exe'
     $sdk = Join-Path $source 'tools/rexglue/win-amd64'
     $generator = (Get-FileHash -LiteralPath (Join-Path $sdk 'bin/rexglue.exe')).Hash
@@ -218,7 +225,9 @@ try {
     $install = -not $StageDirectory
     if ($install) { $StageDirectory = Join-Path $runtime "$id-preparing" }
     if (Test-Path -LiteralPath $StageDirectory) { throw 'The new runtime staging folder already exists.' }
-    New-Item -ItemType Directory -Force (Join-Path $StageDirectory 'assets/launcher'), (Join-Path $StageDirectory 'licenses') | Out-Null
+    [void][IO.Directory]::CreateDirectory((Join-Path $StageDirectory 'assets/launcher'))
+    $ownedStage = $StageDirectory
+    [void][IO.Directory]::CreateDirectory((Join-Path $StageDirectory 'licenses'))
     foreach ($file in 'ssf2t_hd_remix.exe','ssf2t_hd_remix.toml','trg-updater.exe','rexruntime.dll','rexgpu-xenos.dll') {
         Copy-Item -LiteralPath (Join-Path $cmakeBuild $file) -Destination $StageDirectory
     }
@@ -265,8 +274,16 @@ try {
     Write-AtomicText (Join-Path $StageDirectory 'install-manifest.sha256') (($sums -join "`n") + "`n")
     if ($install) {
         [IO.Directory]::Move($StageDirectory, (Join-Path $runtime $id))
-        Write-AtomicText (Join-Path $runtime 'active') $id
         Write-AtomicText (Join-Path $runtime "$($catalog.version).ready") $id
+        Write-AtomicText (Join-Path $runtime 'active') $id
+    }
+    $ownedStage = $null
+    # The expanded tools have been verified and used. Keep those and the incremental build.
+    foreach ($archive in 'llvm-20.1.8.tar.xz','cmake-3.31.8.zip','ninja-1.13.2.zip') {
+        try {
+            $file = Get-LocalBuildPath $work "tools/$archive"
+            if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+        } catch { $transcript.WriteLine("Could not reclaim $archive.") }
     }
     Write-BuildProgress 1.0 'Build ready'
 } catch {
@@ -275,6 +292,12 @@ try {
     Write-Host "Build failed. See build-cache/last-build.log. $failure"
     exit 1
 } finally {
+    if ($ownedStage -and (Test-Path -LiteralPath $ownedStage -PathType Container)) {
+        $entry = Get-Item -LiteralPath $ownedStage -Force
+        if (!($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Remove-Item -LiteralPath $ownedStage -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
     if ($transcript) { $transcript.Dispose() }
     $lock.Dispose()
 }

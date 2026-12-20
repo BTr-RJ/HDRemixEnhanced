@@ -15,6 +15,7 @@
 #include <trg/platform.h>
 
 #include "launcher.h"
+#include "windows_storage.h"
 #include "log_path.h"
 #include "platform.h"
 #include "settings.h"
@@ -34,9 +35,7 @@ std::filesystem::path InstallDirectory() {
     const std::filesystem::path data(managed.get());
     return data.is_absolute() && data.has_relative_path() ? data : std::filesystem::path{};
   }
-  if (_wdupenv_s(&value, &length, L"LOCALAPPDATA") != 0 || !value) return {};
-  std::unique_ptr<wchar_t, decltype(&std::free)> app_data(value, &std::free);
-  return length > 1 ? std::filesystem::path(app_data.get()) / L"BTr-RJ/HDRemixEnhanced" : std::filesystem::path{};
+  return storage::Resolve(rex::filesystem::GetExecutableFolder());
 #else
   if (ManagedByRecompLauncher()) {
     const char* managed = std::getenv("RECOMPLAUNCHER_DATA");
@@ -122,6 +121,7 @@ class MarqueeApp final : public rex::ReXApp {
 
  private:
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    if (data_.empty()) return;
     paths.game_data_root = data_ / "game";
     paths.user_data_root = data_ / "user";
 #ifndef _WIN32
@@ -159,6 +159,9 @@ class MarqueeApp final : public rex::ReXApp {
       quit();
       return std::nullopt;
     }
+#ifdef _WIN32
+    if (!ManagedByRecompLauncher()) storage::Logs(data_, true);
+#endif
     LauncherCallbacks callbacks;
     callbacks.quit = quit;
     callbacks.runtime_ready = [data = data_] { return !InstalledProgram(data).empty(); };

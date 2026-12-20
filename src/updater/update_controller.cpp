@@ -78,9 +78,21 @@ void Log(const UpdateConfig& config, std::string_view text) {
   }
 }
 
-void CleanupStaleWorkspaces() {
+std::filesystem::path WorkspaceRoot(const UpdateConfig& config, std::error_code& ec) {
+#ifdef _WIN32
+  if (!config.local_build_data.empty()) {
+    auto root = config.local_build_data / "updates";
+    std::filesystem::create_directories(root, ec);
+    if (ec || HasReparseAncestor(root / "probe", config.local_build_data)) return {};
+    return root;
+  }
+#endif
+  return std::filesystem::temp_directory_path(ec);
+}
+
+void CleanupStaleWorkspaces(const UpdateConfig& config) {
   std::error_code ec;
-  const std::filesystem::path root = std::filesystem::temp_directory_path(ec);
+  const auto root = WorkspaceRoot(config,ec);
   if (ec || root.empty()) {
     return;
   }
@@ -100,6 +112,13 @@ void CleanupStaleWorkspaces() {
       ec.clear();
       continue;
     }
+#ifdef _WIN32
+    // Do not collect arbitrary temporary directories or another active update.
+    if (config.local_build_data.empty() || !IsRegularFile(it->path()/".hdre-workspace")) continue;
+    std::ifstream owner(it->path()/".hdre-workspace");
+    unsigned long pid=0;
+    if (!(owner >> pid) || ProcessRunning(pid) || std::filesystem::exists(it->path()/"job.txt",ec)) continue;
+#endif
     if (modified < cutoff) {
       std::filesystem::remove_all(it->path(), ec);
       ec.clear();
@@ -131,7 +150,7 @@ UpdateController::WorkspaceCleanup::~WorkspaceCleanup() {
 }
 
 UpdateController::UpdateController(UpdateConfig config) : config_(std::move(config)) {
-  CleanupStaleWorkspaces();
+  CleanupStaleWorkspaces(config_);
   snapshot_.current_version = config_.current_version;
   snapshot_.install_supported = config_.install_supported;
   snapshot_.install_unsupported_reason = config_.install_unsupported_reason;
@@ -458,7 +477,20 @@ void UpdateController::StartDownload() {
     trg::HttpOptions download_options = HttpOptionsFor(config, kDownloadTimeoutMs, kMaxDownloadBytes);
     download_options.progress_total = static_cast<long long>(asset.size);
     download_options.max_bytes = static_cast<long long>(asset.size) + (1ll << 20);
-    std::string error = trg::DownloadFile(task, asset.download_url, Utf8Path(download_path), download_options);
+    std::string error;
+#ifdef _WIN32
+    // Reuse at most one retry package. Always revalidate the signed list and the complete file.
+    const auto retry = download_path.parent_path().parent_path() / "verified-retry.zip";
+    std::error_code retry_ec;
+    if (!config.local_build_data.empty() && IsRegularFile(retry) &&
+        std::filesystem::file_size(retry,retry_ec)==asset.size && !retry_ec &&
+        Sha256FileHex(retry,error)==expected && error.empty()) {
+      std::filesystem::rename(retry,download_path,retry_ec);
+    }
+    error.clear();
+    if (!IsRegularFile(download_path))
+#endif
+    error = trg::DownloadFile(task, asset.download_url, Utf8Path(download_path), download_options);
     if (!error.empty()) {
       return error;
     }
@@ -499,8 +531,13 @@ void UpdateController::StartDownload() {
                                     [&] { return task.cancelled(); },
                                     [&](float progress) { task.Progress(static_cast<long long>(progress * 1000), 1000); },
                                     error)) {
+          if (IsRegularFile(retry)) std::filesystem::remove(retry,retry_ec);
+          std::filesystem::rename(download_path,retry,retry_ec);
           return error;
         }
+        std::filesystem::remove(download_path,ec);
+        std::filesystem::remove_all(staging_path,ec);
+        if (IsRegularFile(retry)) std::filesystem::remove(retry,retry_ec);
       } else
 #endif
       if (!ResolveStagingRoot(staging_path, config.required_staged_files, content_root, error)) {
@@ -707,7 +744,7 @@ void UpdateController::Fail(std::string error, RetryKind retry, bool check_failu
 bool UpdateController::MakeWorkspace(std::string& error) {
   CleanupWorkspace();
   std::error_code ec;
-  const std::filesystem::path root = std::filesystem::temp_directory_path(ec);
+  const auto root = WorkspaceRoot(config_,ec);
   if (ec || root.empty()) {
     error = "Cannot find a temporary folder for the update.";
     return false;
@@ -746,6 +783,9 @@ bool UpdateController::MakeWorkspace(std::string& error) {
     error = "Cannot create the update workspace.";
     return false;
   }
+#ifdef _WIN32
+  if (!config_.local_build_data.empty()) std::ofstream(workspace/".hdre-workspace") << CurrentProcessId();
+#endif
   workspace_ = workspace;
   cleanup_.path = workspace;
   cleanup_.enabled = true;

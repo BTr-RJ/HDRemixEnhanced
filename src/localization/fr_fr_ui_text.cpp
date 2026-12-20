@@ -983,6 +983,39 @@ Not connected	Non connecté
 Open installation	Ouvrir l’installation
 Set up game	Configurer le jeu
 Update settings	Réglages des mises à jour
+Installation mode and storage	Installation et stockage
+Back to installation	Retour à l’installation
+Portable installation	Installation portable
+Standard installation	Installation standard
+Open installation folder	Ouvrir le dossier d’installation
+Requires MSVC x64, Windows SDK 26100, LLVM 20, CMake and Ninja.	Nécessite MSVC x64, Windows SDK 26100, LLVM 20, CMake et Ninja.
+Open HDRemixEnhanced.exe from the ZIP to change installation mode.	Ouvrez HDRemixEnhanced.exe du ZIP extrait pour changer de mode.
+Choose portable folder	Choisir le dossier portable
+Available space	Espace disponible
+Destination already exists. No files were replaced.	Le dossier existe déjà. Aucun fichier remplacé.
+This folder is not writable.	Dossier en lecture seule.
+Copy installed game, saves and settings	Copier le jeu, les sauvegardes et les réglages
+The original installation stays in place.	L’installation d’origine est conservée.
+Copy and restart	Copier et redémarrer
+Create and restart	Créer et redémarrer
+Verifying files	Vérification des fichiers
+Storage	Stockage
+Measuring files...	Calcul des tailles…
+Game and runtime	Jeu et exécutables
+Build tools	Outils de compilation
+Temporary update files	Fichiers temporaires de mise ? jour
+Reusable caches	Caches réutilisables
+Installation and session logs	Journaux d’installation et de session
+Recoverable	Espace récupérable
+Only installation logs over 30 days old are removed. Reusable caches stay.	Seuls les journaux d’installation de plus de 30 jours sont supprimés. Les caches sont conservés.
+Clean old logs	Nettoyer les anciens journaux
+Not enough free disk space.	Espace disque insuffisant.
+Choose a different folder.	Choisissez un autre dossier.
+Copy failed. Check permissions, free space and path length.	Échec de copie. Vérifiez les droits, l’espace et le chemin.
+File verification failed.	Échec de vérification du fichier.
+Copy cancelled.	Copie annulée.
+Cannot copy links or inaccessible files.	Impossible de copier les liens ou fichiers inaccessibles.
+No installed runtime to copy.	Aucune installation à copier.
 Installation status	État de l’installation
 Checks the installed game files and reuses verified files.	Vérifie les fichiers installés du jeu et réutilise ceux qui sont intacts.
 No file selected	Aucun fichier sélectionné

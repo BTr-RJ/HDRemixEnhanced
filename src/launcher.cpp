@@ -72,6 +72,8 @@
 #include "updater/install_integrity.h"
 #include "updater/update_paths.h"
 #include "updater/update_ui.h"
+#include "updater/update_platform.h"
+#include "windows_storage.h"
 
 namespace ssf2t {
 namespace {
@@ -265,6 +267,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       return;
     }
     localization::SetActiveLanguage(LauncherLanguage());
+#ifdef _WIN32
+    PollCopy();
+    if (done_) return;
+#endif
     PollInstall();
     PollFilePicker();
     PollUpdate();
@@ -416,7 +422,12 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
   }
 
-  bool InstallBusy() const { return install_.running(); }
+  bool InstallBusy() const {
+#ifdef _WIN32
+    if (copy_.running()) return true;
+#endif
+    return install_.running();
+  }
 
   void HandleUpdateAction(trg::update::UpdateUiAction action) {
     switch (action) {
@@ -593,7 +604,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
              state == UpdateState::kFailed;
     };
     c.can_play = [this] {
-      if (install_.running()) {
+      if (InstallBusy()) {
         return trg::PlayCheck{false, "Wait for the install to finish.", int(LauncherPage::kInstallation)};
       }
       if (!playable_) {
@@ -740,7 +751,133 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ImGui::PopStyleVar();
   }
 
+#ifdef _WIN32
+  bool show_storage_ = false, migrate_ = false, to_portable_ = true, permission_ = false;
+  std::filesystem::path target_;
+  std::string storage_error_;
+  storage::Usage usage_, measured_;
+  trg::Task copy_, scan_;
+
+  void RefreshStorage() {
+    if (scan_.state() != trg::Task::State::kIdle) return;
+    scan_.Start("Storage", [this,root=paths_.game_dir.parent_path()](trg::Task&) {
+      measured_ = storage::Measure(root);
+      return std::string{};
+    });
+  }
+
+  void PollCopy() {
+    if (scan_.Finish() == trg::Task::State::kDone) usage_ = measured_;
+    if (copy_.state() == trg::Task::State::kIdle || copy_.running()) return;
+    if (copy_.Finish(&storage_error_) != trg::Task::State::kDone) return;
+    const auto folder = to_portable_ ? target_ : target_/"Launcher";
+    if (trg::update::LaunchApplication(folder/"HDRemixEnhanced.exe",{},folder,storage_error_)) {
+      skip_finish_save_ = true;
+      Finish(cb_.quit);
+    }
+  }
+
+  void StoragePage(trg::Ui& ui) {
+    using namespace std::filesystem;
+    const path root = paths_.game_dir.parent_path();
+    const auto kit = rex::filesystem::GetExecutableFolder();
+    const bool portable = root.filename()==L"Data" && trg::update::IsRegularFile(root.parent_path()/"portable.flag");
+    const bool managed = ManagedByRecompLauncher();
+    auto amount=[](uintmax_t bytes) { char b[48]; std::snprintf(b,sizeof b,"%.1f MiB",double(bytes)/1048576.);return std::string(b); };
+    auto modes=[&] {
+      MarqueeCard(ui,"##locations",[&] {
+        MarqueeLabel(ui, managed ? "RecompLauncher SDK" : portable ? "Portable installation" : "Standard installation");
+        ImGui::TextWrapped("%s",Utf8(root).c_str());
+        if (ImGui::Button(Tr("Open installation folder"))) trg::OpenInFileManager(Utf8(root));
+        ImGui::SameLine();
+        if (ImGui::Button(Tr("Open logs folder"))) OpenLogsFolder();
+        ui.Help("Requires MSVC x64, Windows SDK 26100, LLVM 20, CMake and Ninja.");
+        if (managed) { ui.Paragraph("RecompLauncher installs the updates of this copy."); return; }
+        if (!cb_.prepare_runtime) { ui.Help("Open HDRemixEnhanced.exe from the ZIP to change installation mode."); return; }
+        if (ui.TaskProgress(copy_)) return;
+        ImGui::BeginDisabled(updater_->Busy() || InstallBusy() ||
+                             updater_->snapshot().state==trg::update::UpdateState::kReadyToRestart);
+        if (ImGui::Button(Tr("Choose portable folder"))) {
+          auto parent = storage::Pick(static_cast<HWND>(WindowHandle()));
+          if (!parent.empty()) {
+            to_portable_=true;
+            target_=parent/"HDRemixEnhanced";
+            permission_=storage::Writable(parent);
+            storage_error_.clear();
+          }
+        }
+        if (portable) {
+          ImGui::SameLine();
+          if (ImGui::Button(Tr("Standard installation"))) {
+            to_portable_=false;
+            target_=storage::Standard();
+            permission_=!target_.empty();
+            storage_error_.clear();
+          }
+        }
+        if (!target_.empty()) {
+          ImGui::TextWrapped("%s",Utf8(target_).c_str());
+          std::error_code ec;
+          const auto room=space(target_.parent_path(),ec);
+          if (!ec) ui.Info("Available space",amount(room.available).c_str());
+          const bool occupied=exists(target_,ec);
+          if (occupied) ui.Help("Destination already exists. No files were replaced.");
+          else if (!permission_) ui.Help("This folder is not writable.");
+          if (!occupied && permission_) {
+            const bool can_copy=cb_.runtime_ready && cb_.runtime_ready();
+            if (can_copy) ImGui::Checkbox(Tr("Copy installed game, saves and settings"),&migrate_);
+            ui.Help("The original installation stays in place.");
+            if (ui.AccentButton(migrate_ && can_copy ? "Copy and restart" : "Create and restart") && launcher_->Save()) {
+              SavePlacement(placement_.Flush());
+              storage_error_.clear();
+              copy_.Start("Verifying files", [kit,root,to=target_,mode=to_portable_,copy=migrate_&&can_copy](trg::Task& task) {
+                return storage::Create(kit,root,to,mode,copy,[&task](uintmax_t done,uintmax_t total) {
+                  task.Progress(done,total);
+                  return !task.cancelled();
+                });
+              });
+            }
+          }
+        }
+        ImGui::EndDisabled();
+        if (!storage_error_.empty()) ui.Help(storage_error_.c_str());
+      });
+    };
+    auto usage=[&] {
+      MarqueeCard(ui,"##space",[&] {
+        MarqueeLabel(ui,"Storage");
+        if (scan_.running()) { ui.Help("Measuring files..."); return; }
+        if (!usage_.writable) ui.Help("This folder is not writable.");
+        ui.Info("Available space",amount(usage_.available).c_str());
+        ui.Info("Game and runtime",amount(usage_.game).c_str());
+        ui.Info("Build tools",amount(usage_.tools).c_str());
+        ui.Info("Reusable caches",amount(usage_.cache).c_str());
+        ui.Info("Temporary update files",amount(usage_.temporary).c_str());
+        ui.Info("Installation and session logs",amount(usage_.logs).c_str());
+        ui.Info("Recoverable",amount(usage_.recoverable).c_str());
+        ui.Help("Only installation logs over 30 days old are removed. Reusable caches stay.");
+        ImGui::BeginDisabled(!usage_.recoverable || managed || InstallBusy() || updater_->Busy());
+        if (ImGui::Button(Tr("Clean old logs"))) { storage::Logs(root,true); RefreshStorage(); }
+        ImGui::EndDisabled();
+      });
+    };
+    if (ImGui::GetContentRegionAvail().x>=730*ui.scale() && ImGui::BeginTable("##storage",2,ImGuiTableFlags_SizingStretchSame)) {
+      ImGui::TableNextColumn(); modes(); ImGui::TableNextColumn(); usage(); ImGui::EndTable();
+    } else { modes(); usage(); }
+  }
+#endif
+
+
   void PageInstallation(trg::Ui& ui) {
+#ifdef _WIN32
+    ImGui::BeginDisabled(copy_.running() || install_.running());
+    if (ImGui::Button(Tr(show_storage_ ? "Back to installation" : "Installation mode and storage"))) {
+      show_storage_=!show_storage_;
+      if (show_storage_) RefreshStorage();
+    }
+    ImGui::EndDisabled();
+    if (show_storage_) { StoragePage(ui); return; }
+#endif
     const auto status = [&] {
       MarqueeCard(ui, "##install_status", [&] { DrawInstallationStatus(ui); });
       MarqueeCard(ui, "##repair_description", [&] {

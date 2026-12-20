@@ -983,6 +983,39 @@ Not connected	Sin conexión
 Open installation	Abrir instalación
 Set up game	Configurar juego
 Update settings	Ajustes de actualización
+Installation mode and storage	Instalación y almacenamiento
+Back to installation	Volver a la instalación
+Portable installation	Instalación portátil
+Standard installation	Instalación estándar
+Open installation folder	Abrir carpeta de instalación
+Requires MSVC x64, Windows SDK 26100, LLVM 20, CMake and Ninja.	Requiere MSVC x64, Windows SDK 26100, LLVM 20, CMake y Ninja.
+Open HDRemixEnhanced.exe from the ZIP to change installation mode.	Abre HDRemixEnhanced.exe del ZIP extraído para cambiar de modo.
+Choose portable folder	Elegir carpeta portátil
+Available space	Espacio disponible
+Destination already exists. No files were replaced.	El destino ya existe. No se cambió ningún archivo.
+This folder is not writable.	Sin permiso de escritura.
+Copy installed game, saves and settings	Copiar juego, partidas y ajustes
+The original installation stays in place.	Se conserva la instalación original.
+Copy and restart	Copiar y reiniciar
+Create and restart	Crear y reiniciar
+Verifying files	Verificando archivos
+Storage	Almacenamiento
+Measuring files...	Calculando tamaños...
+Game and runtime	Juego y ejecutables
+Build tools	Herramientas de compilación
+Temporary update files	Temporales de actualizaci?n
+Reusable caches	Cachés reutilizables
+Installation and session logs	Registros de instalación y sesión
+Recoverable	Espacio recuperable
+Only installation logs over 30 days old are removed. Reusable caches stay.	Solo borra registros de instalación de más de 30 días. Conserva las cachés.
+Clean old logs	Borrar registros antiguos
+Not enough free disk space.	Espacio insuficiente.
+Choose a different folder.	Elige otra carpeta.
+Copy failed. Check permissions, free space and path length.	Error de copia. Comprueba permisos, espacio y ruta.
+File verification failed.	Error al verificar el archivo.
+Copy cancelled.	Copia cancelada.
+Cannot copy links or inaccessible files.	No se pueden copiar enlaces ni archivos inaccesibles.
+No installed runtime to copy.	No hay instalación para copiar.
 Installation status	Estado de la instalación
 Checks the installed game files and reuses verified files.	Comprueba los archivos instalados y conserva los que pasan la verificación.
 No file selected	Ningún archivo seleccionado
