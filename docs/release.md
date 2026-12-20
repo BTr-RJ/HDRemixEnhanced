@@ -1,5 +1,20 @@
 # Release
 
+## Signed updater validation before publishing
+
+Run these checks from the desktop tree before staging any public assets. Use the trusted signing public key held outside the candidate directory.
+
+    python tools/release/test_update_matrix.py
+    python tools/release/check_update_matrix.py <release-lab> --public-key <trusted-key.pub>
+
+The publishing script must stop on either failure. The release lab holds the signed packages in `candidata`, a release-list fixture in `feed.json`, and a local index of original assets in `originais.json`. The check compares historical packages to the public GitHub inventory. Keep the same signed package hashes throughout a run. Regenerate the evidence when an affected package changes.
+
+1. Validate the staged ZIP and extracted AppImage with `check_runtime_kit.py`. On Linux run `check_linux_scripts.py` on the final extracted image, build in Focal and check required GLIBC symbol versions with readelf for the launcher, setup, EOS bridge and game.
+2. Start each historical launcher in an isolated profile with the signed test feed. Exercise every public variant when changing the updater, installer, dependencies or packaging. Reuse compatible compilers and generated files. Test an invalid signature on Windows and a damaged package on Linux, verify preservation, then retry with valid bytes. Keep old runtimes and user data isolated from real installations.
+3. Collect the update and restart logs, before and after hashes of the runtime and user files, and screenshots of update readiness, the restarted launcher and the running game. Keep the Windows records in `evidencias-windows/matriz/<version>` and Linux records in `evidencias-linux/<version>`. The Linux collector also produces `matrix.json` and the extracted RecompLauncher manifest. Review the game screens. An offer, a download or a single process startup cannot establish a successful migration.
+4. For Android, use the original APK selectors and native verifier with the signed feed. Check the app identity, signing certificate and increasing version code. Store the output in `android-feed.log`. This check covers selection and integrity. Changes to the Android installer additionally need a device installation.
+5. Keep unsupported source versions explicit in the matrix. A separate recovery with a newer launcher does not qualify as a direct migration. Verify downloads, signatures and both launcher manifests again against the public feed after release.
+
 The project version is the `project(ssf2t_hd_remix VERSION x.y.z)` line in `CMakeLists.txt`. The executable's version resource, the launcher's About page, `tools\package-release.ps1` and the artifact names all read it.
 
 ## Windows package
