@@ -2084,12 +2084,18 @@ bool ReadPhase1bMenuPad(const uint8_t* base, int32_t user, uint8_t* state) {
   const char* directory = Phase1bDirectory();
   static const char* menu_file = std::getenv("SSF2T_EOS_MENU_PAD");
   if ((!directory && !menu_file) || user < 0 || user >= 2 || !state) return false;
-  using G = np::Base013Netplay;
-  uint32_t sequence = 0, buttons[2] = {};
-  if (directory && base[G::kGameMode] == character::kLocalVersusGameMode &&
-      LoadBE32(base, G::kStateFunction) == G::kFightLoop) {
+  // Whichever image is running: its Local Match select or fight, and that fight's frame counter.
+  const auto local_fight_frame = [base]<typename G>(uint32_t& frame) {
+    if (base[G::kGameMode] != character::kLocalVersusGameMode || LoadBE32(base, G::kStateFunction) != G::kFightLoop)
+      return false;
+    frame = LoadBE32(base, G::kFrameCounter);
+    return true;
+  };
+  static const bool update = np::NetplayCodeMatches<np::TitleUpdate023Netplay>(base);
+  uint32_t sequence = 0, buttons[2] = {}, frame = 0;
+  if (directory && (update ? local_fight_frame.template operator()<np::TitleUpdate023Netplay>(frame)
+                           : local_fight_frame.template operator()<np::Base013Netplay>(frame))) {
     // Menu wall time can change the amount of simulation before frame zero. Confirm by guest frame.
-    const uint32_t frame = LoadBE32(base, G::kFrameCounter);
     sequence = frame + 100;
     if (frame >= 120 && frame < 132) buttons[0] = buttons[1] = 0x1000;  // Ryu / Ken
     if (frame >= 420 && frame < 432) buttons[0] = 0x1000;  // Japan
