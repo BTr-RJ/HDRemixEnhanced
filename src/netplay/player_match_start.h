@@ -23,14 +23,14 @@ class PlayerMatchStart {
   };
 
   static std::optional<Settings> Read(std::string_view record) {
-    if (!record.starts_with("PM03") || record.size() != Size() ||
+    if (!record.starts_with("PM04") || record.size() != Size() ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
 
   static std::string Encode(std::span<const uint8_t> state, uint32_t stage, uint8_t secrets, uint32_t lobby_seed, uint8_t rotation) {
     if (state.size() != kSnapshotBytes || stage > 31 || secrets > 7 || rotation >= 16 || !Valid(state)) return {};
-    std::string record = "PM03";
+    std::string record = "PM04";
     record.reserve(Size());
     record.push_back(char(stage));
     record.push_back(char(secrets));
@@ -92,12 +92,12 @@ class PlayerMatchStart {
       {0x5c20, 2}, {0x5e20, 2}, {0x103f0, 16}, {0x113d0, 16}, {0x113e8, 4},
       {0x11474, 2}, {0x114f8, 1}, {0x11510, 1}, {0x34fc8, 8},
       {0x38970, 20}, {0x38994, 28}, {0x38fee, 2}, {0x391b6, 10}, {0x39470, 32},
-      {0x399dc, 4}, {kRing, kInputRingBytes}, {kRng, kRngStateBytes},
+      {0x399dc, 4}, {0x399e0, 1}, {kRing, kInputRingBytes}, {kRng, kRngStateBytes},
       {kRng + kRngStateBytes, kSideOrderBytes}, {kSelectSeedOffset, 2}};
 
   // Each ordinal resolves only to a resource valid for that slot in TU023.
   // Reject unknown layouts instead of accepting an address from a peer.
-  struct Slot { size_t offset; std::array<uint32_t, 4> values; };
+  struct Slot { size_t offset; std::array<uint32_t, 16> values; };
   static constexpr Slot kResources[] = {
       {0x5f8, {0, 0x83de2068, 0x83de2066}}, {0x5fc, {0, 0x83de2048}},
       {0x610, {0, 0x83de2028}}, {0x614, {0, 0x83de1fe8}}, {0x618, {0, 0x83de1fa8}},
@@ -105,10 +105,16 @@ class PlayerMatchStart {
       {0x64c, {0, 0x83de1c84, 0x83de1c8c, 0x83de1c98}}, {0x650, {0, 0x83de1ba8}},
       {0x654, {0, 0x83de1ab8}}, {0x658, {0, 0x83de19c8}}, {0x65c, {0, 0x83de18d8}},
       {0x113ac, {0x83de2120}}, {0x113b0, {0x84a265f8}}, {0x113c4, {0xfc2a1000}},
-      {0x38968, {0xfc2aa000, 0xfc2aa080, 0xfc2aa0f0, 0xfc2aa090}}, {0x389b4, {0xfc2f8000}},
+      // TU023 retains any one of sixteen ring slots across Results. Keep
+      // the original PM03 ordinals 0..3 and append the remaining slots.
+      {0x38968, {0xfc2aa000, 0xfc2aa080, 0xfc2aa0f0, 0xfc2aa090,
+                 0xfc2aa010, 0xfc2aa020, 0xfc2aa030, 0xfc2aa040,
+                 0xfc2aa050, 0xfc2aa060, 0xfc2aa070, 0xfc2aa0a0,
+                 0xfc2aa0b0, 0xfc2aa0c0, 0xfc2aa0d0, 0xfc2aa0e0}},
+      {0x389b4, {0xfc2f8000}},
       {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8, 0xfc303a58}},
       {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000}}, {0x389c4, {0xfc2a0e80}},
-      {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700}}};
+      {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700, 0xfc2a0b00}}};
 
   static constexpr size_t Size() {
     size_t bytes = 12 + std::size(kResources);
@@ -118,7 +124,7 @@ class PlayerMatchStart {
 
   static bool Valid(std::span<const uint8_t> state) {
     static_assert(Size() <= kLimit);
-    return !state[0x666] && state[kFade + 3] <= 1 &&
+    return !state[0x666] && state[0x399e0] <= 1 && state[kFade + 3] <= 1 &&
            !LoadBE32(state.data(), kFade + 4) &&
            LoadBE32(state.data(), kFade + 8) == (state[kFade + 3] ? kSelectionFade : 0u) &&
            LoadBE32(state.data(), kRng + kRngStateBytes - 4) < 31 &&

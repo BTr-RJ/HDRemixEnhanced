@@ -49,6 +49,30 @@ int main(int argc, char** argv) {
   auto copy = local;
   if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
   if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;
+  // A real TU023 rotation retained ring slot 1 and fighter 2. Exercise
+  // every legal ordinal and reject both unaligned and out-of-range values.
+  auto next = zero;
+  for (unsigned i = 0; i < 16; ++i) {
+    for (uint32_t fighter : {0u, 0xfc2a0700u, 0xfc2a0b00u}) {
+      ssf2t::StoreBE32(next.data(), 0x38968, 0xfc2aa000 + 16 * i);
+      ssf2t::StoreBE32(next.data(), 0x399d8, fighter);
+      next[0x399e0] = i % 2;
+      const auto record = PlayerMatchStart::Encode(next, 3, 0, 42, 2);
+      auto viewer = local;
+      if (record.size() != block.start.size() ||
+          !PlayerMatchStart::Reconstruct(record, viewer) || viewer != next) return 15;
+    }
+  }
+  for (uint32_t invalid : {0xfc2aa011u, 0xfc2aa100u}) {
+    ssf2t::StoreBE32(next.data(), 0x38968, invalid);
+    if (!PlayerMatchStart::Encode(next, 3, 0, 42, 2).empty()) return 16;
+  }
+  next = zero;
+  ssf2t::StoreBE32(next.data(), 0x399d8, 0xfc2a0f00);
+  if (!PlayerMatchStart::Encode(next, 3, 0, 42, 2).empty()) return 17;
+  next = zero;
+  next[0x399e0] = 2;
+  if (!PlayerMatchStart::Encode(next, 3, 0, 42, 2).empty()) return 18;
   if (argc == 5) {
     auto rotated = Read(argv[4]);
     auto viewer = Read(argv[2]);
