@@ -17,7 +17,7 @@ namespace ssf2t::online {
 class CasualRoom {
  public:
   static constexpr uint32_t kProtocol = 1;
-  static constexpr size_t kMaxMembers = 8;
+  static constexpr size_t kMaxMembers = 6;
 
   struct FightId {
     std::string lobby;

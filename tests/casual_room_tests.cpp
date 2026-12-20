@@ -22,16 +22,16 @@ void Check(bool condition, const char* message) {
 }
 
 void TestConcurrentJoinOrder() {
-  // EOS callbacks are serialized. Exercise every ordering of eight joins
-  // competing for the seven places still available after the owner.
-  std::array<std::string_view, 8> incoming{"A", "B", "C", "D", "E", "F", "G", "H"};
+  // EOS callbacks are serialized. Exercise every ordering of six joins
+  // competing for the five places still available after the owner.
+  std::array<std::string_view, 6> incoming{"A", "B", "C", "D", "E", "F"};
   do {
     CasualRoom room("room", "owner", 8);
-    for (size_t i = 0; i < 7; ++i) {
-      Check(room.Join(incoming[i]) == Join::kJoined, "admit the first seven guests");
+    for (size_t i = 0; i + 1 < incoming.size(); ++i) {
+      Check(room.Join(incoming[i]) == Join::kJoined, "admit the first five guests");
       Check(room.Join(incoming[i]) == Join::kAlreadyMember, "ignore duplicate member callbacks");
     }
-    Check(room.Join(incoming.back()) == Join::kFull && room.Count() == 8, "cap the room at eight");
+    Check(room.Join(incoming.back()) == Join::kFull && room.Count() == 6, "cap TU023 rooms at six even for old eight-seat requests");
     Check(room.Queue().empty(), "joining the room alone never queues a spectator");
     Check(room.Leave(incoming[1]) && room.Join(incoming.back()) == Join::kJoined, "reuse an open slot");
   } while (std::ranges::next_permutation(incoming).found);
