@@ -498,7 +498,7 @@ if(SSF2T_GGPO_SYNCTEST)
     set_tests_properties(ssf2t_ggpo_confirmed_inputs_tests PROPERTIES RUN_SERIAL TRUE TIMEOUT 20)
 endif()
 
-add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp src/online/secret_characters.cpp)
+add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp src/online/secret_characters.cpp src/updater/sha256.cpp src/updater/update_paths.cpp)
 target_include_directories(ssf2t_casual_room_tests PRIVATE src)
 target_compile_features(ssf2t_casual_room_tests PRIVATE cxx_std_20)
 add_dependencies(ssf2t_runtime_tests ssf2t_casual_room_tests)
