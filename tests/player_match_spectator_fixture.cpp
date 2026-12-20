@@ -64,6 +64,20 @@ int main(int argc, char** argv) {
           !PlayerMatchStart::Reconstruct(record, viewer) || viewer != next) return 15;
     }
   }
+  // TU023 retained this resource when the third seat became P1.
+  // Only the new ordinal is legal, not an arbitrary neighbouring address.
+  next = zero;
+  next[0xab2] = 3;
+  next[0x103ee] = 0xff;
+  next[0x103ef] = 0x60;
+  ssf2t::StoreBE32(next.data(), 0x389c0, 0x84b148e8);
+  auto viewer = local;
+  const auto record = PlayerMatchStart::Encode(next, 3, 0, 42, 2);
+  if (record.size() != block.start.size() ||
+      !PlayerMatchStart::Reconstruct(record, viewer) || viewer != next) return 19;
+  ssf2t::StoreBE32(next.data(), 0x389c0, 0x84b148e9);
+  if (!PlayerMatchStart::Encode(next, 3, 0, 42, 2).empty()) return 20;
+  next = zero;
   for (uint32_t invalid : {0xfc2aa011u, 0xfc2aa100u}) {
     ssf2t::StoreBE32(next.data(), 0x38968, invalid);
     if (!PlayerMatchStart::Encode(next, 3, 0, 42, 2).empty()) return 16;
