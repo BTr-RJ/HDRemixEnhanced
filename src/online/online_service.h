@@ -230,7 +230,7 @@ class OnlineService {
   OnlineProfile Profile() const;
   std::optional<ActivePeer> Peer() const;
   bool WaitingInPlayerMatch() const;
-  bool HostingPlayerMatchSeats() const;
+  bool PlayingPlayerMatchSeats() const;
   // The peer of the last match that ended because no connection could be made, for a while after it ended.
   std::optional<ActivePeer> FailedPeer() const;
   ServiceCapabilities Capabilities() const;

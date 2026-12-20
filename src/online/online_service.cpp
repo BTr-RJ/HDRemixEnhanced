@@ -769,9 +769,9 @@ bool OnlineService::SignedIn() const {
   return settings_.enabled && Connected();
 }
 
-bool OnlineService::HostingPlayerMatchSeats() const {
+bool OnlineService::PlayingPlayerMatchSeats() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  return match_ && match_->role == "host" && !match_->tournament && !match_->casual_duel &&
+  return match_ && !match_->tournament && !match_->casual_duel &&
          hosting_slots_.Valid() && hosting_slots_.total > 2;
 }
 
