@@ -37,6 +37,13 @@ class EosMenuMailbox {
     return true;
   }
 
+  bool CanSend(std::string_view kind, unsigned sequence, unsigned pending_limit) const {
+    if (!pending_limit) return false;
+    if (sequence <= pending_limit) return true;
+    std::error_code error;
+    return !std::filesystem::exists(Path(kind, sequence - pending_limit), error) && !error;
+  }
+
   bool Take(std::string_view kind, std::string& message, unsigned& sequence) const {
     const auto path = Path(kind, sequence);
     std::ifstream input(path, std::ios::binary);

@@ -6,7 +6,9 @@
 #include <eos_sdk.h>
 
 #include <array>
+#include <map>
 #include <ostream>
+#include <span>
 #include <utility>
 
 #include "online/eos_menu_link.h"
@@ -61,7 +63,7 @@ class EosLobbyVoice {
         if (joined_ && room_.empty()) FindRoom();
         if (joined_ && !room_.empty()) {
           ApplyReceiveSettings();
-          SetSending(peer_ && now < talk_until_);
+          SetSending((peer_ || !members_.empty()) && now < talk_until_);
         }
       } else if (joined_ && !leaving_) {
         Leave();
@@ -70,7 +72,31 @@ class EosLobbyVoice {
     Publish(mailbox);
   }
 
+  void PumpGroup(const EosMenuMailbox& mailbox, const std::string& lobby, std::span<const EOS_ProductUserId> members,
+                 Clock::time_point now) {
+    if (lobby != lobby_id_) members_.clear();
+    std::erase_if(members_, [&](const auto& entry) { return std::ranges::find(members, entry.first) == members.end(); });
+    for (const auto member : members) {
+      if (member && member != local_ && members_.try_emplace(member).second) receiving_applied_ = false;
+    }
+    Pump(mailbox, lobby, nullptr, now);
+  }
+
  private:
+  struct Participant {
+    bool speaking = false;
+    bool muted = false;
+    bool audio_ready = false;
+    bool preferences_set = false;
+    int volume = 50;
+  };
+
+  static std::string VoiceUserId(EOS_ProductUserId user) {
+    char text[EOS_PRODUCTUSERID_MAX_LENGTH + 1]{};
+    int32_t length = sizeof(text);
+    return EOS_ProductUserId_ToString(user, text, &length) == EOS_EResult::EOS_Success ? text : "";
+  }
+
   static std::string DevicesJson(const std::vector<VoiceDevice>& devices) {
     std::string json = "[";
     for (const auto& device : devices) {
@@ -85,11 +111,22 @@ class EosLobbyVoice {
                          : failed_ ? "failed"
                          : !settings_.enabled ? "off"
                          : joined_ && !room_.empty() ? "ready" : "joining";
+    std::string participants = "[";
+    for (const auto& [id, member] : members_) {
+      if (participants.size() > 1) participants += ',';
+      participants += "{\"id\":" + social_wire::Quote(VoiceUserId(id)) +
+                      ",\"speaking\":" + (member.speaking && !member.muted && !settings_.muted ? "true" : "false") +
+                      ",\"muted\":" + (member.muted ? "true" : "false") +
+                      ",\"volume\":" + std::to_string(member.volume) + '}';
+    }
+    participants += ']';
     const std::string state = "{\"lobby\":" + social_wire::Quote(lobby_id_) + ",\"status\":\"" + status +
                               "\",\"speaking\":" + (peer_speaking_ && !settings_.muted ? "true" : "false") +
                               ",\"talking\":" + (sending_ ? "true" : "false") +
-                              ",\"inputs\":" + DevicesJson(inputs_) + ",\"outputs\":" + DevicesJson(outputs_) + '}';
-    if (state != published_ && mailbox.Send("voice-state", state, outgoing_)) published_ = state;
+                              ",\"inputs\":" + DevicesJson(inputs_) + ",\"outputs\":" + DevicesJson(outputs_) +
+                              ",\"participants\":" + participants + '}';
+    if (state != published_ && (members_.empty() || mailbox.CanSend("voice-state", outgoing_, 16)) &&
+        mailbox.Send("voice-state", state, outgoing_)) published_ = state;
   }
 
   void ReadRequests(const EosMenuMailbox& mailbox, Clock::time_point now) {
@@ -111,6 +148,16 @@ class EosLobbyVoice {
         if (Available() && settings.enabled && changed) SetDevices();
       } else if (op == "talk") {
         talk_until_ = settings_.enabled && VoiceBool(*message, "held") ? now + kVoiceTalkLease : Clock::time_point{};
+      } else if (op == "participant") {
+        const auto id = VoiceString(*message, "id");
+        const auto entry = std::ranges::find_if(members_, [&](const auto& member) { return VoiceUserId(member.first) == id; });
+        if (entry != members_.end()) {
+          const auto preferences = ReadVoiceSettings(*message);
+          entry->second.muted = preferences.muted;
+          entry->second.volume = preferences.volume;
+          entry->second.preferences_set = true;
+          if (!room_.empty() && entry->second.audio_ready) ApplyParticipant(entry->first, entry->second);
+        }
       }
     }
   }
@@ -165,8 +212,13 @@ class EosLobbyVoice {
 
   static void EOS_CALL OnParticipant(const EOS_RTCAudio_ParticipantUpdatedCallbackInfo* info) {
     auto& self = *static_cast<EosLobbyVoice*>(info->ClientData);
-    if (info->RoomName && self.room_ == info->RoomName && info->ParticipantId == self.peer_) {
-      self.peer_speaking_ = info->bSpeaking == EOS_TRUE;
+    if (!info->RoomName || self.room_ != info->RoomName) return;
+    if (info->ParticipantId == self.peer_) self.peer_speaking_ = info->bSpeaking == EOS_TRUE;
+    if (const auto it = self.members_.find(info->ParticipantId); it != self.members_.end()) {
+      auto& member = it->second;
+      member.speaking = info->bSpeaking == EOS_TRUE;
+      if (!std::exchange(member.audio_ready, true) && member.preferences_set)
+        self.ApplyParticipant(it->first, member);
     }
   }
 
@@ -197,14 +249,23 @@ class EosLobbyVoice {
     const EOS_RTCAudio_UpdateReceivingVolumeOptions volume{EOS_RTCAUDIO_UPDATERECEIVINGVOLUME_API_LATEST, local_,
                                                            room_.c_str(), float(settings_.volume)};
     EOS_RTCAudio_UpdateReceivingVolume(audio_, &volume, this, OnSettingsApplied<EOS_RTCAudio_UpdateReceivingVolumeCallbackInfo>);
-    // A TU023 lobby has one opponent. Apply the local mute even before that player joins voice.
     SetReceiving(!settings_.muted);
+    for (const auto& [id, member] : members_) {
+      if (member.audio_ready && member.preferences_set) ApplyParticipant(id, member);
+    }
     receiving_applied_ = true;
   }
 
-  void SetReceiving(bool enabled) {
+  void ApplyParticipant(EOS_ProductUserId id, const Participant& participant) {
+    SetReceiving(!settings_.muted && !participant.muted, id);
+    const EOS_RTCAudio_UpdateParticipantVolumeOptions volume{EOS_RTCAUDIO_UPDATEPARTICIPANTVOLUME_API_LATEST,
+                                                            local_, room_.c_str(), id, float(participant.volume)};
+    EOS_RTCAudio_UpdateParticipantVolume(audio_, &volume, this, OnSettingsApplied<EOS_RTCAudio_UpdateParticipantVolumeCallbackInfo>);
+  }
+
+  void SetReceiving(bool enabled, EOS_ProductUserId id = nullptr) {
     const EOS_RTCAudio_UpdateReceivingOptions receive{EOS_RTCAUDIO_UPDATERECEIVING_API_LATEST, local_, room_.c_str(),
-                                                      nullptr, enabled ? EOS_TRUE : EOS_FALSE};
+                                                      id, enabled ? EOS_TRUE : EOS_FALSE};
     EOS_RTCAudio_UpdateReceiving(audio_, &receive, this, OnSettingsApplied<EOS_RTCAudio_UpdateReceivingCallbackInfo>);
   }
 
@@ -269,6 +330,10 @@ class EosLobbyVoice {
     Unsubscribe();
     room_.clear();
     peer_speaking_ = false;
+    for (auto& [_, member] : members_) {
+      member.speaking = false;
+      member.audio_ready = false;
+    }
     talk_until_ = {};
     receiving_applied_ = false;
   }
@@ -287,6 +352,7 @@ class EosLobbyVoice {
   std::ostream* log_ = nullptr;
   std::string lobby_id_, room_, published_;
   VoiceSettings settings_;
+  std::map<EOS_ProductUserId, Participant> members_;
   std::vector<VoiceDevice> inputs_, outputs_;
   Clock::time_point talk_until_{};
   unsigned incoming_ = 1, outgoing_ = 1;

@@ -1,7 +1,8 @@
 // This test substitutes the small Lobby API surface the coordinator uses. It never contacts Epic.
-#include "eos_casual_members.h"
+#include "eos_casual_lobby.h"
 
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <iostream>
 #include <map>
@@ -19,6 +20,7 @@ struct EOS_LobbyHandle {
   std::string bucket;
   EOS_ProductUserId owner = nullptr;
   uint32_t capacity = 0;
+  EOS_ELobbyPermissionLevel permission = EOS_LPL_INVITEONLY;
   Attributes attrs;
   std::map<EOS_ProductUserId, Attributes> members;
   std::vector<std::function<void()>> work;
@@ -29,6 +31,20 @@ struct EOS_LobbyHandle {
   }
 };
 struct EOS_LobbyDetailsHandle { EOS_LobbyHandle copy; };
+struct EOS_LobbySearchHandle {
+  EOS_HLobby service;
+  bool found = false;
+  std::string bucket;
+};
+struct EOS_P2PHandle {
+  struct Packet {
+    EOS_ProductUserId from;
+    EOS_P2P_SocketId socket;
+    uint8_t channel;
+    std::string bytes;
+  };
+  std::map<EOS_ProductUserId, std::deque<Packet>> inbox;
+};
 struct EOS_LobbyModificationHandle {
   EOS_HLobby service;
   EOS_ProductUserId member;
@@ -46,7 +62,8 @@ EOS_EResult EOS_CALL EOS_ProductUserId_ToString(EOS_ProductUserId user, char* ou
 
 void EOS_CALL EOS_Lobby_CreateLobby(EOS_HLobby service, const EOS_Lobby_CreateLobbyOptions* o, void* ctx,
                                    EOS_Lobby_OnCreateLobbyCallback callback) {
-  CHECK(o->PermissionLevel == EOS_LPL_INVITEONLY && o->bDisableHostMigration);
+  CHECK(o->bDisableHostMigration);
+  service->permission = o->PermissionLevel;
   service->bucket = o->BucketId;
   service->capacity = o->MaxLobbyMembers;
   service->owner = o->LocalUserId;
@@ -59,10 +76,10 @@ void EOS_CALL EOS_Lobby_CreateLobby(EOS_HLobby service, const EOS_Lobby_CreateLo
 
 void EOS_CALL EOS_Lobby_JoinLobby(EOS_HLobby service, const EOS_Lobby_JoinLobbyOptions* o, void* ctx,
                                  EOS_Lobby_OnJoinLobbyCallback callback) {
-  CHECK(service->members.size() < service->capacity);
-  service->members[o->LocalUserId] = {};
+  const bool full = service->members.size() >= service->capacity;
+  if (!full) service->members[o->LocalUserId] = {};
   service->work.emplace_back([=] {
-    const EOS_Lobby_JoinLobbyCallbackInfo out{EOS_Success, ctx, service->id.c_str()};
+    const EOS_Lobby_JoinLobbyCallbackInfo out{full ? EOS_LimitExceeded : EOS_Success, ctx, service->id.c_str()};
     callback(&out);
   });
 }
@@ -101,7 +118,7 @@ EOS_EResult EOS_CALL EOS_LobbyDetails_CopyInfo(EOS_HLobbyDetails h, const EOS_Lo
   info->BucketId = copy.bucket.c_str();
   info->LobbyOwnerUserId = copy.owner;
   info->MaxMembers = copy.capacity;
-  info->PermissionLevel = EOS_LPL_INVITEONLY;
+  info->PermissionLevel = copy.permission;
   *out = info;
   return EOS_Success;
 }
@@ -178,6 +195,72 @@ void EOS_CALL EOS_Lobby_UpdateLobby(EOS_HLobby service, const EOS_Lobby_UpdateLo
 }
 
 void EOS_CALL EOS_LobbyModification_Release(EOS_HLobbyModification h) { delete h; }
+
+EOS_EResult EOS_CALL EOS_Lobby_CreateLobbySearch(EOS_HLobby h, const EOS_Lobby_CreateLobbySearchOptions*,
+                                                EOS_HLobbySearch* out) {
+  *out = new EOS_LobbySearchHandle{h, false, {}};
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_LobbySearch_SetParameter(EOS_HLobbySearch h, const EOS_LobbySearch_SetParameterOptions* o) {
+  CHECK(std::strcmp(o->Parameter->Key, EOS_LOBBY_SEARCH_BUCKET_ID) == 0);
+  h->bucket = o->Parameter->Value.AsUtf8;
+  return EOS_Success;
+}
+
+void EOS_CALL EOS_LobbySearch_Find(EOS_HLobbySearch h, const EOS_LobbySearch_FindOptions*, void* context,
+                                   EOS_LobbySearch_OnFindCallback callback) {
+  h->service->work.emplace_back([=] {
+    h->found = h->service->permission == EOS_LPL_PUBLICADVERTISED && h->service->bucket == h->bucket &&
+               !h->service->members.empty() && h->service->members.size() < h->service->capacity;
+    const EOS_LobbySearch_FindCallbackInfo result{EOS_Success, context};
+    callback(&result);
+  });
+}
+
+uint32_t EOS_CALL EOS_LobbySearch_GetSearchResultCount(EOS_HLobbySearch h,
+                                                       const EOS_LobbySearch_GetSearchResultCountOptions*) {
+  return h->found ? 1 : 0;
+}
+
+EOS_EResult EOS_CALL EOS_LobbySearch_CopySearchResultByIndex(EOS_HLobbySearch h,
+                                                             const EOS_LobbySearch_CopySearchResultByIndexOptions* o,
+                                                             EOS_HLobbyDetails* out) {
+  if (!h->found || o->LobbyIndex != 0) return EOS_NotFound;
+  *out = new EOS_LobbyDetailsHandle{*h->service};
+  return EOS_Success;
+}
+
+void EOS_CALL EOS_LobbySearch_Release(EOS_HLobbySearch h) { delete h; }
+
+EOS_EResult EOS_CALL EOS_P2P_SendPacket(EOS_HP2P h, const EOS_P2P_SendPacketOptions* o) {
+  CHECK(o->DataLengthBytes <= EOS_P2P_MAX_PACKET_SIZE);
+  h->inbox[o->RemoteUserId].push_back({o->LocalUserId, *o->SocketId, o->Channel,
+                                     {static_cast<const char*>(o->Data), o->DataLengthBytes}});
+  return EOS_Success;
+}
+
+EOS_EResult EOS_CALL EOS_P2P_ReceivePacket(EOS_HP2P h, const EOS_P2P_ReceivePacketOptions* o, EOS_ProductUserId* from,
+                                          EOS_P2P_SocketId* socket, uint8_t* channel, void* data, uint32_t* size) {
+  auto& packets = h->inbox[o->LocalUserId];
+  if (packets.empty()) return EOS_NotFound;
+  const auto& packet = packets.front();
+  CHECK(packet.bytes.size() <= o->MaxDataSizeBytes && packet.channel == *o->RequestedChannel);
+  *from = packet.from;
+  *socket = packet.socket;
+  *channel = packet.channel;
+  *size = uint32_t(packet.bytes.size());
+  std::memcpy(data, packet.bytes.data(), packet.bytes.size());
+  packets.pop_front();
+  return EOS_Success;
+}
+
+EOS_NotificationId EOS_CALL EOS_P2P_AddNotifyPeerConnectionRequest(EOS_HP2P,
+    const EOS_P2P_AddNotifyPeerConnectionRequestOptions*, void*, EOS_P2P_OnIncomingConnectionRequestCallback) { return 1; }
+
+void EOS_CALL EOS_P2P_RemoveNotifyPeerConnectionRequest(EOS_HP2P, EOS_NotificationId) {}
+EOS_EResult EOS_CALL EOS_P2P_AcceptConnection(EOS_HP2P, const EOS_P2P_AcceptConnectionOptions*) { return EOS_Success; }
+EOS_EResult EOS_CALL EOS_P2P_CloseConnections(EOS_HP2P, const EOS_P2P_CloseConnectionsOptions*) { return EOS_Success; }
 
 void Simulate(int size, const std::filesystem::path& folder) {
   EOS_LobbyHandle sdk;
@@ -321,14 +404,112 @@ void SimulateCasual() {
   CHECK(!ReadCasualMembers(&details, room, sdk.bucket));
 }
 
+void SimulateCasualBridge(const std::filesystem::path& directory) {
+  using ssf2t::online::EosCasualLobby;
+  using ssf2t::online::EosMenuMailbox;
+  EOS_LobbyHandle lobby;
+  EOS_P2PHandle p2p;
+  std::array<EOS_ProductUserIdDetails, 9> ids;
+  std::array<EosCasualLobby, 9> bridges;
+  std::array<unsigned, 9> command{}, state{}, chat{}, chat_command{};
+  std::array<std::string, 9> view;
+  std::vector<EosMenuMailbox> mailboxes;
+  command.fill(1);
+  state.fill(1);
+  chat.fill(1);
+  chat_command.fill(1);
+  for (size_t i = 0; i < bridges.size(); ++i) {
+    ids[i].text = std::string(31, '0') + char('0' + i);
+    bridges[i].Configure(&lobby, &p2p, &ids[i], "mock", true);
+    const auto folder = directory / std::to_string(i);
+    std::filesystem::create_directories(folder);
+    mailboxes.emplace_back(folder);
+  }
+  auto now = EosCasualLobby::Clock::now();
+  const auto tick = [&](int steps = 4) {
+    for (int step = 0; step < steps; ++step) {
+      now += std::chrono::seconds(1);
+      for (size_t i = 0; i < bridges.size(); ++i) {
+        bridges[i].Pump(mailboxes[i], now);
+        std::string wire;
+        while (mailboxes[i].Take("casual-state", wire, state[i])) view[i] = std::move(wire);
+      }
+      lobby.Tick();
+    }
+  };
+  const auto request = [&](size_t i, std::string_view text) {
+    CHECK(mailboxes[i].Send("casual-command", text, command[i]));
+  };
+
+  request(0, R"({"op":"host","capacity":8,"private":true})");
+  tick();
+  CHECK(bridges[0].Id() == lobby.id && lobby.permission == EOS_LPL_INVITEONLY);
+  request(1, R"({"op":"search"})");
+  tick();
+  CHECK(view[1].find(R"("rooms":[])") != std::string::npos);
+  request(0, R"({"op":"leave","id":"simulation"})");
+  tick(6);
+  CHECK(bridges[0].Id().empty() && lobby.members.empty());
+  lobby.id = "test-public";
+
+  request(0, R"({"op":"host","capacity":8,"private":false})");
+  tick();
+  for (size_t i = 1; i < bridges.size(); ++i) request(i, R"({"op":"search"})");
+  tick();
+  CHECK(view[8].find("test-public") != std::string::npos);
+  for (size_t i = 1; i < bridges.size(); ++i) request(i, R"({"op":"join","id":"test-public"})");
+  tick(6);
+  CHECK(lobby.members.size() == 8 && bridges[8].Id().empty());
+  CHECK(view[1].find(R"("authoritative":true)") != std::string::npos);
+  CHECK(view[1].find(ids[7].text) != std::string::npos);
+  CHECK(lobby.attrs.empty());  // No identities, seat assignment or queue in search attributes.
+
+  request(1, R"({"op":"queue","id":"test-public"})");
+  tick();
+  request(2, R"({"op":"queue_again","id":"test-public"})");
+  tick();
+  request(0, R"({"op":"assign","id":"test-public"})");
+  tick();
+  CHECK(view[7].find(R"("fight":1)") != std::string::npos);
+  CHECK(mailboxes[7].Send("casual-chat-send", R"({"id":"test-public","text":"Spectator message"})", chat_command[7]));
+  tick();
+  std::string line;
+  for (size_t i = 0; i < 8; ++i) {
+    CHECK(mailboxes[i].Take("casual-chat", line, chat[i]));
+    CHECK(line.find("Spectator message") != std::string::npos && line.find(ids[7].text) != std::string::npos);
+  }
+  CHECK(!mailboxes[8].Take("casual-chat", line, chat[8]));
+  request(3, R"({"op":"queue","id":"test-public"})");
+  tick();
+  request(7, R"({"op":"result","id":"test-public","fight":1,"outcome":2})");
+  request(1, R"({"op":"result","id":"test-public","fight":1,"outcome":1})");
+  tick();
+  CHECK(view[7].find(R"("fight":1)") != std::string::npos);
+  request(2, R"({"op":"result","id":"test-public","fight":1,"outcome":1})");
+  tick();
+  CHECK(view[7].find(R"("fight":2)") != std::string::npos);
+  CHECK(view[7].find(ids[1].text + "\",\"" + ids[3].text) != std::string::npos);
+  request(1, R"({"op":"leave","id":"test-public"})");
+  tick(6);
+  CHECK(bridges[0].Id() == lobby.id && bridges[1].Id().empty());
+  CHECK(view[7].find(R"("fight":1)") == std::string::npos);
+  request(0, R"({"op":"leave","id":"test-public"})");
+  tick(6);
+  for (auto& bridge : bridges) CHECK(bridge.Id().empty());
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return 2;
-  SimulateCasual();
-  std::cout << "EOS simulation: Casual lobby options, cached membership and queue intents passed\n";
-  if (std::string_view(argv[1]) == "--casual") return 0;
   const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  SimulateCasual();
+  if (std::string_view(argv[1]) == "--casual") {
+    SimulateCasualBridge(std::filesystem::temp_directory_path() / ("hdremix-casual-" + std::to_string(stamp)));
+    std::cout << "EOS simulation: private and public Casual, eight seats, queue assignment and chat passed\n";
+    return 0;
+  }
   const auto directory = std::filesystem::path(argv[1]) / std::to_string(stamp);
   CHECK(!std::filesystem::exists(directory));
+  SimulateCasualBridge(directory / "casual");
   Simulate(4, directory / "four");
   Simulate(8, directory / "eight");
   std::cout << "EOS coordinator simulation: full 4 and 8 seat tournaments, FT2, disagreement, retry and shutdown passed\n";

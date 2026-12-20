@@ -60,6 +60,7 @@
 
 #include "online/eos_menu_link.h"
 #include "eos-lobby-voice.h"
+#include "eos_casual_lobby.h"
 #include "eos_social.h"
 #include "eos_tournament.h"
 #include "online/eos_ranked.h"
@@ -495,10 +496,14 @@ class EosBridge {
         EOS_Lobby_RemoveNotifyLobbyInviteReceived(lobby_, tournament_invite_notify_);
       tournament_.Close();
       const auto shutdown_deadline = std::chrono::steady_clock::now() + 500ms;
-      while (!tournament_.id().empty() && std::chrono::steady_clock::now() < shutdown_deadline) {
+      while ((!tournament_.id().empty() || !casual_room_.Id().empty() || casual_room_.Busy()) &&
+             std::chrono::steady_clock::now() < shutdown_deadline) {
+        casual_room_.Leave();
         EOS_Platform_Tick(platform_);
         std::this_thread::sleep_for(5ms);
       }
+      casual_room_voice_.Stop();
+      casual_room_.StopTransport();
       social_.reset();
       EOS_Platform_Release(platform_);
     }
@@ -594,11 +599,18 @@ class EosBridge {
     }
     if (!overlay_session_.empty() && std::chrono::steady_clock::now() >= overlay_join_deadline_)
       FinishOverlayJoin(EOS_TimedOut);
+    if (const auto completed = casual_room_.TakeOverlayCompletion())
+      AcknowledgeOverlay(completed->first, completed->second);
     if (!overlay_pending_.details && overlay_pending_.lobby.empty()) return;
     auto pending = std::exchange(overlay_pending_, {});
     if (!lobby_id_.empty() || !overlay_session_.empty()) {
       if (pending.details) EOS_LobbyDetails_Release(pending.details);
       AcknowledgeOverlay(pending.event, EOS_AlreadyPending);
+      return;
+    }
+    if (pending.details && casual_room_.IsRoom(tournament::GetLobbyInfo(pending.details))) {
+      if (!casual_room_.JoinInvited(tournament::Details(pending.details), pending.event))
+        AcknowledgeOverlay(pending.event, EOS_AlreadyPending);
       return;
     }
     if (pending.details && tournament_.Owns(tournament::GetLobbyInfo(pending.details))) {
@@ -1226,6 +1238,13 @@ class EosBridge {
       StartOverlay();
 #endif
       voice_.Start(platform_, lobby_, local_, log_);
+      if (menu_guest_ == "tu023" && Env("SSF2T_EOS_CASUAL_ROOM_TEST") == "1") {
+        casual_room_voice_.Start(platform_, lobby_, local_, log_);
+        casual_room_.Configure(lobby_, p2p_, local_, casual_bucket_, casual_room_voice_.Available());
+        std::error_code voice_directory;
+        fs::create_directories(own_ / "casual-voice", voice_directory);
+        if (!voice_directory) casual_voice_mailbox_.emplace(own_ / "casual-voice");
+      }
     }
     if (open_ && epic_account_ && menu_guest_ == "tu023") {
       const EOS_Lobby_AddNotifyLobbyInviteReceivedOptions notify{EOS_LOBBY_ADDNOTIFYLOBBYINVITERECEIVED_API_LATEST};
@@ -1286,6 +1305,13 @@ class EosBridge {
       }
       if (ranked_ && !TickRanked(mailbox)) return false;
       PumpTournament(mailbox, social_mailbox);
+      const auto casual_now = std::chrono::steady_clock::now();
+      if (casual_voice_mailbox_) casual_room_.SetDisplayName(PublishedName());
+      casual_room_.Pump(mailbox, casual_now);
+      if (casual_voice_mailbox_ && casual_now >= casual_voice_poll_) {
+        casual_room_voice_.PumpGroup(*casual_voice_mailbox_, casual_room_.Id(), casual_room_.Members(), casual_now);
+        casual_voice_poll_ = casual_now + 50ms;
+      }
       if (!ranked_leave_.empty() && (ranked_finished_ || std::chrono::steady_clock::now() >= ranked_leave_deadline_)) {
         const auto leave = std::exchange(ranked_leave_, {});
         if (!MenuRequest(mailbox, leave)) return false;
@@ -2301,7 +2327,12 @@ class EosBridge {
     activity.lobby_presence = !lobby_id_.empty() && LobbyPresenceEnabled();
     activity.state = remote_ ? social::SocialState::kMatch
                              : !lobby_id_.empty() ? social::SocialState::kLobby : social::SocialState::kMenu;
-    if (!tournament_.id().empty()) {
+    if (!casual_room_.Id().empty() && tournament_.id().empty()) {
+      activity.lobby_presence = false;
+      activity.state = social::SocialState::kLobby;
+      activity.lobby_id = casual_room_.Id();
+      if (casual_room_.Public() && social_privacy_ == social::Privacy::kFull) activity.join_info = casual_room_.Id();
+    } else if (!tournament_.id().empty()) {
       activity.lobby_presence = social_privacy_ == social::Privacy::kFull;
       if (!remote_) activity.state = social::SocialState::kLobby;
       if (tournament_.CanInvite()) activity.lobby_id = tournament_.id();
@@ -2310,6 +2341,7 @@ class EosBridge {
       if (!menu_ranked_) activity.join_info = lobby_id_;
     }
     social_->ForgetJoinedInvites(lobby_id_, tournament_.id());
+    social_->ForgetJoinedInvites(casual_room_.Id(), {});
     // The invite may stay in the EOS cache after the owner destroys its lobby.
     // Publish closed room tokens so only invitations for those rooms are retired.
     social_->SetOwnedRooms(lobby_owner_ ? std::string_view(lobby_id_) : std::string_view{},
@@ -2406,6 +2438,9 @@ class EosBridge {
                                                                 invite_id.c_str()};
     EOS_HLobbyDetails details = nullptr;
     if (EOS_Lobby_CopyLobbyDetailsHandleByInviteId(lobby_, &copy, &details) != EOS_Success || !details) return {};
+    if (casual_room_.IsRoom(tournament::GetLobbyInfo(details))) {
+      return casual_room_.JoinInvited(tournament::Details(details)) ? "null" : "";
+    }
     if (tournament_.Owns(tournament::GetLobbyInfo(details))) {
       return tournament_.Join(tournament::Details(details)) ? "null" : "";
     }
@@ -2435,8 +2470,12 @@ class EosBridge {
       if (lobby_result_ == EOS_Success) {
         const EOS_LobbySearch_CopySearchResultByIndexOptions copy{EOS_LOBBYSEARCH_COPYSEARCHRESULTBYINDEX_API_LATEST, 0};
         EOS_HLobbyDetails details = nullptr;
-        if (EOS_LobbySearch_CopySearchResultByIndex(search, &copy, &details) == EOS_Success && details)
-          ad = RegisterRoom(details, official_overlay);
+        if (EOS_LobbySearch_CopySearchResultByIndex(search, &copy, &details) == EOS_Success && details) {
+          if (!official_overlay && casual_room_.IsRoom(tournament::GetLobbyInfo(details)))
+            ad = casual_room_.JoinInvited(tournament::Details(details)) ? "null" : "";
+          else
+            ad = RegisterRoom(details, official_overlay);
+        }
       }
     }
     if (lobby_result_ != EOS_RequestInProgress) EOS_LobbySearch_Release(search);  // never while its answer is still due
@@ -3299,6 +3338,10 @@ class EosBridge {
   uint32_t menu_ggpo_sent_ = 0, menu_ggpo_received_ = 0;
   EOS_ENetworkConnectionType route_ = EOS_NCT_NoConnection;
   tournament::Lobby tournament_;
+  ssf2t::online::EosCasualLobby casual_room_;
+  ssf2t::online::EosLobbyVoice casual_room_voice_;
+  std::optional<ssf2t::online::EosMenuMailbox> casual_voice_mailbox_;
+  std::chrono::steady_clock::time_point casual_voice_poll_{};
   std::optional<tournament::Pair> tournament_pair_;
   std::deque<std::pair<std::string, std::chrono::steady_clock::time_point>> tournament_invites_;
   std::chrono::steady_clock::time_point next_tournament_invite_{};
