@@ -833,8 +833,6 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
-    if (voice.status == "off" && CanOpenChat() && !ModalDialog::AnyOpen())
-      DrawOnlineNotice(Tr("Voice settings - F9"), false, 1);
     if (g_client->VoicePreferences().enabled && voice.status == "ready") {
       if (voice.speaking) {
         const auto peer = Online().Peer();
