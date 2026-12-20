@@ -1,0 +1,126 @@
+diff --git a/src/include/ggponet.h b/src/include/ggponet.h
+index cc413ae..859fe98 100644
+--- a/src/include/ggponet.h
++++ b/src/include/ggponet.h
+@@ -454,6 +454,17 @@ GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_frame_delay(GGPOSession *,
+  */
+ GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_max_prediction_frames(GGPOSession *, int frames);
+ 
++/*
++ * A read-only tap of confirmed inputs. Register it before a peer
++ * session starts. Frames are delivered once in order on the session's polling
++ * thread. The input pointer is valid only for the duration of this call.
++ * With frame delay, an input can become confirmed before its frame runs.
++ * Copy bounded data and return immediately. Do not re-enter GGPO from the tap.
++ */
++#define GGPO_HAS_CONFIRMED_INPUT_CALLBACK 1
++typedef void (GGPO_CALL *GGPOConfirmedInputCallback)(void *context, int frame, const void *inputs, int size, int disconnect_flags);
++GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_confirmed_input_callback(GGPOSession *, GGPOConfirmedInputCallback, void *context);
++
+ /*
+  * ggpo_idle --
+  * Should be called periodically by your application to give GGPO.net
+diff --git a/src/lib/ggpo/backends/backend.h b/src/lib/ggpo/backends/backend.h
+index 9708631..f3b1a35 100644
+--- a/src/lib/ggpo/backends/backend.h
++++ b/src/lib/ggpo/backends/backend.h
+@@ -25,6 +25,7 @@ struct GGPOSession {
+ 
+    virtual GGPOErrorCode SetFrameDelay(GGPOPlayerHandle player, int delay) { return GGPO_ERRORCODE_UNSUPPORTED; }
+    virtual GGPOErrorCode SetMaxPredictionFrames(int frames) { return GGPO_ERRORCODE_UNSUPPORTED; }
++   virtual GGPOErrorCode SetConfirmedInputCallback(GGPOConfirmedInputCallback, void *) { return GGPO_ERRORCODE_UNSUPPORTED; }
+    virtual GGPOErrorCode SetDisconnectTimeout(int timeout) { return GGPO_ERRORCODE_UNSUPPORTED; }
+    virtual GGPOErrorCode SetDisconnectNotifyStart(int timeout) { return GGPO_ERRORCODE_UNSUPPORTED; }
+ };
+diff --git a/src/lib/ggpo/backends/p2p.cpp b/src/lib/ggpo/backends/p2p.cpp
+index 2ff30de..0c739f6 100644
+--- a/src/lib/ggpo/backends/p2p.cpp
++++ b/src/lib/ggpo/backends/p2p.cpp
+@@ -24,7 +24,10 @@ Peer2PeerBackend::Peer2PeerBackend(GGPOSessionCallbacks *cb,
+     _disconnect_timeout(DEFAULT_DISCONNECT_TIMEOUT),
+     _disconnect_notify_start(DEFAULT_DISCONNECT_NOTIFY_START),
+     _num_spectators(0),
+-    _next_spectator_frame(0)
++    _next_spectator_frame(0),
++    _confirmed_callback(NULL),
++    _confirmed_context(NULL),
++    _next_confirmed_output(0)
+ {
+    _callbacks = *cb;
+    _synchronizing = true;
+@@ -100,6 +103,17 @@ GGPOErrorCode Peer2PeerBackend::AddSpectator(char *ip,
+    return GGPO_OK;
+ }
+ 
++GGPOErrorCode
++Peer2PeerBackend::SetConfirmedInputCallback(GGPOConfirmedInputCallback callback, void *context)
++{
++   if (!_synchronizing || _sync.GetFrameCount() != 0) {
++      return GGPO_ERRORCODE_INVALID_REQUEST;
++   }
++   _confirmed_callback = callback;
++   _confirmed_context = context;
++   return GGPO_OK;
++}
++
+ GGPOErrorCode
+ Peer2PeerBackend::DoPoll(int timeout)
+ {
+@@ -128,6 +142,15 @@ Peer2PeerBackend::DoPoll(int timeout)
+          Log("last confirmed frame in p2p backend is %d.\n", total_min_confirmed);
+          if (total_min_confirmed >= 0) {
+             ASSERT(total_min_confirmed != INT_MAX);
++            if (_confirmed_callback) {
++               while (_next_confirmed_output <= total_min_confirmed) {
++                  GameInput input;
++                  input.size = _input_size * _num_players;
++                  const int disconnected = _sync.GetConfirmedInputs(input.bits, input.size, _next_confirmed_output);
++                  _confirmed_callback(_confirmed_context, _next_confirmed_output, input.bits, input.size, disconnected);
++                  ++_next_confirmed_output;
++               }
++            }
+             if (_num_spectators > 0) {
+                while (_next_spectator_frame <= total_min_confirmed) {
+                   Log("pushing frame %d to spectators.\n", _next_spectator_frame);
+diff --git a/src/lib/ggpo/backends/p2p.h b/src/lib/ggpo/backends/p2p.h
+index 38cee38..daf7071 100644
+--- a/src/lib/ggpo/backends/p2p.h
++++ b/src/lib/ggpo/backends/p2p.h
+@@ -31,6 +31,7 @@ public:
+    virtual GGPOErrorCode GetNetworkStats(GGPONetworkStats *stats, GGPOPlayerHandle handle);
+    virtual GGPOErrorCode SetFrameDelay(GGPOPlayerHandle player, int delay);
+    virtual GGPOErrorCode SetMaxPredictionFrames(int frames);
++   virtual GGPOErrorCode SetConfirmedInputCallback(GGPOConfirmedInputCallback callback, void *context);
+    virtual GGPOErrorCode SetDisconnectTimeout(int timeout);
+    virtual GGPOErrorCode SetDisconnectNotifyStart(int timeout);
+ 
+@@ -69,6 +70,9 @@ protected:
+    int                   _next_recommended_sleep;
+ 
+    int                   _next_spectator_frame;
++   GGPOConfirmedInputCallback _confirmed_callback;
++   void                 *_confirmed_context;
++   int                   _next_confirmed_output;
+    int                   _disconnect_timeout;
+    int                   _disconnect_notify_start;
+ 
+diff --git a/src/lib/ggpo/main.cpp b/src/lib/ggpo/main.cpp
+index 259d54c..3825ee2 100644
+--- a/src/lib/ggpo/main.cpp
++++ b/src/lib/ggpo/main.cpp
+@@ -78,6 +78,15 @@ ggpo_set_max_prediction_frames(GGPOSession *ggpo, int frames)
+    return ggpo->SetMaxPredictionFrames(frames);
+ }
+ 
++GGPOErrorCode
++ggpo_set_confirmed_input_callback(GGPOSession *ggpo, GGPOConfirmedInputCallback callback, void *context)
++{
++   if (!ggpo) {
++      return GGPO_ERRORCODE_INVALID_SESSION;
++   }
++   return ggpo->SetConfirmedInputCallback(callback, context);
++}
++
+ GGPOErrorCode
+ ggpo_set_frame_delay(GGPOSession *ggpo,
+                      GGPOPlayerHandle player,
