@@ -59,6 +59,12 @@ inline std::string ProductText(EOS_ProductUserId id) {
 }
 
 class Service {
+#if defined(_WIN32)
+  static constexpr bool kFriendManagementSupported = true;
+#else
+  static constexpr bool kFriendManagementSupported = false;
+#endif
+
  public:
   struct Hooks {
     // The lobby behind an invite id or a lobby id, made a room the game can join; its ad as JSON, or empty.
@@ -79,7 +85,8 @@ class Service {
 
   Service(EOS_HPlatform platform, EOS_EpicAccountId epic, EOS_ProductUserId puid, std::string product,
           Privacy privacy, bool can_manage, std::function<void(const std::string&)> log, Hooks hooks)
-      : epic_(epic), puid_(puid), product_(std::move(product)), privacy_(privacy), can_manage_(can_manage), log_(std::move(log)), hooks_(std::move(hooks)) {
+      : epic_(epic), puid_(puid), product_(std::move(product)), privacy_(privacy),
+        can_manage_(can_manage && kFriendManagementSupported), log_(std::move(log)), hooks_(std::move(hooks)) {
     friends_ = EOS_Platform_GetFriendsInterface(platform);
     presence_ = EOS_Platform_GetPresenceInterface(platform);
     userinfo_ = EOS_Platform_GetUserInfoInterface(platform);
@@ -198,13 +205,7 @@ class Service {
       return Reply(seq, "ok");
     }
     if (op == "player.lookup") return LookupPlayer(seq, text("name"), false);
-    if (op.rfind("friend.", 0) == 0) {
-#if !defined(_WIN32)
-      return Reply(seq, "no_scope");
-#else
-      if (!can_manage_) return Reply(seq, "no_scope");
-#endif
-    }
+    if (op.rfind("friend.", 0) == 0 && !can_manage_) return Reply(seq, "no_scope");
     if (op == "friend.request") return LookupPlayer(seq, text("name"), true);
     if (op == "friend.accept" || op == "friend.decline") return AnswerFriend(seq, id, op == "friend.accept");
     if (op == "invite.send") return SendLobbyInvite(seq, id);
