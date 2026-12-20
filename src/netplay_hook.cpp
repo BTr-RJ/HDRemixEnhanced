@@ -1471,12 +1471,12 @@ class FightRuntime {
 #ifdef SSF2T_GGPO_SYNCTEST
     const uint16_t ggpo_port = online_driven_ ? EosGgpoPort("SSF2T_EOS_GGPO_PORT") : 0;
     if (ggpo_port) {
-      ggpo_fight_ = std::make_unique<np::GgpoLive>(*live_sim_, base, locked_secrets_.Bits());
+      ggpo_fight_ = std::make_unique<np::GgpoLive>(*live_sim_, base, locked_secrets_.Bits(), selection_word_);
       const np::NetProfile* profile = np::NetProfileByDelay(session_->negotiated_input_delay());
       const auto peer = ssf2t::Online().Peer();
       const char* capture = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel &&
                             ssf2t::DeveloperControlsEnabled() ? std::getenv("SSF2T_SPECTATOR_CAPTURE") : nullptr;
-      const bool native_room = peer && peer->host && ssf2t::Online().HostingPlayerMatchSeats();
+      const bool native_room = peer && peer->host && ssf2t::Online().PlayingPlayerMatchSeats();
       const char* stream = G::kGuest == np::GuestId::kTitleUpdate023 && peer && (peer->casual_duel || native_room) && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
       auto match = peer ? std::string_view(peer->match) : std::string_view{};
       std::string native_topic;
@@ -1608,6 +1608,8 @@ class FightRuntime {
                 last_snapshot_.wins[1], G::kName);
   }
 
+  std::optional<uint32_t> selection_word_;
+
   void OfferFrameZero(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
     EnterPhase(FightPhase::kAgreement);
     live_sim_ = MakeSimulation(ctx, base, calls);
@@ -1617,6 +1619,19 @@ class FightRuntime {
     live_sim_->Save(start);
     std::vector<uint8_t> view = np::FrameZeroView(start);
     std::vector<uint32_t> setup = ReadSetupWords(base);
+    selection_word_.reset();
+#ifdef SSF2T_GGPO_SYNCTEST
+    if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
+      if (PlayerMatchFight(base) && EosGgpoPort("SSF2T_EOS_GGPO_PORT") &&
+          ssf2t::Online().PlayingPlayerMatchSeats()) {
+        // The native lobby session is outside the game's rollback save.
+        // Keep the host's selection word with this fight only.
+        selection_word_ = np::GgpoLive::SelectionWord(base);
+        np::AppendSelectionWord(view, *selection_word_);
+        setup.push_back(np::kPlayerMatchSelectionTag);
+      }
+    }
+#endif
     REXLOG_INFO("netplay fight start frame=0 generation={} fight={} state {}", generation_,
                 session_->fight_index(), np::DescribeStateHashes(view));
     LogSetupWords(setup);
@@ -1627,11 +1642,25 @@ class FightRuntime {
   void AdoptHostFrameZero() {
     std::vector<uint8_t> blob;
     if (!live_sim_->Save(blob)) return;
-    const std::optional<np::FrameZeroAdoption> adopted = session_->AdoptFrameZero(blob);
+    // Preserve the host-only tail of the local save. The wire view has
+    // a separate suffix and never aliases the rollback state in memory.
+    std::vector<uint8_t> extended;
+    if (selection_word_) {
+      extended = np::FrameZeroView(blob);
+      np::AppendSelectionWord(extended, *selection_word_);
+    }
+    const std::optional<np::FrameZeroAdoption> adopted = session_->AdoptFrameZero(selection_word_ ? extended : blob);
+    if (selection_word_ && adopted) {
+      const auto original = np::FrameZeroView(blob);
+      for (size_t i = 0; i < original.size(); ++i)
+        if (extended[i] != original[i]) blob[i] = extended[i];
+      selection_word_ = ssf2t::LoadBE32(extended.data(), np::kSimBlobSize);
+    }
     if (!adopted || !live_sim_->Load(blob)) return;
     std::vector<uint8_t> state;
     live_sim_->Save(state);
     std::vector<uint8_t> view = np::FrameZeroView(state);
+    if (selection_word_) np::AppendSelectionWord(view, *selection_word_);
     REXLOG_INFO("netplay agree adopted=host blocks={} bytes={} generation={} fight={} state {}",
                 adopted->blocks, adopted->bytes, generation_, session_->fight_index(), np::DescribeStateHashes(view));
     session_->ReofferFrameZero(std::move(view));
@@ -1658,7 +1687,7 @@ class FightRuntime {
       std::snprintf(word, sizeof word, " %s=%08X", np::kSetupWordNames[i], setup[i]);
       words += word;
     }
-    if (setup.size() > np::kSetupWordCount) {
+    if (setup.size() > np::kSetupWordCount && setup[np::kSetupWordCount] != np::kPlayerMatchSelectionTag) {
       std::snprintf(word, sizeof word, " %s=%08X", np::kSecretSetupWordName, setup[np::kSetupWordCount]);
       words += word;
     }
@@ -2512,6 +2541,14 @@ REX_HOOK_RAW(tu023_sub_8241EDF0) {
 #ifdef SSF2T_GGPO_SYNCTEST
   // A viewer has no private duel lobby. Only serve the TU023 select
   // handoff query inside its replay, never live combat or other callers.
+  if (np::InRollbackFrame() && !g_player_viewer.playing &&
+      uint32_t(ctx.lr) == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4) {
+    if (const auto word = np::GgpoLive::AgreedSelectionWord()) {
+      ssf2t::StoreBE32(base, ctx.r3.u32, *word);
+      ctx.r3.u64 = 0;
+      return;
+    }
+  }
   if (g_player_viewer.playing && g_player_viewer.ready && np::InRollbackFrame() &&
       uint32_t(ctx.lr) == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4) {
     ssf2t::StoreBE32(base, ctx.r3.u32, g_player_viewer.lobby_seed);

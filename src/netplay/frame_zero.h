@@ -20,6 +20,9 @@ inline constexpr size_t kMaxAdoptedBlocks = 64;
 // The simulation blob as the peers compare it at frame 0. Of the input table only the fields the game's set-input
 // command writes for the two fighters remain: the fight reads nothing else there, and the per-frame menu repeat
 // counters change on every real frame, also while a peer waits.
+// Separately versioned setup for native multi-seat TU023 matches.
+inline constexpr uint32_t kPlayerMatchSelectionTag = 0x504d5331;  // PMS1
+void AppendSelectionWord(std::vector<uint8_t>& view, uint32_t word);
 std::vector<uint8_t> FrameZeroView(const std::vector<uint8_t>& blob);
 
 std::vector<uint32_t> StateBlockHashes(const std::vector<uint8_t>& view);

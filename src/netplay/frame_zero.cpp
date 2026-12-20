@@ -39,6 +39,10 @@ std::string Hex(const uint8_t* data, size_t size) {
 
 }  // namespace
 
+void AppendSelectionWord(std::vector<uint8_t>& view, uint32_t word) {
+  for (int shift = 24; shift >= 0; shift -= 8) view.push_back(uint8_t(word >> shift));
+}
+
 std::vector<uint8_t> FrameZeroView(const std::vector<uint8_t>& blob) {
   if (blob.size() < kSimBlobSize) return blob;
   std::vector<uint8_t> view(blob.begin(), blob.begin() + kSimBlobSize);
@@ -100,6 +104,13 @@ FrameZeroCheck::FrameZeroCheck(uint32_t fight, uint8_t round, std::vector<uint8_
   digest_.fight = fight_;
   digest_.round = round;
   digest_.regions = StateRegionHashes(view_);
+  if (view_.size() == kSimBlobSize + sizeof(uint32_t) &&
+      !setup.empty() && setup.back() == kPlayerMatchSelectionTag) {
+    // Cover the existing seed region AND the per-lobby word. A different
+    // value must trigger normal host adoption even if every save byte matches.
+    const auto hash = Fnv1a64(view_.data() + kSimStateSize, view_.size() - kSimStateSize);
+    digest_.regions.back() = uint32_t(hash ^ (hash >> 32));
+  }
   digest_.setup = std::move(setup);
   local_blocks_ = StateBlockHashes(view_);
   remote_blocks_.assign(local_blocks_.size(), 0);

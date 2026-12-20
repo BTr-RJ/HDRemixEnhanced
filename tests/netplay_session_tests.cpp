@@ -613,6 +613,39 @@ bool BothRunning(const Rig& rig) {
   return rig.host.state() == SessionState::kRunning && rig.join.state() == SessionState::kRunning;
 }
 
+void TestPlayerMatchSelectionWord() {
+  const auto start = FrameZeroView(FrameZeroBlob());
+  auto host = start, join = start;
+  AppendSelectionWord(host, 0x12345678);
+  AppendSelectionWord(join, 0x12349876);
+  const std::vector<uint32_t> setup = {3, kPlayerMatchSelectionTag};
+  FrameZeroCheck one(0, 0, host, kGlobalsAddress, setup, false);
+  FrameZeroCheck two(0, 0, join, kGlobalsAddress, setup, true);
+  const auto transfer = [](FrameZeroCheck& from, FrameZeroCheck& to, uint64_t ms) {
+    for (const auto& body : from.Due(ms)) {
+      if (auto* d = std::get_if<StateDigest>(&body)) to.OnDigest(*d);
+      if (auto* h = std::get_if<StateBlocks>(&body)) to.OnBlocks(*h);
+      if (auto* b = std::get_if<StateBytes>(&body)) to.OnBytes(*b);
+    }
+  };
+  for (unsigned ms = 500; ms <= 3000 && !two.AdoptionReady(); ms += 500) {
+    transfer(one, two, ms);
+    transfer(two, one, ms);
+  }
+  CHECK(two.AdoptionReady());
+  CHECK(two.Adopt(join).has_value());
+  CHECK(join == host);
+  CHECK(std::equal(start.begin(), start.end(), join.begin()));
+  FrameZeroCheck again(0, 1, join, kGlobalsAddress, setup, false);
+  again.OnDigest(one.local_digest());
+  one.OnDigest(again.local_digest());
+  CHECK(again.verdict() == FrameZeroVerdict::kMatch);
+  CHECK(one.verdict() == FrameZeroVerdict::kMatch);
+  FrameZeroCheck previous(0, 0, start, kGlobalsAddress, {3}, false);
+  previous.OnDigest(one.local_digest());
+  CHECK(previous.refusal() == FrameZeroRefusal::kSetup);
+}
+
 void TestFrameZeroMustMatchBeforeRollbackStarts() {
   Rig rig(Verified(HostConfig()), Verified(JoinConfig()));
   FrameZeroSide host, join;
@@ -947,6 +980,7 @@ int main() {
   TestLeavingFightStopsTakeover();
   TestNextFightStartsOnAFreshCore();
   TestRoundTripIsMeasuredFromAcks();
+  TestPlayerMatchSelectionWord();
   TestFrameZeroMustMatchBeforeRollbackStarts();
   TestCarriedStateIsTakenFromTheHost();
   TestSetupMismatchRefusesTheFight();

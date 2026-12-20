@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -29,8 +31,16 @@ namespace ssf2t::netplay {
 // One GGPO fight in an already established guest Player Match. A rematch opens a new GGPO session.
 class GgpoLive {
  public:
-  GgpoLive(Simulation& simulation, const uint8_t* guest, uint8_t secrets = 0)
-      : simulation_(simulation), guest_(guest), secrets_(secrets) {}
+  GgpoLive(Simulation& simulation, const uint8_t* guest, uint8_t secrets = 0,
+           std::optional<uint32_t> selection_word = {})
+      : simulation_(simulation), guest_(guest), secrets_(secrets), selection_word_(selection_word) {}
+  static uint32_t SelectionWord(const uint8_t* guest) {
+    return guest[0x847D925D] ? LoadBE32(guest, 0x847D92AC)
+                             : LoadBE32(guest, TitleUpdate023Netplay::kRngState - 4);
+  }
+  static std::optional<uint32_t> AgreedSelectionWord() {
+    return active_ ? active_->selection_word_ : std::nullopt;
+  }
   ~GgpoLive() {
     if (session_) {
       active_ = this;
@@ -508,8 +518,7 @@ class GgpoLive {
         self.capture_->ConfirmChecksum(0, folded);
         if (self.publisher_) {
           // TU023 sub_8241EDF0 reads the session word only after initialization.
-          const auto seed = self.guest_[0x847D925D] ? LoadBE32(self.guest_, 0x847D92AC)
-                                                   : LoadBE32(self.guest_, TitleUpdate023Netplay::kRngState - 4);
+          const auto seed = self.selection_word_.value_or(SelectionWord(self.guest_));
           auto record = PlayerMatchStart::Encode(self.blob_, LoadBE32(self.guest_, TitleUpdate023Netplay::kOnlineStage),
                                                  self.secrets_, seed, self.guest_[TitleUpdate023Netplay::kLobbyStageIndex]);
           if (record.empty()) REXLOG_WARN("spectator start unsupported selection layout");
@@ -590,6 +599,7 @@ class GgpoLive {
   bool failed_ = false, running_ = false;
   std::vector<uint8_t> blob_;
   uint8_t secrets_ = 0;
+  std::optional<uint32_t> selection_word_;
   std::unique_ptr<SpectatorReplay> capture_;
   std::unique_ptr<SpectatorPublisher> publisher_;
   std::filesystem::path capture_path_;
