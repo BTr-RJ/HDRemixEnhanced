@@ -55,6 +55,7 @@ class CasualRoomUi {
         draft_.fill('\0');
         status_.clear();
         voice_settings_ = {};
+        watching_ = false;
         was_talking_ = false;
         panel_mic_frame_ = -2;
       }
@@ -110,6 +111,10 @@ class CasualRoomUi {
       }
     } else {
       DrawMembers();
+      if (ImGui::SmallButton(watching_ ? Tr("Stop watching") : Tr("Watch match"))) {
+        if (Send(watching_ ? "spectate.stop" : "spectate", id_)) watching_ = !watching_;
+      }
+      if (watching_) ImGui::TextWrapped("%s", Tr("Open Multiplayer to watch the current match."));
       if (ImGui::SmallButton(Tr("Enter queue"))) Send(requeue_ ? "queue_again" : "queue", id_);
       ImGui::SameLine();
       if (ImGui::SmallButton(Tr("Leave queue"))) Send("watch", id_);
@@ -134,13 +139,14 @@ class CasualRoomUi {
     std::string text;
   };
 
-  void Send(std::string_view op, std::string_view id, const std::string& options = {}) {
+  bool Send(std::string_view op, std::string_view id, const std::string& options = {}) {
     if (!room_.CanSend("casual-command", command_sent_, 4) ||
         !room_.Send("casual-command", "{\"op\":" + social_wire::Quote(op) + ",\"id\":" + social_wire::Quote(id) +
                                        options + '}', command_sent_))
       status_ = Tr("Not available right now.");
     else
       status_.clear();
+    return status_.empty();
   }
 
   std::string Name(const std::string& id) const {
@@ -261,6 +267,7 @@ class CasualRoomUi {
   int panel_mic_frame_ = -2;
   double next_talk_ = 0;
   VoiceSettings voice_settings_;
+  bool watching_ = false;
   bool private_ = false, requeue_ = true, was_talking_ = false;
 };
 

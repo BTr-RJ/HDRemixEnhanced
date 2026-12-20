@@ -103,6 +103,7 @@ REX_EXTERN(__imp__tu023_sub_8241D2E0);
 REX_EXTERN(__imp__base013_sub_82252B90);
 REX_EXTERN(__imp__tu023_sub_82252BD8);
 REX_EXTERN(__imp__tu023_sub_823EC0A0);
+REX_EXTERN(__imp__tu023_sub_823EA2D0);
 REX_EXTERN(__imp__base013_sub_823EB9B0);
 
 namespace {
@@ -1464,12 +1465,12 @@ class FightRuntime {
 #ifdef SSF2T_GGPO_SYNCTEST
     const uint16_t ggpo_port = online_driven_ ? EosGgpoPort("SSF2T_EOS_GGPO_PORT") : 0;
     if (ggpo_port) {
-      ggpo_fight_ = std::make_unique<np::GgpoLive>(*live_sim_, base);
+      ggpo_fight_ = std::make_unique<np::GgpoLive>(*live_sim_, base, locked_secrets_.Bits());
       const np::NetProfile* profile = np::NetProfileByDelay(session_->negotiated_input_delay());
       const auto peer = ssf2t::Online().Peer();
       const char* capture = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel &&
                             ssf2t::DeveloperControlsEnabled() ? std::getenv("SSF2T_SPECTATOR_CAPTURE") : nullptr;
-      const char* stream = peer && peer->casual_duel && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
+      const char* stream = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
       const auto match = peer ? std::string_view(peer->match) : std::string_view{};
       if (!profile || !ggpo_fight_->Start(session_->local_player(), ggpo_port,
                                           EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile, capture, stream, match)) {
@@ -1941,6 +1942,159 @@ class FightRuntime {
   uint32_t input_frames_ = np::InputChangeLog::kFrames;
 };
 
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+// Separate from FightRuntime: the viewer never joins the duel or acknowledges
+// a GGPO input. The bridge targets only a non-fighter in the current room.
+struct PlayerMatchViewer {
+  using G = np::TitleUpdate023Netplay;
+  using Fight = np::SpectatorPlayback::FightId;
+  std::optional<ssf2t::online::EosMenuMailbox> mailbox;
+  unsigned targets = 1, blocks = 1;
+  std::optional<Fight> target, playing;
+  std::optional<np::SpectatorPlayback> replay;
+  std::unique_ptr<np::GuestSimulation<G>> sim;
+  std::array<uint8_t, np::kInputTableStateBytes> inputs{};
+  uint64_t next_poll = 0, progress = 0;
+  uint32_t previous_stage = 0, lobby_seed = 0;
+  uint8_t previous_mode = 0, previous_rotation = 0;
+  bool ready = false, ended = false;
+
+  void Poll(uint64_t now) {
+    if (now < next_poll) return;
+    next_poll = now + 50;
+    if (!mailbox) {
+      const char* dir = std::getenv("SSF2T_EOS_MENU_CONTROL");
+      if (!dir || !*dir) return;
+      mailbox.emplace(dir);
+    }
+    std::string token;
+    for (unsigned n = 0; n < 4 && mailbox->Take("spectator-target", token, targets); ++n) {
+      target.reset();
+      const auto colon = token.rfind(':');
+      if (colon == std::string::npos || !colon || colon > 60) continue;
+      uint64_t number = 0;
+      const auto end = token.data() + token.size();
+      const auto parsed = std::from_chars(token.data() + colon + 1, end, number);
+      if (parsed.ec == std::errc{} && parsed.ptr == end && number)
+        target = Fight{token.substr(0, colon), number};
+    }
+    if (playing) {
+      if (playing == target && !ended) replay->Poll(*mailbox, blocks);
+      return;
+    }
+    if (!target) {
+      replay.reset();
+      pending.reset();
+      return;
+    }
+    if (pending != target) {
+      pending = target;
+      replay.emplace(*target);
+    }
+    replay->Poll(*mailbox, blocks);
+  }
+
+  void Enter(PPCContext& ctx, uint8_t* base) {
+    const uint64_t now = NetplayNowMs();
+    Poll(now);
+    if (playing || !target || !replay || !replay->InitialBlock() || ssf2t::Online().Peer() ||
+        !CodeMatches<G>(base)) return;
+    const auto settings = np::PlayerMatchStart::Read(replay->InitialBlock()->start);
+    if (!settings) return;
+    lobby_seed = settings->lobby_seed;
+    playing = target;
+    progress = now;
+    previous_mode = base[G::kGameMode];
+    previous_rotation = base[G::kLobbyStageIndex];
+    base[G::kLobbyStageIndex] = settings->rotation;
+    previous_stage = ssf2t::LoadBE32(base, G::kOnlineStage);
+    base[G::kGameMode] = 3;
+    ssf2t::StoreBE32(base, G::kOnlineStage, settings->stage);
+    PPCContext select = ctx;
+    __imp__tu023_sub_823EA2D0(select, base);
+    REXLOG_INFO("spectator entered Player Match fight={}", playing->number);
+  }
+
+  void Barrier() {
+    if (ready) return;
+    const auto settings = np::PlayerMatchStart::Read(replay->InitialBlock()->start);
+    ssf2t::LockOnlineSecrets(ssf2t::online::SecretSet::FromBits(settings->secrets));
+    ssf2t::character::ResetOnlineSelectState();
+    ready = true;
+  }
+
+  bool Prepare(PPCContext& ctx, uint8_t* base, GuestCalls calls) {
+    calls.input_repeat = __imp__tu023_sub_823D3968;
+    sim = std::make_unique<np::GuestSimulation<G>>(ctx, base, calls, np::FrameKind::kRollbackFrame);
+    sim->NeutralInputs();
+    sim->ClearPreviousFightTrails();
+    const auto* block = replay->InitialBlock();
+    std::vector<uint8_t> candidate;
+    if (!block || !sim->Save(candidate) ||
+        !np::PlayerMatchStart::Reconstruct(block->start, candidate)) return false;
+    const auto hash = np::Fnv1a64(candidate.data(), candidate.size());
+    if (uint32_t(hash ^ (hash >> 32)) != block->start_checksum) return false;
+    return sim->Load(candidate);  // Advance checks the guest readback before input 0.
+  }
+
+  void Close(PPCContext& ctx, uint8_t* base, const char* reason) {
+    REXLOG_INFO("spectator stopped frame={} reason={}", replay->Frame(), reason);
+    PPCContext close = ctx;
+    if (!ended) __imp__tu023_sub_823EC0A0(close, base);
+    base[G::kGameMode] = previous_mode;
+    base[G::kLobbyStageIndex] = previous_rotation;
+    ssf2t::StoreBE32(base, G::kOnlineStage, previous_stage);
+    ssf2t::UnlockOnlineSecrets();
+    sim.reset();
+    ready = ended = false;
+    playing.reset();
+    replay.reset();
+    pending.reset();
+    g_spectator_owns_tail = false;
+  }
+
+  bool Tick(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
+    const uint64_t now = NetplayNowMs();
+    Poll(now);
+    if (playing != target || ended || now - progress > 15000) {
+      Close(ctx, base, ended ? "result" : playing != target ? "assignment changed" : "stream timeout");
+      return true;
+    }
+    if (!ready) return false;
+    g_spectator_owns_tail = true;
+    if (!sim) {
+      if (!Prepare(ctx, base, calls)) {
+        Close(ctx, base, "frame zero mismatch");
+        return true;
+      }
+      REXLOG_INFO("spectator Player Match frame zero accepted");
+    } else {
+      std::memcpy(base + G::kInputTable, inputs.data(), inputs.size());
+    }
+    np::g_new_frame_pace = -1;
+    const auto before = replay->Frame();
+    const auto tick = replay->Advance(*sim);
+    std::memcpy(inputs.data(), base + G::kInputTable, inputs.size());
+    if (tick == np::SpectatorPlayback::Tick::kMismatch || ended) {
+      Close(ctx, base, ended ? "result" : "checksum or sequence mismatch");
+      return true;
+    }
+    if (replay->Frame() != before) {
+      progress = now;
+      if (before / 30 != replay->Frame() / 30 && (before < 30 || before / 300 != replay->Frame() / 300))
+        REXLOG_INFO("spectator Player Match verified frame={}", replay->Frame() / 30 * 30);
+    }
+    if (np::g_new_frame_pace < 0)
+      ssf2t::StoreBE32(base, G::kPaceCounter, ssf2t::LoadBE32(base, G::kPaceCounter) + 1);
+    return true;
+  }
+
+  std::optional<Fight> pending;
+};
+
+thread_local PlayerMatchViewer g_player_viewer;
+#endif
+
 template <typename G>
 void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   if (np::InRollbackFrame()) {
@@ -1948,6 +2102,14 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
     return;
   }
   g_spectator_owns_tail = false;
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+  if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
+    if (g_player_viewer.playing) {
+      if (!g_player_viewer.Tick(ctx, base, calls)) calls.step(ctx, base);
+      return;
+    }
+  }
+#endif
   ssf2t::FrameStats::Count(&ssf2t::FrameStats::Row::steps);
   ssf2t::FrameStats::Timer step_timer(&ssf2t::FrameStats::Row::sim_us);
   if (CodeMatches<G>(base) && FightRuntime<G>::Instance().Wanted()) {
@@ -2001,6 +2163,11 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
 // The game's own NetSync would run the fight over its lobby link; in a Player Match RollbackCore owns the fight.
 template <typename G>
 void NetSyncStart(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+  if (G::kGuest == np::GuestId::kTitleUpdate023 && g_player_viewer.playing) {
+    g_player_viewer.Barrier(); return;
+  }
+#endif
   if (FightRuntime<G>::Instance().PlayerMatchFight(base)) {
     FightRuntime<G>::Instance().FightInitReached();
     REXLOG_INFO("player_match original netsync suppressed guest={}", G::kName);
@@ -2018,6 +2185,11 @@ bool g_closing_finished_fight = false;
 
 template <typename G>
 void OnlineFightClose(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+  if (G::kGuest == np::GuestId::kTitleUpdate023 && g_player_viewer.playing) {
+    g_player_viewer.ended = true; original(ctx, base); return;
+  }
+#endif
   const bool finished = uint32_t(ctx.lr) == G::kMatchOverCloseReturn &&
                         ssf2t::LoadBE32(base, G::kStateFunction) != 0 &&
                         FightRuntime<G>::Instance().FinishedNormally(base);
@@ -2155,6 +2327,11 @@ REX_HOOK_RAW(base013_sub_823D32F0) {
 }
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_HOOK_RAW(tu023_sub_823D3968) {
+#ifdef SSF2T_GGPO_SYNCTEST
+  // GuestSimulation already ticks both repeat counters once per confirmed
+  // frame. Nested VS presentation pumps must not add wall-clock ticks.
+  if (g_player_viewer.playing && g_player_viewer.ready) return;
+#endif
   if (!FightRuntime<np::TitleUpdate023Netplay>::Instance().OwnsGgpoInputRepeat(base)) __imp__tu023_sub_823D3968(ctx, base);
 }
 #endif
@@ -2203,6 +2380,12 @@ bool TakePlayerMatchLobby(netplay::LobbyDatagram& out) {
   return g_lobby && g_lobby->TakeLobby(out);
 }
 
+void PollSpectatorEntry(PPCContext& ctx, uint8_t* base) {
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+  g_player_viewer.Enter(ctx, base);
+#endif
+}
+
 bool ClosingFinishedOnlineFight() { return g_closing_finished_fight; }
 
 void PumpNetplayNetwork(const uint8_t* base) {
@@ -2238,6 +2421,30 @@ REX_HOOK_RAW(tu023_sub_8223DEE0) {
 }
 REX_HOOK_RAW(tu023_sub_8241D320) {
   EffectsGate<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241D320, __imp__tu023_sub_821D1D18);
+}
+REX_EXTERN(__imp__tu023_sub_823C2218);
+REX_HOOK_RAW(tu023_sub_823C2218) {
+#ifdef SSF2T_GGPO_SYNCTEST
+  // This TU023 routine only publishes each selection into the two private
+  // duel member records. A spectator has neither record. Running it would
+  // close the fight with error 2 at 0x823C2318 on the way to the VS screen.
+  if (g_player_viewer.playing && np::InRollbackFrame()) return;
+#endif
+  __imp__tu023_sub_823C2218(ctx, base);
+}
+REX_EXTERN(__imp__tu023_sub_8241EDF0);
+REX_HOOK_RAW(tu023_sub_8241EDF0) {
+#ifdef SSF2T_GGPO_SYNCTEST
+  // A viewer has no private duel lobby. Only serve the TU023 select
+  // handoff query inside its replay, never live combat or other callers.
+  if (g_player_viewer.playing && g_player_viewer.ready && np::InRollbackFrame() &&
+      uint32_t(ctx.lr) == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4) {
+    ssf2t::StoreBE32(base, ctx.r3.u32, g_player_viewer.lobby_seed);
+    ctx.r3.u64 = 0;
+    return;
+  }
+#endif
+  __imp__tu023_sub_8241EDF0(ctx, base);
 }
 REX_HOOK_RAW(tu023_sub_8241E618) { NetSyncStart<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241E618); }
 REX_HOOK_RAW(tu023_sub_823EC0A0) { OnlineFightClose<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_823EC0A0); }

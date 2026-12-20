@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -220,7 +221,19 @@ struct OnlineMenuHooks {
       return;
     }
     if (guest_text && StartsLikeFlow(guest_text)) {
-      if (const auto flow = ssf2t::PatchMultiplayerFlow(guest_text, TournamentMenu()); flow && ParsePatched(ctx, base, original, *flow)) {
+      auto flow = ssf2t::PatchMultiplayerFlow(guest_text, TournamentMenu());
+      if (std::string_view(G::kName) == "tu023" && std::getenv("SSF2T_EOS_CASUAL_ROOM_TEST")) {
+        if (!flow) flow = std::string(guest_text);
+        const auto state = flow->find("<State name=\"multiplayer_game_fsm_MultiplayerGame_control_i000\">");
+        const auto at = flow->find("<Transition ", state);
+        if (at != std::string::npos && at < flow->find("</State>", state)) {
+          // Poll on the guest thread only while the Multiplayer screen owns focus.
+          // The hook always returns false, so this transition never exits the menu.
+          flow->insert(at, "<Transition dst=\"multiplayer_game_fsm_Exit_i000\"><signal>GetIsReady(67);</signal>"
+                           "<action>GeneralScreenAccept();</action></Transition>\n");
+        }
+      }
+      if (flow && ParsePatched(ctx, base, original, *flow)) {
         REXLOG_INFO("multiplayer flow ranked zone patched guest={}", G::kName);
         return;
       }
