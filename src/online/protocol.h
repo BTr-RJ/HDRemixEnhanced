@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "online/secret_characters.h"
+#include "online/player_match_slots.h"
 
 #include "updater/json.h"
 
@@ -228,7 +229,7 @@ std::string EncodeFriendsAdd(int seq, const std::string& code);
 std::string EncodeFriendsAccept(int seq, const std::string& player);
 std::string EncodeFriendsDecline(int seq, const std::string& player);
 std::string EncodeFriendsRemove(int seq, const std::string& player);
-std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex = {});
+std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex = {}, PlayerMatchSlots slots = {});
 std::string EncodePlayerMatchCancel(int seq);
 std::string EncodePlayerMatchSearch(int seq);
 std::string EncodePlayerMatchJoin(int seq, const std::string& session);

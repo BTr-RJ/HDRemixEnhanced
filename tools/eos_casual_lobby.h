@@ -33,6 +33,28 @@ class EosCasualLobby {
     spectator_.Configure(p2p, local);
   }
 
+  // Attach to the one lobby created by the TU023 XSession path. It owns
+  // teardown and QoS. No second search result or visible room is created.
+  bool AttachPlayerMatch(std::string id, std::string bucket, PlayerMatchSlots seats, bool host) {
+    if (!service_ || Busy() || !id_.empty() || !seats.Valid() || id.empty()) return false;
+    native_bucket_ = std::move(bucket);
+    id_ = std::move(id);
+    seats_ = seats;
+    capacity_ = seats.total;
+    private_ = seats.InviteOnly(1);
+    if (host) coordinator_.emplace(id_, tournament::ProductId(local_), capacity_);
+    status_ = "in_room";
+    return true;
+  }
+  bool Native() const { return !native_bucket_.empty(); }
+  void DetachPlayerMatch() { if (Native()) Clear(); }
+
+  bool HostPlayerMatch(PlayerMatchSlots seats) {
+    if (!service_ || Busy() || !id_.empty() || !seats.Valid()) return false;
+    Host(seats.total, seats.InviteOnly(1), seats.reserved);
+    return true;
+  }
+
   const std::string& Id() const { return id_; }
   bool Busy() const { return operation_ != Operation::kNone; }
   bool Public() const { return !id_.empty() && !private_; }
@@ -107,7 +129,7 @@ class EosCasualLobby {
     if (!service_ || now < next_tick_) return;
     next_tick_ = now + std::chrono::milliseconds(200);
     std::string wire;
-    if (mailbox.Take("casual-command", wire, received_)) Dispatch(wire);
+    if (!Native() && mailbox.Take("casual-command", wire, received_)) Dispatch(wire);
     if (!id_.empty() && !Busy()) Refresh(now);
     if (owner_ && connection_notify_ != EOS_INVALID_NOTIFICATIONID) {
       if (mailbox.Take("casual-chat-send", wire, chat_received_)) {
@@ -211,11 +233,12 @@ class EosCasualLobby {
     }
   }
 
-  void Host(uint32_t capacity, bool private_room) {
+  void Host(uint32_t capacity, bool private_room, uint32_t reserved = 0) {
+    seats_ = {capacity, private_room ? capacity - 1 : reserved};
     capacity_ = capacity;
     private_ = private_room;
     auto rtc = MutedLobbyAudio();
-    const auto opts = MakeCasualLobbyOptions(local_, bucket_.c_str(), capacity, private_room, voice_ ? &rtc : nullptr);
+    const auto opts = MakeCasualLobbyOptions(local_, bucket_.c_str(), seats_.MemberLimit(1), private_room, voice_ ? &rtc : nullptr);
     operation_ = Operation::kHost;
     status_ = "creating";
     EOS_Lobby_CreateLobby(service_, &opts, this, OnEntered<EOS_Lobby_CreateLobbyCallbackInfo>);
@@ -273,6 +296,7 @@ class EosCasualLobby {
     rooms_json_ = "[]";
     join_details_ = std::move(details);
     const auto info = tournament::GetLobbyInfo(join_details_.get());
+    seats_ = {};
     capacity_ = uint32_t(info.seats);
     private_ = info.permissions != Permission::EOS_LPL_PUBLICADVERTISED;
     EOS_Lobby_JoinLobbyOptions opts{};
@@ -315,6 +339,7 @@ class EosCasualLobby {
   void Clear() {
     StopTransport();
     id_.clear();
+    native_bucket_.clear();
     room_json_ = "null";
     coordinator_.reset();
     last_serial_.clear();
@@ -341,13 +366,22 @@ class EosCasualLobby {
     tournament::Details details(raw);
     missing_ = 0;
     const auto info = tournament::GetLobbyInfo(raw);
-    if (info.id != id_ || info.bucket != bucket_ || !info.owner || info.seats != int(capacity_)) return;
+    const auto& active_bucket = Native() ? native_bucket_ : bucket_;
+    if (info.id != id_ || info.bucket != active_bucket || !info.owner || info.seats < 2 ||
+        info.seats > int(CasualRoom::kMaxMembers)) return;
+    if (coordinator_) {
+      if (info.seats != int(seats_.total) && info.seats != int(seats_.PublicCapacity())) return;
+    } else if (!Native()) {
+      capacity_ = uint32_t(info.seats);
+    }
+    private_ = info.permissions != Permission::EOS_LPL_PUBLICADVERTISED;
     if (!PrepareTransport(info.owner, raw)) return;
     std::erase_if(names_, [&](const auto& entry) { return !members_.contains(entry.first); });
     if (!local_name_.empty()) names_[local_] = local_name_;
     else names_.erase(local_);
     if (coordinator_) {
-      if (!ReadCasualMembers(raw, *coordinator_, bucket_)) return;
+      if (!ReadCasualMembers(raw, *coordinator_, active_bucket, uint32_t(info.seats))) return;
+      RefreshSlotPolicy(info, now);
       std::erase_if(last_serial_, [&](const auto& item) { return !coordinator_->IsMember(item.first); });
       for (uint32_t i = 0; i < coordinator_->Count(); ++i) {
         const EOS_LobbyDetails_GetMemberByIndexOptions at{EOS_LOBBYDETAILS_GETMEMBERBYINDEX_API_LATEST, i};
@@ -368,7 +402,7 @@ class EosCasualLobby {
     } else {
       if (room_json_ == "null") {
         CasualRoom members(id_, tournament::ProductId(info.owner), capacity_);
-        if (ReadCasualMembers(raw, members, bucket_)) room_json_ = Encode(members, false);
+        if (ReadCasualMembers(raw, members, active_bucket, uint32_t(info.seats))) room_json_ = Encode(members, false);
       }
       if (now >= next_snapshot_) {
         Send(owner_, 'N', social_wire::Quote(local_name_));
@@ -557,8 +591,43 @@ class EosCasualLobby {
     return out + '}';
   }
 
+  // EOS has a single MaxMembers value. Expose only the public quota.
+  // Once it fills, change the limit and require an invitation in the SAME
+  // lobby update. On departure shrink before allowing public joins again.
+  void RefreshSlotPolicy(const tournament::LobbyInfo& info, Clock::time_point now) {
+    if (!seats_.reserved || slot_update_ || updating_ || now < next_slot_write_) return;
+    const auto count = uint32_t(coordinator_->Count());
+    const auto limit = seats_.MemberLimit(count);
+    const auto access = seats_.InviteOnly(count) ? Permission::EOS_LPL_INVITEONLY : Permission::EOS_LPL_PUBLICADVERTISED;
+    if (info.seats == int(limit) && info.permissions == access) return;
+    next_slot_write_ = now + std::chrono::milliseconds(500);
+    const EOS_Lobby_UpdateLobbyModificationOptions change{EOS_LOBBY_UPDATELOBBYMODIFICATION_API_LATEST, local_, id_.c_str()};
+    EOS_HLobbyModification mod = nullptr;
+    if (EOS_Lobby_UpdateLobbyModification(service_, &change, &mod) != Result::EOS_Success || !mod) return;
+    const EOS_LobbyModification_SetPermissionLevelOptions permission{EOS_LOBBYMODIFICATION_SETPERMISSIONLEVEL_API_LATEST, access};
+    const EOS_LobbyModification_SetMaxMembersOptions maximum{EOS_LOBBYMODIFICATION_SETMAXMEMBERS_API_LATEST, limit};
+    if (EOS_LobbyModification_SetPermissionLevel(mod, &permission) == Result::EOS_Success &&
+        EOS_LobbyModification_SetMaxMembers(mod, &maximum) == Result::EOS_Success) {
+      slot_update_ = true;
+      const EOS_Lobby_UpdateLobbyOptions update{EOS_LOBBY_UPDATELOBBY_API_LATEST, mod};
+      EOS_Lobby_UpdateLobby(service_, &update, this, OnSlotsWritten);
+    }
+    EOS_LobbyModification_Release(mod);
+  }
+
+  static void EOS_CALL OnSlotsWritten(const EOS_Lobby_UpdateLobbyCallbackInfo* info) {
+    // The next authoritative membership scan verifies both properties,
+    // including on timeout or a concurrent leave. Do not commit stale state.
+    static_cast<EosCasualLobby*>(info->ClientData)->slot_update_ = false;
+  }
+
+  std::string native_bucket_;
+  PlayerMatchSlots seats_;
+  bool slot_update_ = false;
+  Clock::time_point next_slot_write_{};
+
   void Write(Clock::time_point now) {
-    if (desired_seat_ == published_seat_ || updating_ || now < next_write_) return;
+    if (desired_seat_ == published_seat_ || slot_update_ || updating_ || now < next_write_) return;
     next_write_ = now + std::chrono::milliseconds(500);
     EOS_HLobbyModification mod = nullptr;
     const EOS_Lobby_UpdateLobbyModificationOptions modify{EOS_LOBBY_UPDATELOBBYMODIFICATION_API_LATEST, local_, id_.c_str()};

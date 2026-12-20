@@ -460,13 +460,15 @@ std::string EncodeFriendsAdd(int seq, const std::string& code) { return Envelope
 std::string EncodeFriendsAccept(int seq, const std::string& player) { return WithPlayer("friends.accept", seq, player); }
 std::string EncodeFriendsDecline(int seq, const std::string& player) { return WithPlayer("friends.decline", seq, player); }
 std::string EncodeFriendsRemove(int seq, const std::string& player) { return WithPlayer("friends.remove", seq, player); }
-std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex) {
+std::string EncodePlayerMatchHost(int seq, const PlayerMatchRules& rules, const std::string& qos_hex, PlayerMatchSlots slots) {
+  if (!slots.Valid()) return {};
   std::string object = "{";
   for (size_t i = 0; i < rules.size(); ++i) {
     object += (i ? "," : "") + Quote(rules[i].first) + ":" + std::to_string(rules[i].second);
   }
   const std::string qos = qos_hex.empty() ? std::string() : ",\"qos\":" + Quote(qos_hex);
-  return Envelope("pm.host", seq, ",\"slots\":2,\"rules\":" + object + "}" + qos);
+  const std::string reserved = slots.reserved ? ",\"private_slots\":" + std::to_string(slots.reserved) : "";
+  return Envelope("pm.host", seq, ",\"slots\":" + std::to_string(slots.total) + reserved + ",\"rules\":" + object + "}" + qos);
 }
 
 std::string EncodePlayerMatchCancel(int seq) { return Envelope("pm.cancel", seq); }

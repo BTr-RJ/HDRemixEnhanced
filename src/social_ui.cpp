@@ -1058,8 +1058,7 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   g_drawer = drawer;
   g_post = std::move(post);
   g_client = std::make_unique<online::SocialClient>(control);
-  if (const char* test = std::getenv("SSF2T_EOS_CASUAL_ROOM_TEST"); test && std::string_view(test) == "1")
-    g_casual_room = std::make_unique<online::CasualRoomUi>(control);
+  g_casual_room = std::make_unique<online::CasualRoomUi>(control);
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
     g_post([] {

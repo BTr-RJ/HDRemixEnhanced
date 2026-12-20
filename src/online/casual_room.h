@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "online/player_match_slots.h"
+
 namespace ssf2t::online {
 
 // One coordinator per EOS lobby. The bridge owns it on the EOS callback thread
@@ -17,7 +19,7 @@ namespace ssf2t::online {
 class CasualRoom {
  public:
   static constexpr uint32_t kProtocol = 1;
-  static constexpr size_t kMaxMembers = 6;
+  static constexpr size_t kMaxMembers = PlayerMatchSlots::kMaximum;
 
   struct FightId {
     std::string lobby;

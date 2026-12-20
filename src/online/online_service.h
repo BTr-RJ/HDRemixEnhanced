@@ -198,7 +198,7 @@ class OnlineService {
   // Called on every frame the Lobby page is shown: the list is read while that goes on, and not otherwise.
   void NoteLobbyViewed();
   // Advertises this player's Player Match to compatible online friends until cancelled or joined.
-  void HostPlayerMatch(const PlayerMatchRules& rules);
+  void HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSlots slots = {});
   void CancelPlayerMatch();
   // The game's QoS listen data for its hosted Player Match; friends' QoS probes return it.
   void SetPlayerMatchQos(const std::vector<uint8_t>& data);
@@ -364,6 +364,7 @@ class OnlineService {
   std::vector<Friend> friends_;
   std::vector<Request> incoming_, outgoing_;
   std::optional<PlayerMatchRules> hosting_;
+  PlayerMatchSlots hosting_slots_;
   std::string hosting_session_;
   std::string hosting_qos_;
   double next_host_refresh_ = 0;

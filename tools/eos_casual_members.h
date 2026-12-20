@@ -11,15 +11,15 @@ namespace ssf2t::online {
 
 // Room membership is distinct from the two-seat game connection. A complete
 // EOS snapshot is applied as a unit so a partial read cannot evict a fighter.
-inline bool ReadCasualMembers(EOS_HLobbyDetails details, CasualRoom& room, std::string_view bucket) {
+inline bool ReadCasualMembers(EOS_HLobbyDetails details, CasualRoom& room, std::string_view bucket, uint32_t physical_limit = 0) {
   const auto info = tournament::GetLobbyInfo(details);
   const std::string owner = tournament::ProductId(info.owner);
   if (info.id != room.LobbyId() || info.bucket != bucket || owner.empty() || owner != room.Owner() ||
-      info.seats != int(room.Capacity()) || !room.Open()) return false;
+      info.seats != int(physical_limit ? physical_limit : room.Capacity()) || !room.Open()) return false;
 
   const EOS_LobbyDetails_GetMemberCountOptions count{EOS_LOBBYDETAILS_GETMEMBERCOUNT_API_LATEST};
   const uint32_t member_count = EOS_LobbyDetails_GetMemberCount(details, &count);
-  if (!member_count || member_count > room.Capacity()) return false;
+  if (!member_count || member_count > room.Capacity() || member_count > uint32_t(info.seats)) return false;
 
   std::vector<std::string> snapshot;
   snapshot.reserve(member_count);

@@ -568,14 +568,16 @@ void OnlineService::SendPlayerMatchHost() {
   next_host_refresh_ = now_ + kHostRefreshSeconds;
   const PlayerMatchRules rules = *hosting_;
   const std::string qos = hosting_qos_;
-  Send(Purpose::kPlayerMatchHost, [&rules, &qos](int seq) { return EncodePlayerMatchHost(seq, rules, qos); });
+  Send(Purpose::kPlayerMatchHost, [&rules, &qos, slots = hosting_slots_](int seq) { return EncodePlayerMatchHost(seq, rules, qos, slots); });
 }
 
-void OnlineService::HostPlayerMatch(const PlayerMatchRules& rules) {
+void OnlineService::HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSlots slots) {
+  if (!slots.Valid()) return;
   std::lock_guard<std::mutex> lock(mutex_);
   if (match_) return;
   const bool fresh = !hosting_;
   hosting_ = rules;
+  hosting_slots_ = slots;
   if (fresh) Log("player_match create begin");
   if (Connected()) SendPlayerMatchHost();
 }

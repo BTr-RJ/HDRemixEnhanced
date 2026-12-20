@@ -123,8 +123,22 @@ uint32_t WriteSearchResults(uint8_t* header, uint32_t header_address, uint32_t c
     std::memset(result, 0, kSearchResultBytes);
     WriteSessionInfo(result, ads[i].session);
     WriteXnAddr(result + kXnAddrOffset, VirtualXuid(ads[i].player));
-    Put32(result + kSessionInfoBytes + 0, 1);   // open public slots
-    Put32(result + kSessionInfoBytes + 8, 1);   // filled public slots: the host
+    online::PlayerMatchSlots seats{uint32_t(ads[i].slots), 0};
+    uint32_t occupied = 1;
+    for (const auto& [key, value] : ads[i].rules) {
+      if (key == "private_slots") seats.reserved = uint32_t(value);
+      if (key == "occupied") occupied = uint32_t(value);
+    }
+    if (!seats.Valid() || !occupied || occupied > seats.total) {
+      seats = {};
+      occupied = 1;
+    }
+    const auto filled_public = std::min(occupied, seats.PublicCapacity());
+    const auto filled_private = occupied - filled_public;
+    Put32(result + kSessionInfoBytes, seats.PublicCapacity() - filled_public);
+    Put32(result + kSessionInfoBytes + 4, seats.reserved - filled_private);
+    Put32(result + kSessionInfoBytes + 8, filled_public);
+    Put32(result + kSessionInfoBytes + 12, filled_private);
   }
   return count;
 }
