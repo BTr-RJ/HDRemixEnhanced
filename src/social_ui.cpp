@@ -26,6 +26,7 @@
 #include "launcher.h"
 #include "localization/ui_text.h"
 #include "modal_dialog.h"
+#include "online/casual_room_ui.h"
 #include "online/desktop_eos.h"
 #include "online/social_client.h"
 #include "online/tournament_wire.h"
@@ -44,6 +45,7 @@ constexpr size_t kInputZOrder = 1000;
 rex::ui::ImGuiDrawer* g_drawer = nullptr;
 std::function<void(std::function<void()>)> g_post;
 std::unique_ptr<online::SocialClient> g_client;  // UI thread only
+std::unique_ptr<online::CasualRoomUi> g_casual_room;
 std::set<std::string> g_prompted;                // invitations already shown
 std::string g_status;                            // the last result, shown in the Friends list
 double g_status_until = 0;
@@ -574,11 +576,20 @@ class FriendsList final : public SocialPanelDialog {
                                  : std::min(SocialPanelFont(io, 25.0f), 34.0f);
     if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, in_lobby_ ? 31.0f : 28.0f,
                          in_lobby_ ? PanelPlacement::kLobbyActions : PanelPlacement::kFriends, "F6", size)) {
+      if (casual_visible_ && g_casual_room) {
+        if (ImGui::SmallButton(Tr("Friends"))) casual_visible_ = false;
+        g_casual_room->Draw(true);
+        Hint(Tr("B  Close"));
+        EndOnlinePanel();
+        return;
+      }
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
+        if (!in_lobby_ && g_casual_room && g_casual_room->Available() &&
+            ImGui::SmallButton(Tr("Casual rooms"))) casual_visible_ = true;
         if (online::DesktopEosOverlayAvailable() && ImGui::SmallButton(Tr("Epic Social Overlay")) &&
             online::ShowDesktopEosFriends()) RequestClose();
         for (const auto& invite : s.invites) {
@@ -592,19 +603,8 @@ class FriendsList final : public SocialPanelDialog {
           if (ImGui::SmallButton(Tr("Decline"))) SendSimple("invite.decline", invite.id);
           ImGui::PopID();
         }
-#if defined(_WIN32)
-        for (const online::SocialRequest& r : s.incoming) {
-          ImGui::PushID(("in" + r.id).c_str());
-          ImGui::Text("%s  %s", r.name.c_str(), Tr("wants to be your friend"));
-          ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Accept"))) SendSimple("friend.accept", r.id);
-          ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Decline"))) SendSimple("friend.decline", r.id);
-          ImGui::PopID();
-        }
-        for (const online::SocialRequest& r : s.outgoing) ImGui::TextDisabled("%s  %s", r.name.c_str(), Tr("request sent"));
-#endif
         ImGui::Separator();
+        if (ImGui::SmallButton(Tr("Refresh"))) SendSimple("refresh", {});
         if (s.friends.empty()) ImGui::TextWrapped("%s", Tr("No friends yet."));
         for (const online::SocialFriend& f : s.friends) {
           ImGui::PushID(f.id.c_str());
@@ -627,15 +627,6 @@ class FriendsList final : public SocialPanelDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
-#if defined(_WIN32)
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
-        const bool enter = ImGui::InputText("##friend_name", name_, sizeof(name_), ImGuiInputTextFlags_EnterReturnsTrue);
-        ImGui::SameLine();
-        if ((ImGui::Button(Tr("Add friend")) || enter) && name_[0]) {
-          SendSimple("friend.request", {}, name_);
-          std::memset(name_, 0, sizeof(name_));
-        }
-#else
         if (!in_lobby_) {
           const bool search = ImGui::InputTextWithHint("##epic_name", Tr("Exact Epic display name"), name_, sizeof(name_),
                                                        ImGuiInputTextFlags_EnterReturnsTrue);
@@ -644,7 +635,6 @@ class FriendsList final : public SocialPanelDialog {
           if (ImGui::SmallButton(Tr("Epic friendship help"))) trg::OpenUrl(online::kEpicFriendshipHelpUrl);
           ImGui::TextWrapped("%s", Tr("Manage friendships and pending requests in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
         }
-#endif
       }
       if (!g_status.empty() && ImGui::GetTime() < g_status_until) {
         ImGui::Spacing();
@@ -656,6 +646,7 @@ class FriendsList final : public SocialPanelDialog {
   }
 
  private:
+  bool casual_visible_ = false;
   char name_[65]{};
   const bool in_lobby_;
   bool focused_ = false;
@@ -885,6 +876,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     if (now < next_) return;
     next_ = now + kPollSeconds;
     const std::string previous_lobby = voice.lobby;
+    if (g_casual_room) g_casual_room->Poll();
     g_client->Poll();
     if (online::DesktopEosInputCaptured() || !g_key_window || !g_key_window->HasFocus() || voice.lobby != previous_lobby ||
         !g_client->VoicePreferences().enabled || voice.status != "ready") {
@@ -1079,6 +1071,8 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   g_drawer = drawer;
   g_post = std::move(post);
   g_client = std::make_unique<online::SocialClient>(control);
+  if (const char* test = std::getenv("SSF2T_EOS_CASUAL_ROOM_TEST"); test && std::string_view(test) == "1")
+    g_casual_room = std::make_unique<online::CasualRoomUi>(control);
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
     g_post([] { RequestSocialPanel(SocialPanel::kInvite); });

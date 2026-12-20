@@ -831,6 +831,23 @@ Create an Online Match room first.	Créez d'abord un salon de Match en ligne.
 That room is no longer open.	Ce salon n'est plus ouvert.
 Not available right now.	Indisponible pour le moment.
 Friend requests are managed in the Epic Games launcher.	Les demandes d'ami se gèrent dans le launcher Epic Games.
+Casual rooms	Salons amicaux
+Capacity	Capacité
+Private room	Salon privé
+Create room	Créer un salon
+Room	Salon
+Enter queue	Rejoindre la file
+Leave queue	Quitter la file
+Leave room	Quitter le salon
+Rejoin queue after losing	Rejoindre la file après une défaite
+Assign fighters	Désigner les combattants
+Watching	En spectateur
+In queue	En file
+Fighting	En combat
+Waiting for challenger	En attente d’un adversaire
+Epic player	Joueur Epic
+Speaking	Parle
+Volume	Volume
 Epic player found.	Joueur Epic trouvé.
 Wait a moment before searching again.	Patientez un instant avant de relancer la recherche.
 Epic player search is unavailable.	La recherche de joueurs Epic est indisponible.
