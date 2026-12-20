@@ -606,7 +606,7 @@ class EosBridge {
       return;
     }
     const bool tournament_fight = pending.details && TournamentInvitation(pending.details).has_value();
-    const std::string ad = pending.details ? RegisterRoom(pending.details, !tournament_fight) : RoomFromLobbyId(pending.lobby, true);
+    const std::string ad = pending.details ? RegisterRoom(pending.details, !tournament_fight, pending.invited) : RoomFromLobbyId(pending.lobby, true);
     if (ad.empty() || rooms_.empty()) {
       AcknowledgeOverlay(pending.event, EOS_NotFound);
       log_ << "overlay_invite=unavailable\n" << std::flush;
@@ -641,6 +641,7 @@ class EosBridge {
     EOS_HLobbyDetails details = nullptr;
     EOS_UI_EventId event = EOS_UI_EVENTID_INVALID;
     std::string lobby;
+    bool invited = false;
   };
 
   void QueueOverlayJoin(OverlayJoin join) {
@@ -664,7 +665,7 @@ class EosBridge {
     EOS_HLobbyDetails details = nullptr;
     if (EOS_Lobby_CopyLobbyDetailsHandleByInviteId(self.lobby_, &copy, &details) == EOS_Success && details) {
       if (self.social_) self.social_->ForgetLobbyInvite(info->InviteId);
-      self.QueueOverlayJoin({details, EOS_UI_EVENTID_INVALID, {}});
+      self.QueueOverlayJoin({details, EOS_UI_EVENTID_INVALID, {}, true});
     }
   }
 
@@ -2619,8 +2620,8 @@ class EosBridge {
   }
 
   // A lobby the game can join as if it had found it itself: kept as the only room, its ad returned.
-  std::string RegisterRoom(EOS_HLobbyDetails details, bool official_overlay = false) {
-    if (official_overlay && !Compatible(details, MenuCasualFilters())) {
+  std::string RegisterRoom(EOS_HLobbyDetails details, bool official_overlay = false, bool invited = false) {
+    if (official_overlay && !Compatible(details, MenuCasualFilters(), invited)) {
       EOS_LobbyDetails_Release(details);
       return {};
     }
@@ -3273,7 +3274,7 @@ class EosBridge {
     return Compatible(details, filters) || Fail("unexpected EOS casual lobby details or attributes");
   }
 
-  bool Compatible(EOS_HLobbyDetails details, const CasualFilters& filters) {
+  bool Compatible(EOS_HLobbyDetails details, const CasualFilters& filters, bool invited = false) {
     const EOS_LobbyDetails_CopyInfoOptions options{EOS_LOBBYDETAILS_COPYINFO_API_LATEST};
     EOS_LobbyDetails_Info* info = nullptr;
     const auto result = EOS_LobbyDetails_CopyInfo(details, &options, &info);
@@ -3281,11 +3282,16 @@ class EosBridge {
     // Only the closed test flow requires a newly created lobby each time.
     const bool allow_previous = open_ && menu_started_;
     const auto seats = NativeCasual() ? ReadSeats(details) : Seats{};
+    // Only the EOS invite callback supplies an InviteId-backed handle. A
+    // presence join or search result must still use publicly advertised slots.
+    const bool public_slot = info->PermissionLevel == EOS_LPL_PUBLICADVERTISED &&
+                             info->MaxMembers == seats.PublicCapacity();
+    const bool private_slot = invited && seats.reserved && info->PermissionLevel == EOS_LPL_INVITEONLY &&
+                              info->MaxMembers == seats.total;
     const bool expected = info->LobbyId && (allow_previous || info->LobbyId != previous_lobby_) && info->BucketId &&
                           info->BucketId == casual_bucket_ &&
                           (open_ ? info->LobbyOwnerUserId != local_ : info->LobbyOwnerUserId == invite_peer_) &&
-                          info->PermissionLevel == EOS_LPL_PUBLICADVERTISED && seats.Valid() &&
-                          info->MaxMembers == seats.PublicCapacity() && info->AvailableSlots > 0 &&
+                          seats.Valid() && (public_slot || private_slot) && info->AvailableSlots > 0 &&
                           info->AvailableSlots < info->MaxMembers;
     EOS_LobbyDetails_Info_Release(info);
     if (!expected) return false;
