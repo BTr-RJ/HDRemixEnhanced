@@ -124,16 +124,70 @@ class EosCasualLobby {
     owner_ = nullptr;
   }
 
+  struct NativePair {
+    EOS_ProductUserId first = nullptr, second = nullptr;
+    bool operator==(const NativePair&) const = default;
+  };
+
+  std::optional<NativePair> TakeNativePair(const EosMenuMailbox& box, Clock::time_point now) {
+    if (!Native() || members_.size() < 3 || now < next_pair_) return {};
+    next_pair_ = now + std::chrono::milliseconds(50);
+    std::string message;
+    const auto prefix = id_ + ':';
+    for (int n = 0; n < 4 && box.TakeBytes("vdp-pair", message, pair_sequence_, 96); ++n) {
+      if (!message.starts_with(prefix) || message.size() != prefix.size() + 16) continue;
+      auto resolve = [&](size_t offset) -> EOS_ProductUserId {
+        uint64_t xuid = 0;
+        for (size_t i = 0; i < 8; ++i) xuid = xuid * 256 + uint8_t(message[prefix.size()+offset+i]);
+        EOS_ProductUserId found = nullptr;
+        for (const auto& [member, _] : members_) {
+          if (PlayerMatchXuid("EOS-" + RouteCode(member)) != xuid) continue;
+          if (found) return nullptr;
+          found = member;
+        }
+        return found;
+      };
+      NativePair pair{resolve(0), resolve(8)};
+      if (pair.first && pair.second && pair.first != pair.second && pair != observed_) {
+        observed_ = pair;
+        if (!coordinator_) Send(owner_, 'P', RouteCode(pair.first) + RouteCode(pair.second));
+      }
+    }
+    // A spectator can return several seconds before both combatants leave Results.
+    // Keep VDP forwarding on the old routes until TU023 agrees on the next two seats.
+    if (!observed_.first || observed_ == pair_) return {};
+    if (coordinator_) {
+      auto ready = [&](EOS_ProductUserId player) {
+        if (player == local_) return true;
+        const auto it = reports_.find(player);
+        return it != reports_.end() && it->second == observed_;
+      };
+      if (!ready(observed_.first) || !ready(observed_.second)) return {};
+      const auto wire = RouteCode(observed_.first) + RouteCode(observed_.second);
+      for (const auto& [member, _] : members_)
+        if (member != local_) Send(member, 'R', wire);
+      reports_.clear();
+    } else if (approved_ != observed_) {
+      return {};
+    }
+    pair_ = observed_;
+    return pair_;
+  }
+
   void ObserveNativeFight(const EosMenuMailbox& box, EOS_ProductUserId opponent,
                           const std::string& session, Clock::time_point now) {
-    if (!coordinator_ || !members_.contains(opponent) || now < next_native_fight_) return;
+    if (!owner_ || !members_.contains(opponent) || now < next_native_fight_) return;
     next_native_fight_ = now + std::chrono::milliseconds(100);
     std::string message;
     for (int n = 0; n < 4 && box.Take("vdp-fight", message, native_fights_); ++n) {
       if (message.size() != 33 || !message.starts_with(session) ||
           message.find_first_not_of("0123456789abcdef", 17) != message.npos) continue;
       const auto token = message.substr(17);
-      if (message[16] == '+' && native_topic_ != token &&
+      if (!coordinator_) {
+        if (pair_.first != local_ || pair_.second != opponent) continue;
+        native_topic_ = message[16] == '+' ? token : std::string();
+        Send(owner_, 'F', message.substr(16));
+      } else if (message[16] == '+' && native_topic_ != token &&
           coordinator_->ObserveNativePair(tournament::ProductId(local_), tournament::ProductId(opponent))) {
         native_topic_ = token;
       } else if (message[16] == '-' && native_topic_ == token) {
@@ -393,6 +447,8 @@ class EosCasualLobby {
     StopTransport();
     id_.clear();
     native_bucket_.clear();
+    pair_ = observed_ = approved_ = {};
+    reports_.clear();
     native_topic_.clear();
     room_json_ = "null";
     coordinator_.reset();
@@ -485,6 +541,13 @@ class EosCasualLobby {
     }
     if (!members.contains(local_) || !members.contains(owner)) return false;
     members_ = std::move(members);
+    auto stale = [&](const NativePair& p) {
+      return p.first && (!members_.contains(p.first) || !members_.contains(p.second));
+    };
+    if (stale(pair_)) pair_ = {};
+    if (stale(observed_)) observed_ = {};
+    if (stale(approved_)) approved_ = {};
+    std::erase_if(reports_, [&](const auto& r) { return !members_.contains(r.first) || stale(r.second); });
     if (connection_notify_ != EOS_INVALID_NOTIFICATIONID || !p2p_) return true;
     owner_ = owner;
     socket_ = {};
@@ -511,6 +574,10 @@ class EosCasualLobby {
            socket && std::strncmp(socket->SocketName, socket_.SocketName, sizeof(socket_.SocketName)) == 0;
   }
 
+  NativePair pair_, observed_, approved_;
+  std::map<EOS_ProductUserId, NativePair> reports_;
+  unsigned pair_sequence_ = 1;
+  Clock::time_point next_pair_{};
   unsigned native_fights_ = 1;
   Clock::time_point next_native_fight_{};
   std::string native_topic_;
@@ -586,7 +653,26 @@ class EosCasualLobby {
       if (!wire.starts_with(id_)) continue;
       const char kind = wire[id_.size()];
       const auto data = wire.substr(id_.size() + 1);
-      if (kind == 'V') {
+      if (Native() && data.size() == 24 &&
+          ((kind == 'P' && coordinator_) || (kind == 'R' && !coordinator_ && from == owner_))) {
+        const NativePair seats{RouteMember(data.substr(0, 12)), RouteMember(data.substr(12))};
+        if (!seats.first || !seats.second || seats.first == seats.second) continue;
+        if (kind == 'P') {
+          reports_[from] = seats;
+          if (pair_ == seats) Send(from, 'R', data);
+        } else {
+          approved_ = seats;
+        }
+      } else if (kind == 'F' && Native() && coordinator_ && from == pair_.first &&
+          data.size() == 17 && data.find_first_not_of("0123456789abcdef", 1) == data.npos) {
+        if (data.front() == '+' && native_topic_ != data.substr(1) &&
+            coordinator_->ObserveNativePair(tournament::ProductId(from), tournament::ProductId(pair_.second)))
+          native_topic_ = data.substr(1);
+        else if (data.front() == '-' && native_topic_ == data.substr(1)) {
+          native_topic_.clear();
+          coordinator_->EndNativePair();
+        }
+      } else if (kind == 'V') {
         RouteGuest(mailbox, from, data);
       } else if (coordinator_ && kind == 'M' && DecodeLobbyChatText(data) && members_[from].Allow(now)) {
         BroadcastChat(mailbox, from, std::string(data));

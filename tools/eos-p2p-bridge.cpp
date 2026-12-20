@@ -1297,9 +1297,32 @@ class EosBridge {
       if (casual_voice_mailbox_) casual_room_.SetDisplayName(PublishedName());
       const std::string stream_match = casual_duel_ && casual_duel_->first && !lobby_id_.empty()
                                           ? GuestSessionId(lobby_id_) : std::string{};
-      if (casual_room_.Native() && lobby_owner_ && remote_)
+      if (casual_room_.Native() && remote_)
         casual_room_.ObserveNativeFight(mailbox, remote_, GuestSessionId(lobby_id_), casual_now);
       casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
+      if (const auto pair = casual_room_.TakeNativePair(mailbox, casual_now)) {
+        const bool first = local_ == pair->first;
+        const auto next = first ? pair->second : local_ == pair->second ? pair->first : nullptr;
+        if (next != remote_ || (next && first != playing_first_)) {
+          log_ << "native_player_match rotation role=" << (first ? "first" : next ? "second" : "spectator") << '\n' << std::flush;
+          if (remote_) {
+            if (!ClosePeer()) return false;
+            if (!MenuEvent(mailbox, "{\"ev\":\"match.ended\",\"match\":\"" + GuestSessionId(lobby_id_) +
+                                    "\",\"reason\":\"native_rotation\"}")) return false;
+          }
+          secret_effective_ = -1;
+          secret_peer_.clear();
+          secret_next_ = {};
+          if (next) {
+            remote_ = next;
+            if (!MenuConnect(mailbox, bridge_port, first)) {
+              failed_ = false;
+              if (!ClosePeer()) return false;
+              log_ << "native_player_match rotation connection failed\n" << std::flush;
+            }
+          }
+        }
+      }
       casual_room_.PumpNativeRoutes(mailbox, casual_now, remote_);
       if ((!casual_room_.Id().empty() || casual_duel_) && !casual_room_.Native()) {
         if (!PumpCasualDuel(mailbox, social_mailbox, casual_now)) return false;
@@ -2647,20 +2670,22 @@ class EosBridge {
     return ListenForPeer();
   }
 
-  bool MenuConnect(ssf2t::online::EosMenuMailbox& mailbox, uint16_t bridge_port) {
+  bool MenuConnect(ssf2t::online::EosMenuMailbox& mailbox, uint16_t bridge_port,
+                   std::optional<bool> rotation = {}) {
+    playing_first_ = rotation.value_or(lobby_owner_);
     const auto match = GuestSessionId(lobby_id_);
     SetMenuSocket(match);
-    if (!ConnectPeer(lobby_owner_, match + "-listening")) return false;
+    if (!ConnectPeer(rotation.has_value() || playing_first_, match + "-listening")) return false;
     const auto expected_route = Env("SSF2T_EOS_ROUTE");
     if (!expected_route.empty() && expected_route != "auto" &&
         route_ != (expected_route == "relay" ? EOS_NCT_RelayedConnection : EOS_NCT_DirectConnection))
       return Fail("unexpected EOS menu route");
-    const std::string role = lobby_owner_ ? "host" : "join";
-    const std::string other_role = lobby_owner_ ? "join" : "host";
-    const std::string other_id = PlayerCode(remote_, lobby_owner_ ? "EOS-P2" : "EOS-P1");
+    const std::string role = playing_first_ ? "host" : "join";
+    const std::string other_role = playing_first_ ? "join" : "host";
+    const std::string other_id = PlayerCode(remote_, playing_first_ ? "EOS-P2" : "EOS-P1");
     const std::string other_name = open_ ? PeerDisplayName(other_id) : other_id;
     log_ << "menu_lobby_members=2\n" << std::flush;
-    const std::string envelope = lobby_owner_ ? "{\"ev\":\"match.created\"" :
+    const std::string envelope = (playing_first_ || rotation.has_value()) ? "{\"ev\":\"match.created\"" :
         "{\"re\":" + std::to_string(menu_join_sequence_) + ",\"code\":\"ok\"";
     const std::string assignment = envelope + ",\"match\":\"" + match + "\",\"session\":\"" + match +
         "\",\"role\":\"" + role + "\",\"guest\":\"" + menu_guest_ + "\",\"build\":3" +
@@ -3457,7 +3482,7 @@ class EosBridge {
   EOS_NotificationId invite_notify_ = EOS_INVALID_NOTIFICATIONID;
   EOS_ProductUserId invite_peer_ = nullptr;
   EOS_EResult lobby_result_ = EOS_Success;
-  bool lobby_owner_ = false, casual_ = false;
+  bool lobby_owner_ = false, casual_ = false, playing_first_ = false;
   std::string lobby_id_, previous_lobby_, invite_id_, previous_invite_;
   std::string casual_bucket_;
   std::vector<Room> rooms_;

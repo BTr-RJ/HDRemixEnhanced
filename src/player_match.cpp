@@ -1,4 +1,5 @@
 #include "player_match.h"
+#include "online/player_match_slots.h"
 
 #include <algorithm>
 #include <cstring>
@@ -9,19 +10,8 @@
 namespace ssf2t {
 namespace {
 
-constexpr uint64_t kOnlineXuidPrefix = 0x0009000000000000ull;
-constexpr uint64_t kXuidBits = 0x0000FFFFFFFFFFFFull;
 constexpr uint32_t kSessionIdBytes = 8;
 constexpr uint32_t kXnAddrOffset = 8;
-
-uint64_t Fnv1a64(std::string_view text) {
-  uint64_t hash = 0xCBF29CE484222325ull;
-  for (const char c : text) {
-    hash ^= static_cast<unsigned char>(c);
-    hash *= 0x100000001B3ull;
-  }
-  return hash;
-}
 
 int HexDigit(char c) {
   if (c >= '0' && c <= '9') return c - '0';
@@ -35,8 +25,7 @@ void Put32(uint8_t* at, uint32_t value) { StoreBE32(at, 0, value); }
 }  // namespace
 
 uint64_t VirtualXuid(std::string_view friend_code) {
-  const uint64_t bits = Fnv1a64(std::string("ssf2t-xuid:") + std::string(friend_code)) & kXuidBits;
-  return kOnlineXuidPrefix | (bits ? bits : 1);
+  return online::PlayerMatchXuid(friend_code);
 }
 
 CreateMatchSettings ReadCreateMatchSettings(const uint8_t* block) {

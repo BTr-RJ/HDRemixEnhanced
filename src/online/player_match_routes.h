@@ -31,6 +31,7 @@ class PlayerMatchRoutes {
       routes_.clear();
       pending_.clear();
       room_.clear();
+      last_pair_.clear();
       if (list == "-") continue;
       const auto pos = list.find(':');
       if (!pos || pos > 64 || (list.size() - pos - 1) % 12 != 0 ||
@@ -47,6 +48,16 @@ class PlayerMatchRoutes {
         routes_[addr] = {code, xuid};
       }
     }
+  }
+
+  void ReportPair(uint64_t first, uint64_t second) {
+    Poll();
+    if (!first || !second || first == second || room_.empty() || routes_.empty()) return;
+    std::string order = room_;
+    for (const auto uid : {first, second})
+      for (int n = 7; n >= 0; --n) order.push_back(char(uid >> (n * 8)));
+    if (order != last_pair_ && mailbox_->CanSend("vdp-pair", orders_, 4) &&
+        mailbox_->Send("vdp-pair", order, orders_)) last_pair_ = std::move(order);
   }
 
   std::optional<uint64_t> Lookup(uint32_t addr) {
@@ -98,7 +109,8 @@ class PlayerMatchRoutes {
 
  private:
   std::optional<EosMenuMailbox> mailbox_;
-  std::string room_;
+  std::string room_, last_pair_;
+  unsigned orders_ = 1;
   std::map<uint32_t, std::pair<std::string, uint64_t>> routes_;
   std::deque<std::pair<uint16_t, VdpShim::Received>> pending_;
   unsigned lists_ = 1, sent_ = 1, received_ = 1;
