@@ -14,6 +14,29 @@ Desktop setup uses more space than the initial download. In the v0.51 test insta
 
 ## Windows
 
+### Standard or Portable
+
+Standard uses `%LOCALAPPDATA%\BTr-RJ\HDRemixEnhanced`. It remains the default. A regular update keeps your existing mode. For the new storage controls, run **HDRemixEnhanced.exe** from the fully extracted v0.62 ZIP. If you access Installation from the game itself, use the extracted launcher to change mode.
+
+One ZIP supports both modes. Extract it and run **HDRemixEnhanced.exe**. Standard keeps your current per-user installation. To use another folder or drive, open **Installation → Installation mode and storage → Choose portable folder**. Pick a writable parent folder. Marquee shows the destination before you confirm.
+
+- Choose **Create and restart** for a new Portable installation. Provide your own Xbox Live Arcade package and Title Update #1 (TU023).
+- To migrate, select **Copy installed game, saves and settings**, then **Copy and restart**. The copy is verified before activation. The original remains available. Keep it until you have checked the new installation.
+- To move Portable again, close the game, launcher and updater, then move the entire folder, including `portable.flag` and `Data`. Launch **HDRemixEnhanced.exe** at the new location.
+- RecompLauncher manages its own data paths and updates. System prerequisites, graphics drivers and Epic services may still write outside the portable folder. You may need to sign in again.
+
+The chosen parent receives a new **HDRemixEnhanced** folder. Use a short local path on a drive with enough free space for the tools, build and game. Avoid protected folders. Windows PowerShell, the SDK and the compiler can impose different path length limits. Use an empty destination. Marquee refuses to merge into an existing folder.
+
+To migrate back from Portable, select **Standard installation** in the same panel. This creates a new Standard root with a Launcher subfolder if the root does not already exist. To switch back to an existing Standard installation, start the original ZIP launcher. The copies are independent. They do not synchronize saves. If copying fails, reopen your original installation. Never delete the original while confirming migration.
+
+### Storage and troubleshooting
+
+**Installation → Installation mode and storage** reports logical file sizes in MiB, free disk space and recoverable installation transcripts. **Clean old logs** removes installation logs older than 30 days and keeps at least the two newest. It leaves crash logs, player files, saves, controls and shader caches alone. Updates keep one verified ZIP for a retry after compilation failure. Expanded tools and generated code can be reused. A move may cause CMake to regenerate paths and rebuild affected objects.
+
+Under the data root, `game` contains imported content, `user` contains preferences, saves and caches, `runtime` contains the local executable, and `build-cache` holds compiler tools and generated files. Standard and Portable use separate roots. Portable uses `Data` next to its launcher. Settings and Epic sign-in remain subject to operating system and account security.
+
+A Windows installation requires x64 MSVC Build Tools, Windows SDK 10.0.26100.0, LLVM 20.1.8, Ninja and CMake. Allow setup to install missing prerequisites. Use **Open logs folder** and inspect `build-cache/last-build.log` for the failing step. Windows 10 has not been independently validated for v0.62. For support, give the exact version from **winver**, free disk space, and relevant error lines. Remove personal details and authentication information before sharing.
+
 In v0.51, Marquee checks for a compatible Epic Online Services installation. When required, it downloads and verifies the signed Epic installer and opens the Windows confirmation for installation. The official overlay opens with **Shift+F3** after sign-in.
 
 For v0.50:

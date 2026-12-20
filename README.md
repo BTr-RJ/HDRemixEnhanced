@@ -19,7 +19,7 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.61 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.61.0).
+**v0.62 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.62.0).
 
 ## How to play
 
@@ -27,7 +27,7 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 
 | Platform | Get started |
 | --- | --- |
-| **Windows x64** | Extract the ZIP and open **HDRemixEnhanced.exe** to install from Marquee. |
+| **Windows x64** | Extract the ZIP and open **HDRemixEnhanced.exe** for Standard or [Portable installation](docs/INSTALLATION.md#windows). |
 | **Linux x64** | Allow the AppImage to run as a program, then open it. In v0.51, Marquee checks the toolchain cache and downloads the required tools during setup if needed. |
 | **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 
@@ -37,9 +37,9 @@ Choose **Play** when setup is complete. Windows and Linux build the game locally
 
 | Platform | Initial download | Additional download when required |
 | --- | ---: | --- |
-| Windows x64 | 33.70 MiB | The official Epic Online Services installer is 245.42 MiB. Marquee reuses a compatible installation. A clean system may also need build tools. |
-| Linux x64 | 44.61 MiB | Marquee fetches the 360.35 MiB Linux toolchain when its verified cache is missing. |
-| Android ARM64 | 41.60 MiB | Import your own XBLA and TU023 files. |
+| Windows x64 | 34.62 MiB | The official Epic Online Services installer is 245.42 MiB. Marquee reuses a compatible installation. A clean system may also need build tools. |
+| Linux x64 | 44.74 MiB | Marquee fetches the 360.35 MiB Linux toolchain when its verified cache is missing. |
+| Android ARM64 | 41.76 MiB | Import your own XBLA and TU023 files. |
 
 Desktop setup needs additional disk space for the extracted game files, the runtime and its local build cache. See the [v0.51 release notes](docs/RELEASE-NOTES-v0.51.md) and [installation requirements](docs/INSTALLATION.md).
 
