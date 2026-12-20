@@ -23,14 +23,14 @@ class PlayerMatchStart {
   };
 
   static std::optional<Settings> Read(std::string_view record) {
-    if (!record.starts_with("PM04") || record.size() != Size() ||
+    if (!record.starts_with("PM05") || record.size() != Size() ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
 
   static std::string Encode(std::span<const uint8_t> state, uint32_t stage, uint8_t secrets, uint32_t lobby_seed, uint8_t rotation) {
     if (state.size() != kSnapshotBytes || stage > 31 || secrets > 7 || rotation >= 16 || !Valid(state)) return {};
-    std::string record = "PM04";
+    std::string record = "PM05";
     record.reserve(Size());
     record.push_back(char(stage));
     record.push_back(char(secrets));
@@ -88,8 +88,8 @@ class PlayerMatchStart {
       {0x1c, 6}, {0x30, 4}, {0x44, 4}, {0x5c, 12}, {0x70, 14}, {0x108, 4},
       {0x310, 4}, {0x31e, 1}, {0x3a0, 8}, {0x3c0, 20}, {0x414, 4}, {0x43e, 1},
       {0x5d0, 9}, {0x6da, 4}, {0xa80, 5}, {0xe80, 5}, {0xe9c, 1},
-      {0xa9c, 1}, {0xeb2, 1}, {kFade + 3, 1},
-      {0x5c20, 2}, {0x5e20, 2}, {0x103f0, 16}, {0x113d0, 16}, {0x113e8, 4},
+      {0xa9c, 1}, {0xab2, 1}, {0xeb2, 1}, {kFade + 3, 1},
+      {0x5c20, 2}, {0x5e20, 2}, {0x103ee, 18}, {0x113d0, 16}, {0x113e8, 4},
       {0x11474, 2}, {0x114f8, 1}, {0x11510, 1}, {0x34fc8, 8},
       {0x38970, 20}, {0x38994, 28}, {0x38fee, 2}, {0x391b6, 10}, {0x39470, 32},
       {0x399dc, 4}, {0x399e0, 1}, {kRing, kInputRingBytes}, {kRng, kRngStateBytes},
@@ -113,7 +113,7 @@ class PlayerMatchStart {
                  0xfc2aa0b0, 0xfc2aa0c0, 0xfc2aa0d0, 0xfc2aa0e0}},
       {0x389b4, {0xfc2f8000}},
       {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8, 0xfc303a58}},
-      {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000, 0xfc2ab000}}, {0x389c4, {0xfc2a0e80}},
+      {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000, 0xfc2ab000, 0x84b148e8}}, {0x389c4, {0xfc2a0e80}},
       {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700, 0xfc2a0b00}}};
 
   static constexpr size_t Size() {
