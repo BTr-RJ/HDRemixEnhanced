@@ -41,7 +41,8 @@ class EosSpectatorFeed {
   }
 
   void Pump(const EosMenuMailbox& mailbox, const FightId& fight, EOS_ProductUserId first, EOS_ProductUserId second,
-            std::span<const EOS_ProductUserId> members, std::string_view local_match, Clock::time_point now) {
+            std::span<const EOS_ProductUserId> members, std::string_view local_match, Clock::time_point now,
+            EOS_ProductUserId room_owner = nullptr, const EOS_P2P_SocketId* room_socket = nullptr) {
     if (!p2p_) return;
     if (fight != fight_) ResetFight(fight);
     const bool viewing = watching_ && fight.number && first && second && local_ != first && local_ != second &&
@@ -56,8 +57,15 @@ class EosSpectatorFeed {
     const bool producer = first_ == local_;
     const bool viewer = watching_ && IsViewer(local_);
     if (!producer && !viewer) return;
-    EnsureSocket();
-    if (notify_ == EOS_INVALID_NOTIFICATIONID) return;
+    // A host moving from P1 to spectator already has an authenticated room
+    // connection to the new P1. Keep using it on the separate replay channel.
+    // The lobby alone owns the connection and its lifetime across rotations.
+    observer_host_ = room_socket && IsViewer(room_owner) ? room_owner : nullptr;
+    if (observer_host_) room_socket_ = *room_socket;
+    if (!observer_host_ || (producer && members_.size() > 3)) {
+      EnsureSocket();
+      if (!observer_host_ && notify_ == EOS_INVALID_NOTIFICATIONID) return;
+    }
     if (producer && !local_match.empty()) Collect(mailbox, local_match);
     Receive(now);
     if (producer) Serve(now);
@@ -81,7 +89,7 @@ class EosSpectatorFeed {
       EOS_P2P_CloseConnections(p2p_, &close);
     }
     fight_ = std::move(fight);
-    first_ = second_ = nullptr;
+    first_ = second_ = observer_host_ = nullptr;
     archive_.clear();
     clients_.clear();
     members_.clear();
@@ -105,8 +113,14 @@ class EosSpectatorFeed {
     return user && user != first_ && user != second_ && std::ranges::find(members_, user) != members_.end();
   }
 
+  const EOS_P2P_SocketId& Route(EOS_ProductUserId peer) const {
+    return observer_host_ && (peer == observer_host_ || local_ == observer_host_) ? room_socket_ : socket_;
+  }
+
   bool Allowed(EOS_ProductUserId peer, const EOS_P2P_SocketId& socket) const {
-    if (std::strncmp(socket.SocketName, socket_.SocketName, sizeof(socket.SocketName))) return false;
+    const auto& expected = Route(peer);
+    if (!peer || !expected.SocketName[0] ||
+        std::strncmp(socket.SocketName, expected.SocketName, sizeof(socket.SocketName))) return false;
     if (local_ == first_) return IsViewer(peer);
     return watching_ && IsViewer(local_) && peer == first_;
   }
@@ -161,7 +175,7 @@ class EosSpectatorFeed {
 
   void Send(EOS_ProductUserId peer, const std::string& payload) {
     const auto packet = fight_.lobby + payload;
-    const EOS_P2P_SendPacketOptions opts{EOS_P2P_SENDPACKET_API_LATEST, local_, peer, &socket_, kChannel,
+    const EOS_P2P_SendPacketOptions opts{EOS_P2P_SENDPACKET_API_LATEST, local_, peer, &Route(peer), kChannel,
         uint32_t(packet.size()), packet.data(), EOS_FALSE, EOS_EPacketReliability::EOS_PR_UnreliableUnordered, EOS_FALSE};
     EOS_P2P_SendPacket(p2p_, &opts);
   }
@@ -194,7 +208,8 @@ class EosSpectatorFeed {
   EOS_HP2P p2p_ = nullptr;
   EOS_ProductUserId local_ = nullptr, first_ = nullptr, second_ = nullptr;
   EOS_NotificationId notify_ = EOS_INVALID_NOTIFICATIONID;
-  EOS_P2P_SocketId socket_{};
+  EOS_P2P_SocketId socket_{}, room_socket_{};
+  EOS_ProductUserId observer_host_ = nullptr;
   FightId fight_;
   std::vector<EOS_ProductUserId> members_;
   std::map<EOS_ProductUserId, Client> clients_;
