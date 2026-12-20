@@ -239,7 +239,7 @@ EOS_EResult EOS_CALL EOS_P2P_SendPacket(EOS_HP2P h, const EOS_P2P_SendPacketOpti
   CHECK(o->DataLengthBytes <= EOS_P2P_MAX_PACKET_SIZE);
   EOS_P2PHandle::Packet packet{o->LocalUserId, *o->SocketId, o->Channel,
                                {static_cast<const char*>(o->Data), o->DataLengthBytes}};
-  if (o->Channel == 253 && o->DataLengthBytes == ssf2t::netplay::SpectatorStream::kBlockBytes + std::strlen("test-public")) {
+  if (o->Channel == 253 && o->DataLengthBytes >= ssf2t::netplay::SpectatorStream::kBlockBytes + std::strlen("test-public")) {
     if (h->replay_drops) {
       --h->replay_drops;
       return EOS_Success;
@@ -512,6 +512,7 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
       for (size_t i = 0; i < count; ++i) {
         SpectatorBlock block;
         block.first = (sent - 1) * SpectatorStream::kInterval;
+        if (!block.first) block.start = std::string(504, char(0x8f));
         block.start_checksum = sent - 1;
         block.end_checksum = sent;
         block.inputs[0] = {0x1234, 0};
@@ -525,22 +526,26 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     for (size_t index : {0u, 2u, 3u, 4u, 5u, 6u, 7u})
       request(index, R"({"op":"spectate","id":"test-public"})");
     tick(14);
+    unsigned target_seq = 1;
+    CHECK(!mailboxes[2].Take("spectator-target", line, target_seq));
+    CHECK(mailboxes[3].Take("spectator-target", line, target_seq) && line == lobby.id + ":1");
     const size_t room_bytes = lobby.id.size() + 1;
     std::array<unsigned, 9> received{};
     received.fill(1);
     const auto drain = [&](size_t index, uint64_t epoch, size_t count, uint32_t initial) {
       for (size_t i = 0; i < count; ++i) {
         CHECK(mailboxes[index].TakeBytes("spectator-receive", line, received[index],
-                                         room_bytes + SpectatorStream::kBlockBytes));
+                                         room_bytes + SpectatorStream::kMaxPacket));
         CHECK(line.starts_with(lobby.id) && line[lobby.id.size()] == '\0');
         const auto packet = SpectatorStream::Decode(std::string_view(line).substr(room_bytes));
         CHECK(packet && packet->block && packet->fight == epoch);
+        CHECK(packet->block->start == (packet->first ? std::string{} : std::string(504, char(0x8f))));
         CHECK(packet->first == (initial + i) * SpectatorStream::kInterval &&
               packet->block->inputs[0][0] == 0x1234);
       }
     };
     for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 6, 0);
-    CHECK(!mailboxes[2].TakeBytes("spectator-receive", line, received[2], room_bytes + SpectatorStream::kBlockBytes));
+    CHECK(!mailboxes[2].TakeBytes("spectator-receive", line, received[2], room_bytes + SpectatorStream::kMaxPacket));
     publish(14);
     tick(16);
     for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 14, 6);
@@ -562,7 +567,7 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     publish(3);
     tick(10);
     drain(7, 2, 3, 0);
-    CHECK(!mailboxes[3].TakeBytes("spectator-receive", line, received[3], room_bytes + SpectatorStream::kBlockBytes));
+    CHECK(!mailboxes[3].TakeBytes("spectator-receive", line, received[3], room_bytes + SpectatorStream::kMaxPacket));
     CHECK(bridges[3].AssignedDuel() && bridges[3].AssignedDuel()->id.number == 2);
     CHECK(!bridges[1].ReportLocal(*first, 2));
     CHECK(!bridges[2].AssignedDuel());

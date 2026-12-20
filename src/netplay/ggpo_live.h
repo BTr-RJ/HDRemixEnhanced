@@ -22,13 +22,15 @@
 #include "netplay/session.h"
 #include "netplay/spectator_replay.h"
 #include "netplay/spectator_publisher.h"
+#include "netplay/player_match_start.h"
 
 namespace ssf2t::netplay {
 
 // One GGPO fight in an already established guest Player Match. A rematch opens a new GGPO session.
 class GgpoLive {
  public:
-  GgpoLive(Simulation& simulation, const uint8_t* guest) : simulation_(simulation), guest_(guest) {}
+  GgpoLive(Simulation& simulation, const uint8_t* guest, uint8_t secrets = 0)
+      : simulation_(simulation), guest_(guest), secrets_(secrets) {}
   ~GgpoLive() {
     if (session_) {
       active_ = this;
@@ -502,7 +504,18 @@ class GgpoLive {
       }
     }
     if (frame % kCheckInterval == 0) {
-      if (self.capture_ && frame == 0) self.capture_->ConfirmChecksum(0, folded);
+      if (self.capture_ && frame == 0) {
+        self.capture_->ConfirmChecksum(0, folded);
+        if (self.publisher_) {
+          // TU023 sub_8241EDF0 reads the session word only after initialization.
+          const auto seed = self.guest_[0x847D925D] ? LoadBE32(self.guest_, 0x847D92AC)
+                                                   : LoadBE32(self.guest_, TitleUpdate023Netplay::kRngState - 4);
+          auto record = PlayerMatchStart::Encode(self.blob_, LoadBE32(self.guest_, TitleUpdate023Netplay::kOnlineStage),
+                                                 self.secrets_, seed, self.guest_[TitleUpdate023Netplay::kLobbyStageIndex]);
+          if (record.empty()) REXLOG_WARN("spectator start unsupported selection layout");
+          self.publisher_->SetStart(std::move(record));
+        }
+      }
       self.samples_[size_t(frame) % kHistory] = {frame, folded, false, self.blob_};
       if (const char* directory = std::getenv("SSF2T_EOS_GGPO_TRACE")) {
         const auto menu = std::getenv("SSF2T_EOS_MENU_CONTROL");
@@ -576,6 +589,7 @@ class GgpoLive {
   uint32_t load_waits_ = 0;
   bool failed_ = false, running_ = false;
   std::vector<uint8_t> blob_;
+  uint8_t secrets_ = 0;
   std::unique_ptr<SpectatorReplay> capture_;
   std::unique_ptr<SpectatorPublisher> publisher_;
   std::filesystem::path capture_path_;

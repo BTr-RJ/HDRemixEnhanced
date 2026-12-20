@@ -24,6 +24,10 @@ class SpectatorPublisher {
   SpectatorPublisher(const SpectatorPublisher&) = delete;
   SpectatorPublisher& operator=(const SpectatorPublisher&) = delete;
 
+  void SetStart(std::string record) {
+    if (data_->count.load(std::memory_order_relaxed) == 0) data_->blocks.front().start = std::move(record);
+  }
+
   void Publish(const SpectatorReplay& tape) {
     if (data_->stop.load(std::memory_order_relaxed)) return;
     const uint32_t first = data_->count.load(std::memory_order_relaxed) * SpectatorStream::kInterval;

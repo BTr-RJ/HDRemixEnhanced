@@ -219,6 +219,8 @@ struct TitleUpdate023Netplay {
   static constexpr uint32_t kRoundWinPlayer2 = 0x8224B738;
   static constexpr uint32_t kFightCharacterInit = 0x82239418;
   static constexpr uint32_t kOnlineStage = 0x83C25110;
+  // TU023 reads this separate rotating stage index at the start of VS.
+  static constexpr uint32_t kLobbyStageIndex = 0x83C25137;
   static constexpr uint32_t kButtonConfigFlag = 0x83CA727E;
   static constexpr uint32_t kButtonConfigA = 0x83CA7244;
   static constexpr uint32_t kButtonConfigB = 0x83CD5670;
