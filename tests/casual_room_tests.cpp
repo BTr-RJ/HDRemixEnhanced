@@ -1,4 +1,4 @@
-#include "netplay/spectator_input_buffer.h"
+#include "netplay/spectator_checkpoint.h"
 #include "online/casual_room.h"
 #include "online/secret_characters.h"
 
@@ -151,6 +151,41 @@ void TestResultAgreement() {
         "advance the winner and next challenger");
 }
 
+void TestPortableCheckpoint() {
+  using ssf2t::netplay::SpectatorCheckpoint;
+  using Result = SpectatorCheckpoint::Receive;
+  SpectatorCheckpoint transfer;
+  const CasualRoom::FightId fight{"checkpoint", 14};
+  std::array<uint8_t, SpectatorCheckpoint::kChunkBytes + 9> portable{};
+  portable.front() = 0x82;
+  portable.back() = 0x4a;
+  SpectatorCheckpoint::Header header{fight, 7, 1234, 1, uint32_t(portable.size())};
+  header.digest = SpectatorCheckpoint::DigestOf(header, portable);
+  Check(!transfer.Begin(header, fight, 6, 1) && !transfer.Begin(header, fight, 7, 2),
+        "reject a different request or format");
+  auto oversized = header;
+  oversized.bytes = SpectatorCheckpoint::kMaxBytes + 1;
+  Check(!transfer.Begin(oversized, fight, 7, 1), "reject excess checkpoint allocation");
+  Check(transfer.Begin(header, fight, 7, 1), "open a bounded checkpoint transfer");
+  const auto begin = std::span(portable).first(SpectatorCheckpoint::kChunkBytes);
+  const auto end = std::span(portable).last(9);
+  Check(transfer.Add(fight, 6, 0, begin) == Result::kIgnored, "ignore a late response from an old request");
+  Check(transfer.Add(fight, 7, 1, end) == Result::kConflict, "reject misaligned chunks");
+  Check(transfer.Add(fight, 7, begin.size(), end) == Result::kAccepted && transfer.Data().empty(),
+        "buffer an out-of-order chunk without publishing a partial state");
+  Check(transfer.Add(fight, 7, begin.size(), end) == Result::kIgnored, "accept duplicate checkpoint chunks");
+  Check(transfer.Add(fight, 7, 0, begin) == Result::kComplete && std::ranges::equal(transfer.Data(), portable),
+        "assemble and verify the full portable checkpoint");
+  Check(!transfer.Begin(header, fight, 7, 1), "never replace the accepted transfer with a repeated header");
+  header.request++;
+  header.digest = SpectatorCheckpoint::DigestOf(header, portable);
+  Check(transfer.Begin(header, fight, 8, 1), "request a new state after a playback gap");
+  portable.back() ^= 1;
+  Check(transfer.Add(fight, 8, 0, begin) == Result::kAccepted &&
+            transfer.Add(fight, 8, begin.size(), end) == Result::kConflict && transfer.Data().empty(),
+        "corrupted checkpoint data never reaches the simulation");
+}
+
 }  // namespace
 
 int main() {
@@ -159,6 +194,7 @@ int main() {
   TestSpectatorRecovery();
   TestRosterAfterRotation();
   TestResultAgreement();
+  TestPortableCheckpoint();
   CasualRoom pair("pair", "owner", 2);
   Check(pair.Join("one") == Join::kJoined && pair.Join("two") == Join::kFull, "honor a smaller room capacity");
   std::cout << "Casual room: " << checks << " checks passed\n";
