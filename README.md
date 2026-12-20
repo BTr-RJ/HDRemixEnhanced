@@ -19,7 +19,7 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.55 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.55.0).
+**v0.60 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.60.0).
 
 ## How to play
 
@@ -73,6 +73,17 @@ See [SauloB's original release notes](https://github.com/saulob/ssf2t-hd-remix-r
 ## Online play and beta coverage
 
 Open **Online**, sign in with Epic, select a connection profile and enter **Multiplayer**. Use the same supported beta protocol on both sides. Player Match is Casual. Ranked records confirmed outcomes with EOS. Tournament has separate FT2 brackets.
+
+## Player Match
+
+Open **Multiplayer ? Online Match ? Create Match**. In the original Player Match screen, choose **# Players** (2?6, including the host) and **# Private Slots**. Keep one public place for the host. Set the other places to private for an invitation-only room.
+
+- Use **Custom Match** to search for a public seat. If the public seats are occupied, ask the host for an invitation.
+- Two players fight. Up to four other participants can watch and wait. Join during a fight and let the game catch up. Leave through the lobby without stopping the fight.
+- After Results, follow the game's built-in rotation. The next two fighters negotiate their optional characters. Spectators do not restrict character selection. Casual results do not affect Ranked ratings.
+- Use Friends, Lobby Chat and Lobby Voice in the same room. On Windows, X opens the Epic overlay. On Linux, X opens Friends. Use the on-screen controls on Android.
+
+Update everyone in the room to v0.60 before playing. The original release of v0.54 uses an older match handshake.
 
 All three platform pairs completed matches in EOS Live with matching checksums. Windows–Linux tested Ranked over Relay, Windows–Android tested Casual over direct P2P, and Linux–Android tested Casual over Relay. Live testing also confirmed external Epic account sign-in, the Windows overlay, and two-way voice between Windows and Android. Epic published the HD Remix Enhanced brand on December 17, 2026.
 
