@@ -138,7 +138,7 @@ bool g_tournament_dialog = false;
 std::optional<online::PlayerMatchAd> g_deferred_tournament_join;
 
 bool CanOpenChat() {
-  return !g_match_playing.load() && g_lobby_visible.load() && g_client->Active();
+  return g_client->Active() && ((!g_match_playing.load() && g_lobby_visible.load()) || (g_casual_room && g_casual_room->InRoom()));
 }
 
 // What to do with the answer of a request that opens a room: hand it to the game as an accepted invitation.
