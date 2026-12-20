@@ -2,6 +2,10 @@
 # Runs inside the pinned Focal toolchain. The caller owns validation and activation.
 set -euo pipefail
 version="$1"
+log=/work/last-build.log
+[[ ! -L "$log" ]] || exit 1
+exec > >(tee "$log") 2>&1
+trap 'echo "Build failed. See build-cache/linux/last-build.log (line $LINENO)."' ERR
 source=/work/source
 mkdir -p "$source"
 rsync -rlpc --delete --exclude '/generated/' --exclude '/out/' /kit/source/ "$source/"
@@ -17,11 +21,19 @@ printf '%s\n' "$generator_sum" >/work/generator.sha256.new
 mv -f /work/generator.sha256.new /work/generator.sha256
 
 case "$version" in
-  0.50.0|0.51.0|0.52.0|0.53.0|0.54.0|0.55.0|0.60.0|0.60.1|*-beta*|*-rc*) channel=beta ;;
+  0.50.0|0.51.0|0.52.0|0.53.0|0.54.0|0.55.0|0.60.0|0.60.1|0.61.0|*-beta*|*-rc*) channel=beta ;;
   *-dev*) channel=dev ;;
   *) channel=stable ;;
 esac
 build=/work/cmake
+configure=()
+if [[ -f "$build/CMakeCache.txt" ]] &&
+   ! (grep -Fxq "CMAKE_CACHEFILE_DIR:INTERNAL=$build" "$build/CMakeCache.txt" &&
+      grep -Fxq "CMAKE_HOME_DIRECTORY:INTERNAL=$source" "$build/CMakeCache.txt" &&
+      grep -Fxq 'CMAKE_GENERATOR:INTERNAL=Ninja' "$build/CMakeCache.txt"); then
+  echo 'Refreshing incompatible CMake configuration (keeping game, tools and generated code).'
+  configure=(--fresh)
+fi
 eos_channel=dev
 eos_config=
 if [[ -f "$source/eos/eos-live-client.json" ]]; then
@@ -29,7 +41,7 @@ if [[ -f "$source/eos/eos-live-client.json" ]]; then
   eos_config="$source/eos/eos-live-client.json"
 fi
 printf 'progress 0.47 Configuring the incremental build\n'
-cmake -S "$source" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-20 \
+cmake "${configure[@]}" -S "$source" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-20 \
   -DCMAKE_CXX_COMPILER=clang++-20 -DSSF2T_TITLE_UPDATE_IMAGE=ON -DSSF2T_REQUIRE_TITLE_UPDATE=ON \
   -DSSF2T_GGPO_SYNCTEST=ON "-DGGPO_DIR=$source/dependencies/ggpo/lib/cmake/GGPO" \
   "-DSSF2T_UPDATE_CHANNEL=$channel" "-DSSF2T_EOS_CHANNEL=$eos_channel" "-DSSF2T_EOS_CONFIG_LIVE=$eos_config"

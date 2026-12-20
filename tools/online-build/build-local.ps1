@@ -80,6 +80,7 @@ function Invoke-LocalBuildCommand([string]$Program, [string[]]$Arguments, [strin
     try {
         & $Program @Arguments 2>&1 | ForEach-Object {
             $line = "$_"
+            if ($transcript) { $transcript.WriteLine($line) }
             if ($ProgressKind -eq 'Game' -and $line -match '^progress ([\d.]+) (.+)$') {
                 $value = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
                 Write-BuildProgress (0.04 + 0.065 * $value) $Matches[2]
@@ -128,11 +129,15 @@ if ($catalog.format -ne 1 -or
     ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
 $coreVersion = $Matches.core
 $updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
-if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1') { $updateChannel = 'beta' }
+if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1','0.61.0') { $updateChannel = 'beta' }
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 try {
+    # Older launchers remove their temporary logs on failure. Keep a local build transcript.
+    $diagnostic = Get-LocalBuildPath $work 'last-build.log'
+    $transcript = [IO.StreamWriter]::new($diagnostic, $false, [Text.UTF8Encoding]::new($false))
+    $transcript.AutoFlush = $true
     Write-BuildProgress 0.04 'Validating your original game and Title Update'
     $setupArgs = @("--install=$DataRoot")
     if ($GamePackage) { $setupArgs += "--game=$GamePackage" }
@@ -174,19 +179,36 @@ try {
     Write-BuildProgress 0.46 'Configuring the incremental build'
     $ggpo = Join-Path $source 'dependencies/ggpo/lib/cmake/GGPO'
     $buildSuffix = "$($env:VCToolsVersion.Trim())-$($env:WindowsSDKVersion.TrimEnd('\'))"
-    $cmakeBuild = "$cmakeBuild-$buildSuffix"
+    $cmakeBuild = Get-LocalBuildPath $work "cmake-$buildSuffix"
+    # A relocated data directory cannot reuse CMake's absolute paths.
+    $cache = Get-LocalBuildPath $cmakeBuild 'CMakeCache.txt'
+    $configureOptions = @()
+    if ([IO.File]::Exists($cache)) {
+        $entries = @{}
+        foreach ($line in [IO.File]::ReadLines($cache)) {
+            if ($line -match '^(CMAKE_(?:CACHEFILE_DIR|HOME_DIRECTORY|GENERATOR|CXX_COMPILER)):[^=]+=(.*)$') {
+                $entries[$Matches[1]] = $Matches[2].Replace('/', '\')
+            }
+        }
+        if ($entries.CMAKE_CACHEFILE_DIR -ne $cmakeBuild.Replace('/', '\') -or
+            $entries.CMAKE_HOME_DIRECTORY -ne $source.Replace('/', '\') -or
+            $entries.CMAKE_GENERATOR -ne 'Ninja' -or $entries.CMAKE_CXX_COMPILER -ne $tools.Clang.Replace('/', '\')) {
+            Write-Host 'Refreshing incompatible CMake configuration (keeping game, tools and generated code).'
+            $configureOptions = @('--fresh')
+        }
+    }
     $eos = Join-Path $source 'eos'
     $liveClient = Join-Path $eos 'eos-live-client.json'
     $eosChannel = if ([IO.File]::Exists($liveClient)) { 'live' } else { 'dev' }
     $eosConfig = if ($eosChannel -eq 'live') { $liveClient } else { '' }
-    Invoke-LocalBuildCommand $tools.CMake @('-S', $source, '-B', $cmakeBuild, '-G', 'Ninja',
+    Invoke-LocalBuildCommand $tools.CMake ($configureOptions + @('-S', $source, '-B', $cmakeBuild, '-G', 'Ninja',
         "-DCMAKE_C_COMPILER=$((Join-Path (Split-Path -Parent $tools.Clang) 'clang.exe'))",
         "-DCMAKE_CXX_COMPILER=$($tools.Clang)", "-DCMAKE_MAKE_PROGRAM=$($tools.Ninja)",
         '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG', '-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG',
         '-DSSF2T_TITLE_UPDATE_IMAGE=ON', '-DSSF2T_REQUIRE_TITLE_UPDATE=ON', '-DSSF2T_GGPO_SYNCTEST=ON',
         "-DGGPO_DIR=$ggpo", '-DSSF2T_USE_RECORDED_RUNTIME_COMPILER=ON',
         "-DSSF2T_RELEASE_KIT=$(if ($catalog.release_sdk -eq $true) { 'ON' } else { 'OFF' })", "-DSSF2T_WINDOWS_POWERSHELL=$ps",
-        "-DSSF2T_UPDATE_CHANNEL=$updateChannel", "-DSSF2T_EOS_CHANNEL=$eosChannel", "-DSSF2T_EOS_CONFIG_LIVE=$eosConfig")
+        "-DSSF2T_UPDATE_CHANNEL=$updateChannel", "-DSSF2T_EOS_CHANNEL=$eosChannel", "-DSSF2T_EOS_CONFIG_LIVE=$eosConfig"))
     $jobs = [Math]::Max(1, [Math]::Min(8, [Environment]::ProcessorCount))
     Invoke-LocalBuildCommand $tools.CMake @('--build', $cmakeBuild, '--parallel', "$jobs", '--target', 'ssf2t_hd_remix') 'Compile'
 
@@ -247,4 +269,12 @@ try {
         Write-AtomicText (Join-Path $runtime "$($catalog.version).ready") $id
     }
     Write-BuildProgress 1.0 'Build ready'
-} finally { $lock.Dispose() }
+} catch {
+    $failure = $_.Exception.Message
+    if ($transcript) { $transcript.WriteLine($failure) }
+    Write-Host "Build failed. See build-cache/last-build.log. $failure"
+    exit 1
+} finally {
+    if ($transcript) { $transcript.Dispose() }
+    $lock.Dispose()
+}
