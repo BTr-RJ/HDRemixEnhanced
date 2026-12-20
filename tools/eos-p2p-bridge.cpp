@@ -2854,6 +2854,12 @@ class EosBridge {
       EOS_LobbyDetails_Release(details);
       return false;
     }
+    const bool listen_room = menu_join && (seats.total > 2 || seats.reserved);
+    if (listen_room && !casual_room_.ListenPlayerMatch(expected_lobby, joining_owner_)) {
+      EOS_LobbyDetails_Release(details);
+      StopListeningForPeer();
+      return false;
+    }
     EOS_Lobby_JoinLobbyOptions join{};
     join.ApiVersion = EOS_LOBBY_JOINLOBBY_API_LATEST;
     join.LobbyDetailsHandle = details;
@@ -2872,8 +2878,11 @@ class EosBridge {
       // The selected room already passed its search, invite, or Tournament check.
       // EOS may return the same lobby after a guest leaves and its owner keeps it.
       if (lobby_id_ == expected_lobby) {
-        if ((seats.total > 2 || seats.reserved) &&
-            !casual_room_.AttachPlayerMatch(lobby_id_, casual_bucket_, seats, false)) return false;
+        if (listen_room && !casual_room_.AttachPlayerMatch(lobby_id_, casual_bucket_, seats, false)) {
+          casual_room_.StopTransport();
+          StopListeningForPeer();
+          return false;
+        }
         if (lobby_id_ == previous_lobby_) log_ << "menu_lobby=rejoined\n" << std::flush;
         return true;
       }
@@ -2881,6 +2890,7 @@ class EosBridge {
     } else if (joined && CheckNewLobby()) {
       return true;
     }
+    if (listen_room) casual_room_.StopTransport();
     if (open_ && menu_started_) StopListeningForPeer();
     return false;
   }

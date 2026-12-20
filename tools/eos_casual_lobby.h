@@ -112,7 +112,19 @@ class EosCasualLobby {
     return result;
   }
 
+  // The owner may see LobbyMemberStatus before our JoinLobby callback.
+  // Register now, but defer acceptance until PrepareTransport authenticates
+  // both members against the joined room and its actual owner.
+  bool ListenPlayerMatch(const std::string& id, EOS_ProductUserId owner) {
+    if (!owner || owner == local_ || !p2p_ || !id_.empty() || Busy() ||
+        connection_notify_ != EOS_INVALID_NOTIFICATIONID || !BindRoomSocket(id)) return false;
+    pending_owner_ = owner;
+    return true;
+  }
+
   void StopTransport() {
+    pending_owner_ = nullptr;
+    pending_request_ = false;
     spectator_.Stop();
     if (connection_notify_ != EOS_INVALID_NOTIFICATIONID) {
       EOS_P2P_RemoveNotifyPeerConnectionRequest(p2p_, connection_notify_);
@@ -549,25 +561,48 @@ class EosCasualLobby {
     if (stale(observed_)) observed_ = {};
     if (stale(approved_)) approved_ = {};
     std::erase_if(reports_, [&](const auto& r) { return !members_.contains(r.first) || stale(r.second); });
-    if (connection_notify_ != EOS_INVALID_NOTIFICATIONID || !p2p_) return true;
+    if (!p2p_ || owner_) return true;
+    if (pending_owner_ && pending_owner_ != owner) return false;
     owner_ = owner;
-    socket_ = {};
-    socket_.ApiVersion = EOS_P2P_SOCKETID_API_LATEST;
-    const auto name = "HDC" + id_.substr(0, sizeof(socket_.SocketName) - 4);
-    std::memcpy(socket_.SocketName, name.c_str(), name.size() + 1);
-    const EOS_P2P_AddNotifyPeerConnectionRequestOptions notify{EOS_P2P_ADDNOTIFYPEERCONNECTIONREQUEST_API_LATEST,
-                                                             local_, &socket_};
-    connection_notify_ = EOS_P2P_AddNotifyPeerConnectionRequest(p2p_, &notify, this, OnConnection);
+    if (connection_notify_ == EOS_INVALID_NOTIFICATIONID && !BindRoomSocket(id_)) {
+      owner_ = nullptr;
+      return false;
+    }
+    if (pending_owner_ == owner && pending_request_) AcceptRoomPeer(owner);
+    pending_owner_ = nullptr;
+    pending_request_ = false;
     sent_room_.clear();
     return true;
   }
 
+  EOS_ProductUserId pending_owner_ = nullptr;
+  bool pending_request_ = false;
+
+  bool BindRoomSocket(const std::string& id) {
+    socket_ = {};
+    socket_.ApiVersion = EOS_P2P_SOCKETID_API_LATEST;
+    const auto name = "HDC" + id.substr(0, sizeof(socket_.SocketName) - 4);
+    std::memcpy(socket_.SocketName, name.c_str(), name.size() + 1);
+    const EOS_P2P_AddNotifyPeerConnectionRequestOptions notify{EOS_P2P_ADDNOTIFYPEERCONNECTIONREQUEST_API_LATEST,
+                                                             local_, &socket_};
+    connection_notify_ = EOS_P2P_AddNotifyPeerConnectionRequest(p2p_, &notify, this, OnConnection);
+    return connection_notify_ != EOS_INVALID_NOTIFICATIONID;
+  }
+
+  void AcceptRoomPeer(EOS_ProductUserId peer) {
+    const EOS_P2P_AcceptConnectionOptions accept{EOS_P2P_ACCEPTCONNECTION_API_LATEST, local_, peer, &socket_};
+    EOS_P2P_AcceptConnection(p2p_, &accept);
+  }
+
   static void EOS_CALL OnConnection(const EOS_P2P_OnIncomingConnectionRequestInfo* info) {
     auto& self = *static_cast<EosCasualLobby*>(info->ClientData);
-    if (info->LocalUserId != self.local_ || !self.Allowed(info->RemoteUserId, info->SocketId)) return;
-    const EOS_P2P_AcceptConnectionOptions accept{EOS_P2P_ACCEPTCONNECTION_API_LATEST, self.local_,
-                                                info->RemoteUserId, &self.socket_};
-    EOS_P2P_AcceptConnection(self.p2p_, &accept);
+    if (info->LocalUserId != self.local_ || !info->SocketId ||
+        std::strncmp(info->SocketId->SocketName, self.socket_.SocketName, sizeof(self.socket_.SocketName))) return;
+    if (self.pending_owner_ && self.pending_owner_ == info->RemoteUserId) {
+      self.pending_request_ = true;
+      return;
+    }
+    if (self.Allowed(info->RemoteUserId, info->SocketId)) self.AcceptRoomPeer(info->RemoteUserId);
   }
 
   bool Allowed(EOS_ProductUserId remote, const EOS_P2P_SocketId* socket) const {
