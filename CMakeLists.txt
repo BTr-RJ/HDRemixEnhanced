@@ -488,7 +488,7 @@ if(SSF2T_TOURNAMENT_TEST_EOS_INCLUDE)
     add_test(NAME ssf2t_tournament_eos_sim COMMAND ssf2t_tournament_eos_sim "${CMAKE_CURRENT_BINARY_DIR}/tournament-eos-sim")
 endif()
 
-add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp)
+add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp src/online/secret_characters.cpp)
 target_include_directories(ssf2t_casual_room_tests PRIVATE src)
 target_compile_features(ssf2t_casual_room_tests PRIVATE cxx_std_20)
 add_dependencies(ssf2t_runtime_tests ssf2t_casual_room_tests)

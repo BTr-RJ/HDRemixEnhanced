@@ -1,5 +1,6 @@
-#include "online/casual_room.h"
 #include "netplay/spectator_input_buffer.h"
+#include "online/casual_room.h"
+#include "online/secret_characters.h"
 
 #include <array>
 #include <cstdlib>
@@ -102,12 +103,40 @@ void TestSpectatorRecovery() {
   Check(!viewer.Pop() && viewer.Insert(fight, 0, inputs) == Receive::kOldFight, "rotation flushes the prior fight");
 }
 
+void TestRosterAfterRotation() {
+  using ssf2t::online::EffectiveSecrets;
+  using ssf2t::online::SecretCapabilities;
+  using ssf2t::online::SecretSet;
+
+  CasualRoom room("roster", "watching owner", 8);
+  const std::array<std::string, 3> names{"first", "second", "third"};
+  const std::array capabilities{
+      SecretCapabilities{SecretSet::FromBits(7), SecretSet::FromBits(7)},
+      SecretCapabilities{SecretSet::FromBits(7), SecretSet::FromBits(1)},
+      SecretCapabilities{SecretSet::FromBits(7), SecretSet::FromBits(6)},
+  };
+  for (const auto& name : names)
+    Check(room.Join(name) == Join::kJoined && room.SetQueued(name, true), "queue for roster test");
+
+  const auto roster = [&] {
+    const auto& players = room.CurrentFight()->players;
+    const auto first = std::ranges::find(names, players[0]) - names.begin();
+    const auto second = std::ranges::find(names, players[1]) - names.begin();
+    Check(first < 3 && second < 3, "assignments contain the two known fighters only");
+    return EffectiveSecrets(capabilities[first], capabilities[second]);
+  };
+  Check(room.StartNext("watching owner") && roster().Bits() == 1, "waiting players do not restrict Akuma");
+  Check(room.Finish(room.CurrentFight()->id, "first") && room.StartNext("watching owner") && roster().Bits() == 6,
+        "renegotiate availability for the rotated opponents using the existing rule");
+}
+
 }  // namespace
 
 int main() {
   TestConcurrentJoinOrder();
   TestRotation();
   TestSpectatorRecovery();
+  TestRosterAfterRotation();
   CasualRoom pair("pair", "owner", 2);
   Check(pair.Join("one") == Join::kJoined && pair.Join("two") == Join::kFull, "honor a smaller room capacity");
   std::cout << "Casual room: " << checks << " checks passed\n";
