@@ -90,6 +90,7 @@ final class MarqueeUpdates {
 
     String installedDisplayVersion() {
         String version = installedVersion();
+        if (version.equals("0.62.0")) return "0.62";
         if (version.equals("0.61.0")) return "0.61";
         if (version.equals("0.60.0")) return "0.60";
         if (version.equals("0.55.0")) return "0.55";

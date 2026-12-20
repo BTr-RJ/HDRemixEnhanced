@@ -3,6 +3,7 @@
 #include <string_view>
 
 inline constexpr std::string_view kPortDisplayVersion =
+    std::string_view(SSF2T_PORT_VERSION) == "0.62.0" ? "0.62" :
     std::string_view(SSF2T_PORT_VERSION) == "0.61.0" ? "0.61" :
     std::string_view(SSF2T_PORT_VERSION) == "0.60.0" ? "0.60" :
     std::string_view(SSF2T_PORT_VERSION) == "0.55.0" ? "0.55" :
