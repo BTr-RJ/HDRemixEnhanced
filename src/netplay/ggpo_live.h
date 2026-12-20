@@ -21,6 +21,7 @@
 #include "netplay/rand_trace.h"
 #include "netplay/session.h"
 #include "netplay/spectator_replay.h"
+#include "netplay/spectator_publisher.h"
 
 namespace ssf2t::netplay {
 
@@ -37,7 +38,7 @@ class GgpoLive {
       REXLOG_INFO("EOS GGPO fight closed frames={} restores={} replay={} checksums={} mismatches={} waits={}",
                   frame_, restores_, replays_, compared_, mismatches_, waits_);
       FrameStats::Write();
-      if (capture_ && ResultReady() && capture_->Frames()) {
+      if (capture_ && !capture_path_.empty() && ResultReady() && capture_->Frames()) {
         std::ofstream file(capture_path_, std::ios::binary);
         if (capture_->Write(file))
           REXLOG_INFO("spectator capture saved confirmed_frames={}", capture_->Frames());
@@ -48,7 +49,7 @@ class GgpoLive {
   }
 
   bool Start(int side, uint16_t local, uint16_t bridge, const NetProfile& profile = kDefaultNetProfile,
-             const char* capture_dir = nullptr) {
+             const char* capture_dir = nullptr, const char* stream_dir = nullptr, std::string_view match = {}) {
     if (!local || !bridge || local == bridge || side < 0 || side >= kPlayers) return false;
     // The default profile keeps this PC's SSF2T_INPUT_DELAY override; the others fix the delay for both peers.
     delay_ = profile.input_delay == kDefaultNetProfile.input_delay ? LocalInputDelay() : int(profile.input_delay);
@@ -83,7 +84,7 @@ class GgpoLive {
     char game[] = "ssf2t-base013";
     if (!Check(ggpo_start_session(&session_, &callbacks, game, kPlayers, sizeof(InputWord), local), "start"))
       return false;
-    if (capture_dir && *capture_dir) BeginCapture(capture_dir);
+    if ((capture_dir && *capture_dir) || (stream_dir && *stream_dir)) BeginCapture(capture_dir, stream_dir, match);
     // The default window is GGPO's own: no call, as before. A larger one needs patches/ggpo.
     if (window_ != GGPO_MAX_PREDICTION_FRAMES) {
 #ifdef GGPO_MAX_ROLLBACK_WINDOW
@@ -181,11 +182,20 @@ class GgpoLive {
     std::vector<uint8_t> blob;
   };
 
-  void BeginCapture(const char* directory) {
+  void BeginCapture(const char* directory, const char* stream_dir, std::string_view match) {
 #ifdef GGPO_HAS_CONFIRMED_INPUT_CALLBACK
-    capture_ = std::make_unique<SpectatorReplay>();
-    capture_->Reserve();
-    capture_path_ = std::filesystem::path(directory) / ("confirmed-" + std::to_string(++capture_sequence_) + ".hdrp");
+    try {
+      capture_ = std::make_unique<SpectatorReplay>();
+      capture_->Reserve();
+      if (directory && *directory)
+        capture_path_ = std::filesystem::path(directory) / ("confirmed-" + std::to_string(++capture_sequence_) + ".hdrp");
+      if (stream_dir && *stream_dir && match.size() == 16 && match.find_first_not_of("0123456789abcdef") == match.npos)
+        publisher_ = std::make_unique<SpectatorPublisher>(stream_dir, match);
+    } catch (const std::exception& error) {
+      REXLOG_WARN("spectator capture unavailable: {}", error.what());
+      if (!capture_ || capture_path_.empty()) capture_.reset();
+      if (!capture_) return;
+    }
     const auto confirmed = [](void* data, int frame, const void* inputs, int bytes, int disconnected) {
       SpectatorReplay::Inputs pair{};
       if (frame < 0 || disconnected || bytes != int(sizeof(pair))) return;
@@ -194,10 +204,13 @@ class GgpoLive {
     };
     if (!GGPO_SUCCEEDED(ggpo_set_confirmed_input_callback(session_, confirmed, capture_.get()))) {
       capture_.reset();
+      publisher_.reset();
       REXLOG_WARN("spectator capture could not register confirmed inputs");
     }
 #else
     (void)directory;
+    (void)stream_dir;
+    (void)match;
     REXLOG_WARN("spectator capture requires the patched GGPO-Next library");
 #endif
   }
@@ -276,6 +289,7 @@ class GgpoLive {
       capture_->ConfirmChecksum(uint32_t(sample.frame), sample.value);
       next_capture_check_ += kCheckInterval;
     }
+    if (publisher_) publisher_->Publish(*capture_);
     return true;
   }
 
@@ -563,6 +577,7 @@ class GgpoLive {
   bool failed_ = false, running_ = false;
   std::vector<uint8_t> blob_;
   std::unique_ptr<SpectatorReplay> capture_;
+  std::unique_ptr<SpectatorPublisher> publisher_;
   std::filesystem::path capture_path_;
   int next_capture_check_ = kCheckInterval;
   std::ofstream trace_events_, trace_states_;

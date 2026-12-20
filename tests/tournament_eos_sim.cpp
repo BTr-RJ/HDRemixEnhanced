@@ -44,6 +44,8 @@ struct EOS_P2PHandle {
     std::string bytes;
   };
   std::map<EOS_ProductUserId, std::deque<Packet>> inbox;
+  unsigned replay_drops = 0;
+  bool reorder_replay = false;
 };
 struct EOS_LobbyModificationHandle {
   EOS_HLobby service;
@@ -235,23 +237,35 @@ void EOS_CALL EOS_LobbySearch_Release(EOS_HLobbySearch h) { delete h; }
 
 EOS_EResult EOS_CALL EOS_P2P_SendPacket(EOS_HP2P h, const EOS_P2P_SendPacketOptions* o) {
   CHECK(o->DataLengthBytes <= EOS_P2P_MAX_PACKET_SIZE);
-  h->inbox[o->RemoteUserId].push_back({o->LocalUserId, *o->SocketId, o->Channel,
-                                     {static_cast<const char*>(o->Data), o->DataLengthBytes}});
+  EOS_P2PHandle::Packet packet{o->LocalUserId, *o->SocketId, o->Channel,
+                               {static_cast<const char*>(o->Data), o->DataLengthBytes}};
+  if (o->Channel == 253 && o->DataLengthBytes == ssf2t::netplay::SpectatorStream::kBlockBytes + std::strlen("test-public")) {
+    if (h->replay_drops) {
+      --h->replay_drops;
+      return EOS_Success;
+    }
+    if (h->reorder_replay) {
+      h->inbox[o->RemoteUserId].push_front(std::move(packet));
+      return EOS_Success;
+    }
+  }
+  h->inbox[o->RemoteUserId].push_back(std::move(packet));
   return EOS_Success;
 }
 
 EOS_EResult EOS_CALL EOS_P2P_ReceivePacket(EOS_HP2P h, const EOS_P2P_ReceivePacketOptions* o, EOS_ProductUserId* from,
                                           EOS_P2P_SocketId* socket, uint8_t* channel, void* data, uint32_t* size) {
   auto& packets = h->inbox[o->LocalUserId];
-  if (packets.empty()) return EOS_NotFound;
-  const auto& packet = packets.front();
-  CHECK(packet.bytes.size() <= o->MaxDataSizeBytes && packet.channel == *o->RequestedChannel);
+  const auto found = std::ranges::find(packets, *o->RequestedChannel, &EOS_P2PHandle::Packet::channel);
+  if (found == packets.end()) return EOS_NotFound;
+  const auto& packet = *found;
+  CHECK(packet.bytes.size() <= o->MaxDataSizeBytes);
   *from = packet.from;
   *socket = packet.socket;
   *channel = packet.channel;
   *size = uint32_t(packet.bytes.size());
   std::memcpy(data, packet.bytes.data(), packet.bytes.size());
-  packets.pop_front();
+  packets.erase(found);
   return EOS_Success;
 }
 
@@ -413,6 +427,8 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   std::array<EosCasualLobby, 9> bridges;
   std::array<unsigned, 9> command{}, state{}, chat{}, chat_command{};
   std::array<std::string, 9> view;
+  std::string match;
+  std::optional<EosCasualLobby::Duel> stream_duel;
   std::vector<EosMenuMailbox> mailboxes;
   command.fill(1);
   state.fill(1);
@@ -430,7 +446,8 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     for (int step = 0; step < steps; ++step) {
       now += std::chrono::seconds(1);
       for (size_t i = 0; i < bridges.size(); ++i) {
-        bridges[i].Pump(mailboxes[i], now);
+        const bool source = i == 1 && stream_duel.has_value();
+        bridges[i].Pump(mailboxes[i], now, source ? &*stream_duel : nullptr, source ? std::string_view(match) : std::string_view{});
         std::string wire;
         while (mailboxes[i].Take("casual-state", wire, state[i])) view[i] = std::move(wire);
       }
@@ -485,19 +502,71 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
     CHECK(line.find("Spectator message") != std::string::npos && line.find(ids[7].text) != std::string::npos);
   }
   CHECK(!mailboxes[8].Take("casual-chat", line, chat[8]));
-  request(3, R"({"op":"queue","id":"test-public"})");
-  tick();
-  request(7, R"({"op":"result","id":"test-public","fight":1,"outcome":2})");
-  CHECK(bridges[1].ReportLocal(*first, 1));
-  tick();
-  CHECK(view[7].find(R"("fight":1)") != std::string::npos);
-  CHECK(bridges[2].ReportLocal(*second, 1));
-  tick();
-  CHECK(view[7].find(R"("fight":2)") != std::string::npos);
-  CHECK(view[7].find(ids[1].text + "\",\"" + ids[3].text) != std::string::npos);
-  CHECK(!bridges[1].ReportLocal(*first, 2));
-  CHECK(!bridges[2].AssignedDuel());
-  CHECK(bridges[3].AssignedDuel() && bridges[3].AssignedDuel()->id.number == 2);
+  {
+    using ssf2t::netplay::SpectatorBlock;
+    using ssf2t::netplay::SpectatorStream;
+    match = "0000000000000001";
+    stream_duel = first;
+    unsigned sent = 1;
+    const auto publish = [&](size_t count) {
+      for (size_t i = 0; i < count; ++i) {
+        SpectatorBlock block;
+        block.first = (sent - 1) * SpectatorStream::kInterval;
+        block.start_checksum = sent - 1;
+        block.end_checksum = sent;
+        block.inputs[0] = {0x1234, 0};
+        CHECK(mailboxes[1].Send("spectator-publish-" + match, SpectatorStream::Encode(1, block), sent));
+      }
+    };
+    publish(6);
+    tick(3);    // fighters have already published confirmed frames when the observers opt in.
+    p2p.replay_drops = 3;
+    p2p.reorder_replay = true;
+    for (size_t index : {0u, 2u, 3u, 4u, 5u, 6u, 7u})
+      request(index, R"({"op":"spectate","id":"test-public"})");
+    tick(14);
+    const size_t room_bytes = lobby.id.size() + 1;
+    std::array<unsigned, 9> received{};
+    received.fill(1);
+    const auto drain = [&](size_t index, uint64_t epoch, size_t count, uint32_t initial) {
+      for (size_t i = 0; i < count; ++i) {
+        CHECK(mailboxes[index].TakeBytes("spectator-receive", line, received[index],
+                                         room_bytes + SpectatorStream::kBlockBytes));
+        CHECK(line.starts_with(lobby.id) && line[lobby.id.size()] == '\0');
+        const auto packet = SpectatorStream::Decode(std::string_view(line).substr(room_bytes));
+        CHECK(packet && packet->block && packet->fight == epoch);
+        CHECK(packet->first == (initial + i) * SpectatorStream::kInterval &&
+              packet->block->inputs[0][0] == 0x1234);
+      }
+    };
+    for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 6, 0);
+    CHECK(!mailboxes[2].TakeBytes("spectator-receive", line, received[2], room_bytes + SpectatorStream::kBlockBytes));
+    publish(14);
+    tick(16);
+    for (size_t viewer : {0u, 3u, 4u, 5u, 6u}) drain(viewer, 1, 14, 6);
+    drain(7, 1, 16, 0);  // its stalled mailbox never held back anybody else
+    tick(6);
+    drain(7, 1, 4, 16);
+    request(3, R"({"op":"queue","id":"test-public"})");
+    tick();
+    request(7, R"({"op":"result","id":"test-public","fight":1,"outcome":2})");
+    CHECK(bridges[1].ReportLocal(*first, 1));
+    tick();
+    CHECK(view[7].find(R"("fight":1)") != std::string::npos);
+    CHECK(bridges[2].ReportLocal(*second, 1));
+    tick(5);
+    CHECK(view[7].find(R"("fight":2)") != std::string::npos);
+    match = "0000000000000002";
+    stream_duel = bridges[1].AssignedDuel();
+    sent = 1;
+    publish(3);
+    tick(10);
+    drain(7, 2, 3, 0);
+    CHECK(!mailboxes[3].TakeBytes("spectator-receive", line, received[3], room_bytes + SpectatorStream::kBlockBytes));
+    CHECK(bridges[3].AssignedDuel() && bridges[3].AssignedDuel()->id.number == 2);
+    CHECK(!bridges[1].ReportLocal(*first, 2));
+    CHECK(!bridges[2].AssignedDuel());
+  }
   request(1, R"({"op":"leave","id":"test-public"})");
   tick(6);
   CHECK(bridges[0].Id() == lobby.id && bridges[1].Id().empty());

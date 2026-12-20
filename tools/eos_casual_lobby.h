@@ -6,6 +6,7 @@
 
 #include "eos-lobby-voice.h"
 #include "eos_casual_members.h"
+#include "eos_spectator_feed.h"
 
 namespace ssf2t::online {
 
@@ -29,6 +30,7 @@ class EosCasualLobby {
     bucket_ = CasualLobbyBucket(bucket);
     fight_bucket_ = bucket_ + "-duel";
     voice_ = voice;
+    spectator_.Configure(p2p, local);
   }
 
   const std::string& Id() const { return id_; }
@@ -40,12 +42,14 @@ class EosCasualLobby {
   const std::string& FightBucket() const { return fight_bucket_; }
 
   std::optional<Duel> AssignedDuel() const {
+    const auto fight = ActiveFight();
+    if (!fight) return {};
+    return ResolveDuel(fight->id.number, fight->players[0], fight->players[1]);
+  }
+
+  std::optional<CasualRoom::Fight> ActiveFight() const {
     if (!owner_ || id_.empty()) return {};
-    if (coordinator_) {
-      const auto& fight = coordinator_->CurrentFight();
-      if (!fight) return {};
-      return ResolveDuel(fight->id.number, fight->players[0], fight->players[1]);
-    }
+    if (coordinator_) return coordinator_->CurrentFight();
     const auto view = trg::update::json::Parse(room_json_);
     if (!view || !VoiceBool(*view, "authoritative")) return {};
     const auto* number = view->Find("fight");
@@ -54,7 +58,7 @@ class EosCasualLobby {
     if (fight <= 0 || !fighters || !fighters->IsArray()) return {};
     const auto& players = fighters->AsArray();
     if (players.size() != 2 || !players[0].IsString() || !players[1].IsString()) return {};
-    return ResolveDuel(uint64_t(fight), players[0].AsString(), players[1].AsString());
+    return CasualRoom::Fight{{id_, uint64_t(fight)}, {players[0].AsString(), players[1].AsString()}};
   }
 
   bool ReportLocal(const Duel& duel, unsigned outcome) {
@@ -87,6 +91,7 @@ class EosCasualLobby {
   }
 
   void StopTransport() {
+    spectator_.Stop();
     if (connection_notify_ != EOS_INVALID_NOTIFICATIONID) {
       EOS_P2P_RemoveNotifyPeerConnectionRequest(p2p_, connection_notify_);
       connection_notify_ = EOS_INVALID_NOTIFICATIONID;
@@ -97,7 +102,8 @@ class EosCasualLobby {
     owner_ = nullptr;
   }
 
-  void Pump(const EosMenuMailbox& mailbox, Clock::time_point now) {
+  void Pump(const EosMenuMailbox& mailbox, Clock::time_point now, const Duel* source = nullptr,
+            std::string_view local_match = {}) {
     if (!service_ || now < next_tick_) return;
     next_tick_ = now + std::chrono::milliseconds(200);
     std::string wire;
@@ -115,6 +121,13 @@ class EosCasualLobby {
         }
       }
       Receive(mailbox, now);
+      if (const auto fight = ActiveFight()) {
+        const auto match = source && source->first && source->id == fight->id ? local_match : std::string_view{};
+        spectator_.Pump(mailbox, fight->id, FindMember(fight->players[0]), FindMember(fight->players[1]),
+                        Members(), match, now);
+      } else {
+        spectator_.Pump(mailbox, {}, nullptr, nullptr, {}, {}, now);
+      }
     }
     const std::string view = "{\"id\":" + social_wire::Quote(id_) +
                              ",\"self\":" + social_wire::Quote(tournament::ProductId(local_)) +
@@ -144,14 +157,19 @@ class EosCasualLobby {
   using Attributes = EOS_ELobbyAttributeVisibility;
   enum class Operation { kNone, kHost, kJoin, kFind, kLeave };
 
+  EOS_ProductUserId FindMember(std::string_view id) const {
+    for (const auto& [member, _] : members_) {
+      if (tournament::ProductId(member) == id) return member;
+    }
+    return nullptr;
+  }
+
   std::optional<Duel> ResolveDuel(uint64_t number, std::string_view a, std::string_view b) const {
     const auto self = tournament::ProductId(local_);
     if (a.empty() || b.empty() || a == b || (a != self && b != self)) return {};
     const bool first = a == self;
     const auto peer_id = first ? b : a;
-    for (const auto& [member, _] : members_) {
-      if (tournament::ProductId(member) == peer_id) return Duel{{id_, number}, member, first};
-    }
+    if (const auto member = FindMember(peer_id)) return Duel{{id_, number}, member, first};
     return {};
   }
 
@@ -176,6 +194,7 @@ class EosCasualLobby {
     }
     if (VoiceString(*request, "id") != id_) return;
     if (op == "leave") Leave();
+    if (op == "spectate" || op == "spectate.stop") spectator_.Watch(op == "spectate");
     if (op == "assign" && coordinator_ && coordinator_->StartNext(coordinator_->Owner())) status_ = "in_room";
     if (op == "result") {
       const auto* raw_fight = request->Find("fight");
@@ -586,6 +605,7 @@ class EosCasualLobby {
   std::map<EOS_ProductUserId, LobbyChatRate> members_;
   std::map<EOS_ProductUserId, std::string> names_;
   std::optional<CasualRoom> coordinator_;
+  EosSpectatorFeed spectator_;
   std::string id_, bucket_, fight_bucket_, status_ = "idle", room_json_ = "null", rooms_json_ = "[]", last_view_;
   std::string desired_seat_, published_seat_, pending_id_, pending_seat_;
   std::string sent_room_;
