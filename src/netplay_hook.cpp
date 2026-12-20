@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "netplay/spectator_replay.h"
+#include "netplay/spectator_playback.h"
 
 #ifdef SSF2T_GGPO_SYNCTEST
 #include <ggponet.h>
@@ -117,6 +118,7 @@ constexpr size_t kWatchedArenaByte = 0x3F0;
 constexpr size_t kRunMergeGap = 16;
 constexpr size_t kMaxRuns = 16;
 constexpr size_t kMaxClassifiedRuns = 256;
+thread_local bool g_spectator_owns_tail = false;
 
 using np::GuestCalls;
 
@@ -733,11 +735,8 @@ bool RunSpectatorReplayProbe(np::Simulation& sim, const std::filesystem::path& p
 }
 
 template <typename G>
-bool RunPhase1b(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
+bool ReplayFixtureReady(const uint8_t* base) {
   namespace ch = ssf2t::character;
-  static bool started = false;
-  if (started) return false;
-
   const np::GuestMemory memory{base};
   const unsigned mode = memory.U8(G::kGameMode);
   const uint32_t work = memory.U32(G::kFightWork);
@@ -745,9 +744,70 @@ bool RunPhase1b(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   if (mode != ch::kLocalVersusGameMode || !PointerUsable(work) || memory.U16(work + 4) != kFightMode ||
       memory.U16(work + 8) < kRoundInitMode) return false;
   const auto fight = np::ReadFightSnapshot<G>(memory);
-  if (!fight.valid || fight.character[0] != ch::kRyuGuestCharacter || fight.character[1] != ch::kKenGuestCharacter)
-    return false;
+  return fight.valid && fight.character[0] == ch::kRyuGuestCharacter && fight.character[1] == ch::kKenGuestCharacter;
+}
+
+// Integration fixture. The production spectator entry point must initialize
+// the actual Player Match scene before handing the guest to this player.
+template <typename G>
+bool RunSpectatorStreamProbe(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
+  if constexpr (G::kGuest != np::GuestId::kTitleUpdate023) return false;
+  static const auto scope = []() -> std::optional<np::SpectatorPlayback::FightId> {
+    const char* requested = std::getenv("SSF2T_SPECTATOR_STREAM");
+    if (!requested) return {};
+    const std::string_view value(requested);
+    const auto delimiter = value.rfind(':');
+    if (delimiter == std::string_view::npos || !delimiter || delimiter > 60) return {};
+    uint64_t fight = 0;
+    const auto number = value.substr(delimiter + 1);
+    const auto read = std::from_chars(number.data(), number.data() + number.size(), fight);
+    if (read.ec != std::errc{} || read.ptr != number.data() + number.size() || !fight) return {};
+    return np::SpectatorPlayback::FightId{std::string(value.substr(0, delimiter)), fight};
+  }();
+  if (!scope || !ReplayFixtureReady<G>(base)) return false;
+  g_spectator_owns_tail = true;
+  static ssf2t::online::EosMenuMailbox mailbox(Phase1bDirectory());
+  static unsigned received = 1;
+  static np::SpectatorPlayback viewer(*scope);
+  static np::GuestSimulation<G> sim(ctx, base, calls, np::FrameKind::kRollbackFrame);
+  static bool mismatch = false;
+  static uint32_t last_logged = 0;
+  static auto next_poll = std::chrono::steady_clock::time_point{};
+  const auto now = std::chrono::steady_clock::now();
+  if (now >= next_poll) {
+    viewer.Poll(mailbox, received);
+    next_poll = now + std::chrono::milliseconds(50);
+  }
+  // Presentation polls the local controls between viewer ticks. Keep the
+  // simulation's decoded inputs and repeat counters across that poll.
+  static std::array<uint8_t, np::kInputTableStateBytes> replay_inputs{};
+  static bool inputs_ready = false;
+  if (inputs_ready) std::memcpy(base + G::kInputTable, replay_inputs.data(), replay_inputs.size());
+  np::g_new_frame_pace = -1;
+  const auto result = viewer.Advance(sim);
+  std::memcpy(replay_inputs.data(), base + G::kInputTable, replay_inputs.size());
+  inputs_ready = true;
+  if (result == np::SpectatorPlayback::Tick::kMismatch && !std::exchange(mismatch, true)) {
+    REXLOG_ERROR("spectator stream stopped on a checksum or sequence mismatch frame={}", viewer.Frame());
+  }
+  if (!mismatch && viewer.Frame() / 30 > last_logged) {
+    last_logged = viewer.Frame() / 30;
+    REXLOG_INFO("spectator stream played confirmed frames={}", viewer.Frame());
+  }
+  if (np::g_new_frame_pace < 0)
+    ssf2t::StoreBE32(base, G::kPaceCounter, ssf2t::LoadBE32(base, G::kPaceCounter) + 1);
+  return true;
+}
+
+template <typename G>
+bool RunPhase1b(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
+  namespace ch = ssf2t::character;
+  static bool started = false;
+  if (started || !ReplayFixtureReady<G>(base)) return false;
   started = true;
+  const np::GuestMemory memory{base};
+  const auto fight = np::ReadFightSnapshot<G>(memory);
+  const unsigned mode = memory.U8(G::kGameMode);
   const uint32_t block = memory.U32(G::kFighterBlockPointer);
   const unsigned human1 = memory.U8(block + np::kFighterOffsets[0] + ch::kFighterHumanOffset);
   const unsigned human2 = memory.U8(block + np::kFighterOffsets[1] + ch::kFighterHumanOffset);
@@ -1887,6 +1947,7 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
     calls.step(ctx, base);
     return;
   }
+  g_spectator_owns_tail = false;
   ssf2t::FrameStats::Count(&ssf2t::FrameStats::Row::steps);
   ssf2t::FrameStats::Timer step_timer(&ssf2t::FrameStats::Row::sim_us);
   if (CodeMatches<G>(base) && FightRuntime<G>::Instance().Wanted()) {
@@ -1913,6 +1974,7 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   if (DeterminismTestOn() && CodeMatches<G>(base) &&
       FightActive(base, G::kNetActive, G::kStateFunction, G::kFightLoop, G::kArenaPointer)) {
     if (Phase1bDirectory()) {
+      if (RunSpectatorStreamProbe<G>(ctx, base, calls)) return;
       if (!RunPhase1b<G>(ctx, base, calls)) calls.step(ctx, base);
       return;
     }
@@ -1985,7 +2047,10 @@ template <typename G>
 void NetActiveQuery(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
   if (uint32_t(ctx.lr) == np::FrameTailNetCheckReturn<G>() && CodeMatches<G>(base)) {
     FightRuntime<G>& runtime = FightRuntime<G>::Instance();
-    const bool owns = runtime.OwnsFrameTail(base);
+    // The replay step already runs the simulation tail. The outer frame pump
+    // must keep drawing without running that work a second time.
+    const bool spectator = g_spectator_owns_tail && G::kGuest == np::GuestId::kTitleUpdate023;
+    const bool owns = spectator || runtime.OwnsFrameTail(base);
     runtime.LogFrameTail(owns, np::InFramePump());
     if (np::AnswerFrameTailNetActive<G>(uint32_t(ctx.lr), np::InFramePump(), owns)) {
       ctx.r3.u64 = 1;

@@ -502,9 +502,9 @@ target_compile_features(ssf2t_casual_room_tests PRIVATE cxx_std_20)
 add_dependencies(ssf2t_runtime_tests ssf2t_casual_room_tests)
 add_test(NAME ssf2t_casual_room_tests COMMAND ssf2t_casual_room_tests)
 
-add_executable(ssf2t_spectator_replay_tests EXCLUDE_FROM_ALL tests/spectator_replay_tests.cpp)
+add_executable(ssf2t_spectator_replay_tests EXCLUDE_FROM_ALL tests/spectator_replay_tests.cpp src/netplay/determinism.cpp)
 target_include_directories(ssf2t_spectator_replay_tests PRIVATE src)
-target_compile_features(ssf2t_spectator_replay_tests PRIVATE cxx_std_20)
+target_compile_features(ssf2t_spectator_replay_tests PRIVATE cxx_std_23)
 add_dependencies(ssf2t_runtime_tests ssf2t_spectator_replay_tests)
 add_test(NAME ssf2t_spectator_replay_tests COMMAND ssf2t_spectator_replay_tests)
 
