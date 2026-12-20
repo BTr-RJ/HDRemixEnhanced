@@ -2528,6 +2528,16 @@ REX_HOOK_RAW(tu023_sub_8241EDF0) {
   __imp__tu023_sub_8241EDF0(ctx, base);
 }
 REX_HOOK_RAW(tu023_sub_8241E618) { NetSyncStart<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241E618); }
+// TU023 drains a queued achievement immediately before calling this
+// wrapper. A spectator does not own either fighter's accomplishments.
+// Skip the submitter before it starts the asynchronous XGI request.
+REX_EXTERN(__imp__tu023_sub_8241FF00);
+REX_HOOK_RAW(tu023_sub_8241FF00) {
+#if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
+  if (g_player_viewer.playing) return;
+#endif
+  __imp__tu023_sub_8241FF00(ctx, base);
+}
 REX_HOOK_RAW(tu023_sub_823EC0A0) { OnlineFightClose<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_823EC0A0); }
 REX_HOOK_RAW(tu023_sub_8241D2E0) {
   NetActiveQuery<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241D2E0);
