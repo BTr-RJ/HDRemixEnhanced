@@ -490,6 +490,12 @@ foreach(_test physical_heap_stress title_thread_shutdown_tests)
     add_dependencies(ssf2t_runtime_tests ${_name})
 endforeach()
 
+add_executable(ssf2t_casual_room_tests EXCLUDE_FROM_ALL tests/casual_room_tests.cpp)
+target_include_directories(ssf2t_casual_room_tests PRIVATE src)
+target_compile_features(ssf2t_casual_room_tests PRIVATE cxx_std_20)
+add_dependencies(ssf2t_runtime_tests ssf2t_casual_room_tests)
+add_test(NAME ssf2t_casual_room_tests COMMAND ssf2t_casual_room_tests)
+
 add_executable(ssf2t_window_placement_tests EXCLUDE_FROM_ALL tests/window_placement_tests.cpp)
 target_include_directories(ssf2t_window_placement_tests PRIVATE src)
 add_dependencies(ssf2t_runtime_tests ssf2t_window_placement_tests)
