@@ -1,5 +1,5 @@
 // This test substitutes the small Lobby API surface the coordinator uses. It never contacts Epic.
-#include "eos_tournament.h"
+#include "eos_casual_members.h"
 
 #include <cstring>
 #include <functional>
@@ -269,8 +269,63 @@ void Simulate(int size, const std::filesystem::path& folder) {
   for (const auto& player : entries) CHECK(player.id().empty());
 }
 
+void SimulateCasual() {
+  using namespace ssf2t::online;
+  EOS_LobbyHandle sdk;
+  sdk.bucket = CasualLobbyBucket("mock");
+  sdk.capacity = 8;
+  std::array<EOS_ProductUserIdDetails, 9> ids;
+  for (size_t i = 0; i < ids.size(); ++i) ids[i].text = std::string(31, '0') + char('0' + i);
+  sdk.owner = &ids.front();
+  EOS_Lobby_LocalRTCOptions muted{};
+  muted.ApiVersion = EOS_LOBBY_LOCALRTCOPTIONS_API_LATEST;
+  muted.bLocalAudioDeviceInputStartsMuted = EOS_TRUE;
+  const auto private_room = MakeCasualLobbyOptions(sdk.owner, sdk.bucket.c_str(), 9, true, &muted);
+  const auto public_room = MakeCasualLobbyOptions(sdk.owner, sdk.bucket.c_str(), 4, false, nullptr);
+  CHECK(private_room.MaxLobbyMembers == 8 && private_room.PermissionLevel == EOS_LPL_INVITEONLY);
+  CHECK(private_room.bEnableRTCRoom && private_room.bDisableHostMigration && private_room.bAllowInvites);
+  CHECK(private_room.RTCRoomJoinActionType == EOS_ELobbyRTCRoomJoinActionType::EOS_LRRJAT_ManualJoin);
+  CHECK(public_room.MaxLobbyMembers == 4 && public_room.PermissionLevel == EOS_LPL_PUBLICADVERTISED);
+  CHECK(!public_room.bEnableRTCRoom && !public_room.LocalRTCOptions);
+
+  CasualRoom room(sdk.id, ids[0].text, sdk.capacity);
+  for (size_t i = 0; i < 8; ++i) sdk.members[&ids[i]] = {};
+  EOS_LobbyDetailsHandle details{sdk};
+  CHECK(!ReadCasualMembers(&details, room, "other-version"));
+  CHECK(ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 8);
+  CHECK(room.Queue().empty());
+  details.copy.members[&ids[8]] = {};
+  CHECK(!ReadCasualMembers(&details, room, sdk.bucket) && room.Count() == 8);
+  details.copy.members.erase(&ids[8]);
+
+  std::array<uint64_t, 3> last{};
+  details.copy.members[&ids[0]]["casual_seat_v1"] = "1:queue";
+  details.copy.members[&ids[1]]["casual_seat_v1"] = "1:queue_again";
+  details.copy.members[&ids[2]]["casual_seat_v1"] = "1:queue";
+  for (size_t i = 0; i < last.size(); ++i) {
+    CHECK(ApplyCasualSeatRequest(&details, room, &ids[i], last[i]));
+    CHECK(!ApplyCasualSeatRequest(&details, room, &ids[i], last[i]));
+  }
+  CHECK(room.StartNext(ids[0].text));
+  const auto fight = *room.CurrentFight();
+  CHECK(fight.players[1] == ids[1].text);
+  CHECK(room.Finish(fight.id, ids[0].text));
+  CHECK(room.Queue() == std::vector<std::string>({ids[2].text, ids[1].text}));
+  CHECK(room.StartNext(ids[0].text));
+  details.copy.members.erase(&ids[2]);
+  details.copy.members[&ids[8]] = {};
+  CHECK(ReadCasualMembers(&details, room, sdk.bucket));
+  CHECK(!room.CurrentFight() && room.Open() && room.IsMember(ids[8].text));
+  CHECK(!ApplyCasualSeatRequest(&details, room, &ids[2], last[2]));
+  details.copy.owner = &ids[3];
+  CHECK(!ReadCasualMembers(&details, room, sdk.bucket));
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return 2;
+  SimulateCasual();
+  std::cout << "EOS simulation: Casual lobby options, cached membership and queue intents passed\n";
+  if (std::string_view(argv[1]) == "--casual") return 0;
   const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto directory = std::filesystem::path(argv[1]) / std::to_string(stamp);
   CHECK(!std::filesystem::exists(directory));
