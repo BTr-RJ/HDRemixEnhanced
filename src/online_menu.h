@@ -64,6 +64,7 @@ inline constexpr char kLeaderboardSelectInGameScreen[] = "LeaderboardSelect_InGa
 // can tell the two apart (the screens and the matchmaking behind them are the game's own). Nothing is returned when the
 // text is not that flow or already patched.
 std::optional<std::string> PatchMultiplayerFlow(std::string_view xml, bool tournament = false);
+std::optional<std::string> PatchPlayerMatchSpectatorFlow(std::string_view xml);
 std::optional<std::string> PatchTournamentFightFlow(std::string_view xml);
 inline constexpr uint32_t kRankedZone = 2;
 inline constexpr uint32_t kTournamentZone = 3;

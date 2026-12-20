@@ -924,9 +924,31 @@ void TestRankedOrderKeepsTheSkillTier() {
   CHECK(Has(bridge, "\\\"tier\\\":") && Has(bridge, "RatingTier(LobbyElo(r.details))"));
 }
 
+void TestNativeSpectatorTransitions() {
+  const std::string xml = R"xml(<FSM name="player_match_fsm">
+<State name="player_match_fsm_GameLobby_control_i000">
+<Transition dst="player_match_fsm_GameLobby_outro_i000"><signal>if (GetGameStarted()) { return 1; } return 0;</signal><action>LeaveScreen();</action></Transition>
+</State>
+<State name="player_match_fsm_in_game_i000">
+<Transition dst="player_match_fsm_GameStarted_i000"><signal>game_finished_error</signal><action>ExitScreen();</action></Transition>
+</State>
+</FSM>)xml";
+  const auto patched = PatchPlayerMatchSpectatorFlow(xml);
+  CHECK(patched);
+  if (!patched) return;
+  CHECK(Has(*patched, "GetIsReady(67);</signal><action>LeaveScreen();"));
+  CHECK(Has(*patched, "GetIsReady(68);</signal><action>ExitScreen();"));
+  CHECK(Has(*patched, "if (GetGameStarted())"));
+  CHECK(Has(*patched, "game_finished_error"));
+  CHECK(!Has(*patched, "_Viewer"));
+  CHECK(!PatchPlayerMatchSpectatorFlow(*patched));
+  CHECK(!PatchPlayerMatchSpectatorFlow(xml.substr(0, xml.find("game_finished_error"))));
+}
+
 }  // namespace
 
 int main() {
+  TestNativeSpectatorTransitions();
   TestMultiplayerKeepsRankedWithoutTournament();
   TestTournamentIsGone();
   TestOnlineMatchKeepsCustomMatch();

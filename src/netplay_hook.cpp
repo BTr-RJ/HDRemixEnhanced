@@ -1957,7 +1957,7 @@ struct PlayerMatchViewer {
   uint64_t next_poll = 0, progress = 0;
   uint32_t previous_stage = 0, lobby_seed = 0;
   uint8_t previous_mode = 0, previous_rotation = 0;
-  bool ready = false, ended = false;
+  bool ready = false, ended = false, return_to_lobby = false;
 
   void Poll(uint64_t now) {
     if (now < next_poll) return;
@@ -2002,6 +2002,7 @@ struct PlayerMatchViewer {
     const auto settings = np::PlayerMatchStart::Read(replay->InitialBlock()->start);
     if (!settings) return;
     lobby_seed = settings->lobby_seed;
+    return_to_lobby = false;
     playing = target;
     progress = now;
     previous_mode = base[G::kGameMode];
@@ -2047,6 +2048,8 @@ struct PlayerMatchViewer {
     ssf2t::UnlockOnlineSecrets();
     sim.reset();
     ready = ended = false;
+    return_to_lobby = true;
+    if (target == playing) target.reset();
     playing.reset();
     replay.reset();
     pending.reset();
@@ -2382,8 +2385,14 @@ bool TakePlayerMatchLobby(netplay::LobbyDatagram& out) {
 
 bool PollSpectatorEntry(PPCContext& ctx, uint8_t* base, bool enter) {
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
-  if (enter) g_player_viewer.Enter(ctx, base);
-  return g_player_viewer.playing.has_value() == enter;
+  if (enter) {
+    g_player_viewer.return_to_lobby = false;
+    g_player_viewer.Enter(ctx, base);
+    return g_player_viewer.playing.has_value();
+  }
+  const bool done = g_player_viewer.return_to_lobby;
+  g_player_viewer.return_to_lobby = false;
+  return done;
 #else
   return false;
 #endif

@@ -380,6 +380,32 @@ std::optional<std::string> PatchMultiplayerFlow(std::string_view xml, bool tourn
   return out;
 }
 
+// Keep the authored outro, InGame HUD, and the normal return via GameStarted.
+// Only the replay owner can raise either signal. No extra screen or state.
+std::optional<std::string> PatchPlayerMatchSpectatorFlow(std::string_view xml) {
+  if (xml.find("<FSM name=\"player_match_fsm\">") == npos ||
+      xml.find("GetIsReady(67)") != npos || xml.find("GetIsReady(68)") != npos) return {};
+  std::string result(xml);
+  const auto duplicate = [&](const char* from, const char* to, const char* signal, const char* replacement) {
+    const auto state = result.find("<State name=\"player_match_fsm_" + std::string(from) + "_i000\">");
+    if (state == npos) return false;
+    const auto end = result.find("</State>", state);
+    const auto at = result.find("<Transition dst=\"player_match_fsm_" + std::string(to) + "_i000\">", state);
+    if (end == npos || at >= end) return false;
+    const auto close = result.find("</Transition>", at);
+    if (close >= end) return false;
+    auto transition = result.substr(at, close - at + sizeof("</Transition>") - 1);
+    const auto pos = transition.find(signal);
+    if (pos == npos || pos >= transition.find("</signal>") || transition.find("<signal>") >= pos) return false;
+    transition.replace(pos, std::string_view(signal).size(), replacement);
+    result.insert(result.find("<Transition ", state), transition + "\n");
+    return true;
+  };
+  if (!duplicate("GameLobby_control", "GameLobby_outro", "if (GetGameStarted()) { return 1; } return 0;", "GetIsReady(67);") ||
+      !duplicate("in_game", "GameStarted", "game_finished_error", "GetIsReady(68);")) return {};
+  return result;
+}
+
 std::optional<std::string> PatchTournamentFightFlow(std::string_view xml) {
   const size_t first = xml.find('<');
   if (first == npos || first > 80 || xml.find("<FSM name=\"player_match_fsm\">") == npos) return {};

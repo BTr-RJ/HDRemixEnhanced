@@ -222,36 +222,19 @@ struct OnlineMenuHooks {
     }
     if (guest_text && StartsLikeFlow(guest_text)) {
       auto flow = ssf2t::PatchMultiplayerFlow(guest_text, TournamentMenu());
-      if (std::string_view(G::kName) == "tu023" && std::getenv("SSF2T_EOS_CASUAL_ROOM_TEST")) {
-        if (!flow) flow = std::string(guest_text);
-        const auto state = flow->find("<State name=\"multiplayer_game_fsm_MultiplayerGame_control_i000\">");
-        const auto at = flow->find("<Transition ", state);
-        if (at != std::string::npos && at < flow->find("</State>", state)) {
-          // Use the native InGame HUD without entering a third player into
-          // the guest multiplayer lobby. Slot 68 only observes completion.
-          flow->insert(at, R"xml(<Transition dst="multiplayer_game_fsm_Viewer">
-<signal>GetIsReady(67);</signal>
-<action>UIEvent_SendToAllScreens(multiplayergame_outro); SetHelperBarVisible(0);</action>
-</Transition>
-)xml");
-          flow->insert(flow->find("</State>", at) + 8, R"xml(
-<State name="multiplayer_game_fsm_Viewer">
-<entry>SetWorldRender(0); UIScreen_Push(InGame); InitHUD(); UIEvent_SendToAllScreens(enter_ingame);</entry>
-<exit>UIEvent_SendToAllScreens(exit_ingame); UIScreen_Pop(); SetHelperBarVisible(1);</exit>
-<Transition dst="multiplayer_game_fsm_MultiplayerGame_control_i000"><signal>GetIsReady(68);</signal></Transition>
-<Transition dst="multiplayer_game_fsm_Viewer"><signal>UpdateHUD();</signal><guard>return 0;</guard></Transition>
-</State>
-)xml");
-        }
-      }
       if (flow && ParsePatched(ctx, base, original, *flow)) {
         REXLOG_INFO("multiplayer flow ranked zone patched guest={}", G::kName);
         return;
       }
     }
-    if (guest_text && TournamentMenu() && StartsLikePlayerMatchFlow(guest_text)) {
-      if (const auto flow = ssf2t::PatchTournamentFightFlow(guest_text); flow && ParsePatched(ctx, base, original, *flow)) {
-        REXLOG_INFO("tournament fight flow patched guest={}", G::kName);
+    if (guest_text && std::string_view(G::kName) == "tu023" && StartsLikePlayerMatchFlow(guest_text)) {
+      auto flow = ssf2t::PatchPlayerMatchSpectatorFlow(guest_text);
+      if (TournamentMenu()) {
+        if (auto bracket = ssf2t::PatchTournamentFightFlow(flow ? flow->c_str() : guest_text))
+          flow = std::move(bracket);
+      }
+      if (flow && ParsePatched(ctx, base, original, *flow)) {
+        REXLOG_INFO("player match flow patched guest={}", G::kName);
         return;
       }
     }
