@@ -1897,11 +1897,10 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
   }
   if (DeterminismTestOn() && CodeMatches<G>(base) &&
       FightActive(base, G::kNetActive, G::kStateFunction, G::kFightLoop, G::kArenaPointer)) {
-    if constexpr (G::kGuest == np::GuestId::kBase013) {
-      if (Phase1bDirectory()) {
-        if (!RunPhase1b<G>(ctx, base, calls)) calls.step(ctx, base);
-        return;
-      }
+    static const bool spectator_probe = std::getenv("SSF2T_SPECTATOR_CAPTURE") || std::getenv("SSF2T_SPECTATOR_REPLAY");
+    if (Phase1bDirectory() && (G::kGuest == np::GuestId::kBase013 || spectator_probe)) {
+      if (!RunPhase1b<G>(ctx, base, calls)) calls.step(ctx, base);
+      return;
     }
     const np::Frame frame = ssf2t::LoadBE32(base, G::kFrameCounter);
     if (g_schedule.ShouldSample(frame)) {
