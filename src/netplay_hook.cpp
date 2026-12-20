@@ -1976,7 +1976,7 @@ struct PlayerMatchViewer {
   uint64_t next_poll = 0, progress = 0, awaiting_until = 0;
   uint32_t previous_stage = 0, lobby_seed = 0;
   uint8_t previous_mode = 0, previous_rotation = 0;
-  bool ready = false, ended = false, return_to_lobby = false;
+  bool ready = false, ended = false, return_to_lobby = false, joined_in_progress = false;
 
   void Poll(uint64_t now) {
     if (now < next_poll) return;
@@ -2022,6 +2022,7 @@ struct PlayerMatchViewer {
     if (!settings) return;
     lobby_seed = settings->lobby_seed;
     return_to_lobby = false;
+    joined_in_progress = !already_in_game;
     playing = target;
     progress = now;
     previous_mode = base[G::kGameMode];
@@ -2070,7 +2071,7 @@ struct PlayerMatchViewer {
     ssf2t::StoreBE32(base, G::kOnlineStage, previous_stage);
     ssf2t::UnlockOnlineSecrets();
     sim.reset();
-    ready = ended = false;
+    ready = ended = joined_in_progress = false;
     return_to_lobby = true;
     if (target == playing) target.reset();
     playing.reset();
@@ -2482,6 +2483,19 @@ REX_HOOK_RAW(tu023_sub_8223DEE0) {
 }
 REX_HOOK_RAW(tu023_sub_8241D320) {
   EffectsGate<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241D320, __imp__tu023_sub_821D1D18);
+}
+REX_EXTERN(__imp__tu023_sub_823C55B8);
+REX_HOOK_RAW(tu023_sub_823C55B8) {
+#ifdef SSF2T_GGPO_SYNCTEST
+  // A late viewer stayed in the lobby instead of starting a TU023 duel.
+  // The title handles its result packet (type 7) in 823C5D10. Running
+  // the duel close path as well scores and rotates the same fight twice.
+  if (g_player_viewer.playing && g_player_viewer.joined_in_progress) {
+    REXLOG_INFO("spectator late join: leaving result and rotation to the native lobby");
+    return;
+  }
+#endif
+  __imp__tu023_sub_823C55B8(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_823C2218);
 REX_HOOK_RAW(tu023_sub_823C2218) {
