@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.hardware.input.InputManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Trace;
 import android.util.Log;
@@ -47,6 +48,16 @@ public final class MainActivity extends SDLActivity {
             return;
         }
         if (!requestModalBack()) super.onBackPressed();
+    }
+
+    public boolean openEpicFriendshipHelp(String url) {
+        if (isFinishing()) return false;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            return true;
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            return false;
+        }
     }
 
     @Override

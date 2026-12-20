@@ -18,7 +18,6 @@
 #include <imgui.h>
 
 #if defined(__ANDROID__)
-#include <SDL3/SDL_misc.h>
 #include <SDL3/SDL_system.h>
 #include <jni.h>
 #endif
@@ -109,6 +108,23 @@ void RequestMicrophone() {
       }, nullptr)) {
     g_mic_prompt.store(false);
   }
+}
+
+bool OpenEpicFriendshipHelp() {
+  auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+  if (!env) return false;
+  const auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+  if (!activity) return false;
+  const auto cls = env->GetObjectClass(activity);
+  const auto open = cls ? env->GetMethodID(cls, "openEpicFriendshipHelp", "(Ljava/lang/String;)Z") : nullptr;
+  const auto url = open ? env->NewStringUTF(online::kEpicFriendshipHelpUrl) : nullptr;
+  const bool opened = url && env->CallBooleanMethod(activity, open, url) == JNI_TRUE;
+  const bool failed = env->ExceptionCheck();
+  if (failed) env->ExceptionClear();
+  if (url) env->DeleteLocalRef(url);
+  if (cls) env->DeleteLocalRef(cls);
+  env->DeleteLocalRef(activity);
+  return opened && !failed;
 }
 #endif
 tournament::View g_tournament;
@@ -661,8 +677,7 @@ class FriendsList final : public ModalDialog {
                                                        ImGuiInputTextFlags_EnterReturnsTrue);
           if ((ImGui::SmallButton(Tr("Search")) || search) && name_[0]) SendSimple("player.lookup", {}, name_);
           ImGui::SameLine();
-          if (ImGui::SmallButton(Tr("Epic friendship help")) &&
-              !SDL_OpenURL(online::kEpicFriendshipHelpUrl)) Say(Describe("error"));
+          if (ImGui::SmallButton(Tr("Epic friendship help")) && !OpenEpicFriendshipHelp()) Say(Describe("error"));
           ImGui::TextWrapped("%s", Tr("Manage friendships and pending requests in the Epic Games Mobile App or the Epic Games Launcher on Windows."));
         }
       }
