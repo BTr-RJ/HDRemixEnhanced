@@ -1408,8 +1408,10 @@ class FightRuntime {
       const auto peer = ssf2t::Online().Peer();
       const char* capture = G::kGuest == np::GuestId::kTitleUpdate023 && peer && peer->casual_duel &&
                             ssf2t::DeveloperControlsEnabled() ? std::getenv("SSF2T_SPECTATOR_CAPTURE") : nullptr;
+      const char* stream = peer && peer->casual_duel && peer->host ? std::getenv("SSF2T_EOS_MENU_CONTROL") : nullptr;
+      const auto match = peer ? std::string_view(peer->match) : std::string_view{};
       if (!profile || !ggpo_fight_->Start(session_->local_player(), ggpo_port,
-                                          EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile, capture)) {
+                                          EosGgpoPort("SSF2T_EOS_GGPO_BRIDGE"), *profile, capture, stream, match)) {
         Shutdown(now_ms, "ggpo_start_failed");
         return false;
       }

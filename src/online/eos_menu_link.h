@@ -55,6 +55,22 @@ class EosMenuMailbox {
     return true;
   }
 
+  bool TakeBytes(std::string_view kind, std::string& message, unsigned& sequence, size_t limit) const {
+    const auto path = Path(kind, sequence);
+    std::ifstream input(path, std::ios::binary);
+    if (!input) return false;
+    message.resize(limit);
+    input.read(message.data(), std::streamsize(limit));
+    const auto count = input.gcount();
+    if (input.bad() || (input && input.peek() != std::char_traits<char>::eof())) message.clear();
+    else message.resize(size_t(count));
+    input.close();
+    ++sequence;
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+    return true;
+  }
+
  private:
   std::filesystem::path Path(std::string_view kind, unsigned sequence) const {
     return directory_ / (std::string(kind) + '-' + std::to_string(sequence));

@@ -1295,7 +1295,9 @@ class EosBridge {
       PumpTournament(mailbox, social_mailbox);
       const auto casual_now = std::chrono::steady_clock::now();
       if (casual_voice_mailbox_) casual_room_.SetDisplayName(PublishedName());
-      casual_room_.Pump(mailbox, casual_now);
+      const std::string stream_match = casual_duel_ && casual_duel_->first && !lobby_id_.empty()
+                                          ? GuestSessionId(lobby_id_) : std::string{};
+      casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
       if (!casual_room_.Id().empty() || casual_duel_) {
         if (!PumpCasualDuel(mailbox, social_mailbox, casual_now)) return false;
       }
