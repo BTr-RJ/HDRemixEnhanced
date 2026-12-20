@@ -32,6 +32,7 @@
 #include "launcher.h"
 #include "localization/ui_text.h"
 #include "modal_dialog.h"
+#include "online/casual_room_ui.h"
 #include "online/desktop_eos.h"
 #include "online/social_client.h"
 #include "online/tournament_wire.h"
@@ -50,6 +51,7 @@ constexpr size_t kInputZOrder = 1000;
 rex::ui::ImGuiDrawer* g_drawer = nullptr;
 std::function<void(std::function<void()>)> g_post;
 std::unique_ptr<online::SocialClient> g_client;  // UI thread only
+std::unique_ptr<online::CasualRoomUi> g_casual_room;
 std::set<std::string> g_prompted;                // invitations already shown
 std::string g_status;                            // the last result, shown in the Friends list
 double g_status_until = 0;
@@ -601,11 +603,22 @@ class FriendsList final : public ModalDialog {
  protected:
   void DrawContent(ImGuiIO& io) override {
     if (BeginOnlinePanel("##friends", Tr("Friends"), io, &focused_, 30.0f, PanelPlacement::kMenu, "F6")) {
+      if (casual_visible_ && g_casual_room) {
+        if (ImGui::SmallButton(Tr("Friends"))) casual_visible_ = false;
+        if (g_casual_room->InRoom() && !g_mic_granted.load() && ImGui::SmallButton(Tr("Enable voice")))
+          RequestMicrophone();
+        g_casual_room->Draw(g_mic_granted.load());
+        if (CloseControl()) RequestClose();
+        EndOnlinePanel();
+        return;
+      }
       const online::SocialSnapshot s = g_client->Snapshot();
       if (!g_client->Active()) {
         ImGui::TextWrapped("%s", Tr("Friends are available with Online play on and an Epic account that shares its friends list."));
       } else {
         ImGui::TextDisabled("%s", s.self_name.c_str());
+        if (!in_lobby_ && g_casual_room && g_casual_room->Available() &&
+            ImGui::SmallButton(Tr("Casual rooms"))) casual_visible_ = true;
         if (online::DesktopEosOverlayAvailable() && ImGui::SmallButton(Tr("Epic Social Overlay")) &&
             online::ShowDesktopEosFriends()) RequestClose();
         for (const auto& invite : s.invites) {
@@ -620,6 +633,7 @@ class FriendsList final : public ModalDialog {
           ImGui::PopID();
         }
         ImGui::Separator();
+        if (ImGui::SmallButton(Tr("Refresh"))) SendSimple("refresh", {});
         if (s.friends.empty()) ImGui::TextWrapped("%s", Tr("No friends yet."));
         for (const online::SocialFriend& f : s.friends) {
           ImGui::PushID(f.id.c_str());
@@ -663,6 +677,7 @@ class FriendsList final : public ModalDialog {
 
  private:
   const bool in_lobby_;
+  bool casual_visible_ = false;
   char name_[65]{};
   bool focused_ = false;
 };
@@ -831,6 +846,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
     if (now < next_) return;
     next_ = now + kPollSeconds;
     const std::string previous_lobby = voice.lobby;
+    if (g_casual_room) g_casual_room->Poll();
     g_client->Poll();
 #if defined(__ANDROID__)
     if (!opened_initial_friends_ && g_client->Active() && !ModalDialog::AnyOpen()) {
@@ -1029,6 +1045,8 @@ void CreateSocialUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* window, std::
   g_drawer = drawer;
   g_post = std::move(post);
   g_client = std::make_unique<online::SocialClient>(control);
+  if (const char* test = std::getenv("SSF2T_EOS_CASUAL_ROOM_TEST"); test && std::string_view(test) == "1")
+    g_casual_room = std::make_unique<online::CasualRoomUi>(control);
   new SocialWatcher(drawer);  // retained by the drawer for the session
   SetInvitePickerOpener([] {
     g_post([] {

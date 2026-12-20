@@ -819,6 +819,23 @@ Create an Online Match room first.	Crea prima una stanza di Partita online.
 That room is no longer open.	Quella stanza non è più aperta.
 Not available right now.	Non disponibile ora.
 Friend requests are managed in the Epic Games launcher.	Le richieste di amicizia si gestiscono nell'Epic Games Launcher.
+Casual rooms	Stanze amichevoli
+Capacity	Capacità
+Private room	Stanza privata
+Create room	Crea stanza
+Room	Stanza
+Enter queue	Entra in coda
+Leave queue	Esci dalla coda
+Leave room	Esci dalla stanza
+Rejoin queue after losing	Torna in coda dopo una sconfitta
+Assign fighters	Assegna i combattenti
+Watching	Spettatore
+In queue	In coda
+Fighting	In combattimento
+Waiting for challenger	In attesa di uno sfidante
+Epic player	Giocatore Epic
+Speaking	Sta parlando
+Volume	Volume
 Epic player found.	Giocatore Epic trovato.
 Wait a moment before searching again.	Attendi un momento prima di cercare di nuovo.
 Epic player search is unavailable.	La ricerca dei giocatori Epic non è disponibile.

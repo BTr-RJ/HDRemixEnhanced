@@ -816,6 +816,23 @@ Create an Online Match room first.	Crie primeiro uma sala de Partida Online.
 That room is no longer open.	Essa sala não está mais aberta.
 Not available right now.	Indisponível no momento.
 Friend requests are managed in the Epic Games launcher.	Os pedidos de amizade são gerenciados no launcher da Epic Games.
+Casual rooms	Salas casuais
+Capacity	Capacidade
+Private room	Sala privada
+Create room	Criar sala
+Room	Sala
+Enter queue	Entrar na fila
+Leave queue	Sair da fila
+Leave room	Sair da sala
+Rejoin queue after losing	Voltar à fila após perder
+Assign fighters	Definir combatentes
+Watching	Assistindo
+In queue	Na fila
+Fighting	Lutando
+Waiting for challenger	Aguardando desafiante
+Epic player	Jogador Epic
+Speaking	Falando
+Volume	Volume
 Epic player found.	Jogador Epic encontrado.
 Wait a moment before searching again.	Aguarde um momento antes de buscar novamente.
 Epic player search is unavailable.	A busca de jogadores Epic está indisponível.
