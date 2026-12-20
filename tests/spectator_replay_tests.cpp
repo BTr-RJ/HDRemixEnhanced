@@ -32,6 +32,10 @@ class TestScene : public Simulation {
     const auto hash = Fnv1a64(&v, 1);
     return uint32_t(hash ^ (hash >> 32));
   }
+  bool NextFrameWaits(uint32_t steps) const override {
+    return loading && value == 6 && steps > 0;
+  }
+  bool loading = true;
   unsigned value = 0;
 };
 
@@ -79,6 +83,11 @@ void StreamTest() {
   }
   viewer.Poll(mailbox, received);
   Check(viewer.Advance(sim) == SpectatorPlayback::Tick::kAdvanced && viewer.Frame() == 4, "bounded late catch-up");
+  Check(viewer.Advance(sim) == SpectatorPlayback::Tick::kAdvanced && viewer.Frame() == 6,
+        "pause catch-up mid-batch at the VS loader");
+  Check(viewer.Advance(sim) == SpectatorPlayback::Tick::kWaiting && sim.value == 6,
+        "do not consume a confirmed input while waiting for assets");
+  sim.loading = false;
   while (viewer.Frame() < 120) {
     Check(viewer.Advance(sim) == SpectatorPlayback::Tick::kAdvanced, "play ordered confirmed range");
   }

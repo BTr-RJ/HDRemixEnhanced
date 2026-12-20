@@ -21,7 +21,7 @@ class SpectatorPlayback {
     if (failed_) return;
     std::string wire;
     for (size_t n = 0; n < 8 && queue_.size() < SpectatorStream::kWindow &&
-                       mailbox.TakeBytes("spectator-receive", wire, received, 61 + SpectatorStream::kBlockBytes); ++n) {
+                       mailbox.TakeBytes("spectator-receive", wire, received, 61 + SpectatorStream::kMaxPacket); ++n) {
       const auto room_bytes = fight_.lobby.size();
       if (!wire.starts_with(fight_.lobby) || wire.size() <= room_bytes || wire[room_bytes]) continue;
       const auto packet = SpectatorStream::Decode(std::string_view(wire).substr(room_bytes + 1));
@@ -35,14 +35,23 @@ class SpectatorPlayback {
     }
   }
 
+  const SpectatorBlock* InitialBlock() const {
+    return !failed_ && !frame_ && !queue_.empty() ? &queue_.front() : nullptr;
+  }
+
   Tick Advance(Simulation& sim) {
     if (failed_) return Tick::kMismatch;
-    if (queue_.empty() || sim.NextFrameWaits(0)) return Tick::kWaiting;
+    if (queue_.empty()) return Tick::kWaiting;
+    // A viewer never rolls back, but the next step can still consume the
+    // last two VS ticks. Wait for the local loader before consuming its
+    // confirmed input, including in the middle of a catch-up batch.
+    constexpr uint32_t kNextStep = 1;
     // Render the last frame of a bounded batch. Normal observation advances
     // once per tick; lag can consume at most four confirmed frames per tick.
     const uint32_t available = next_block_ - frame_;
     const uint32_t budget = available > 2 * SpectatorStream::kInterval ? 4 : 1;
-    for (uint32_t i = 0; i < budget && !queue_.empty() && !sim.NextFrameWaits(0); ++i) {
+    for (uint32_t i = 0; i < budget && !queue_.empty(); ++i) {
+      if (sim.NextFrameWaits(kNextStep)) return i ? Tick::kAdvanced : Tick::kWaiting;
       const auto& block = queue_.front();
       const uint32_t position = frame_ - block.first;
       if (position == 0 && !Check(sim, block.start_checksum)) return Fail();
