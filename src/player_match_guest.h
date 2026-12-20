@@ -150,6 +150,9 @@ struct TitleUpdate023PlayerMatch {
   static constexpr uint32_t kInLobby = 0x823C27A8;
   static constexpr uint32_t kNumPlayersInLobby = 0x823BD9C0;
   static constexpr uint32_t kGetIsReady = 0x823C81A8;
+  // TU023 GetIsReady reads its ordered slots through sub_82452EA0.
+  // The connection table at kNetManager retains the original join order.
+  static constexpr uint32_t kOrderedLobby = 0x8481A760;
   static constexpr uint32_t kSetGameStarted = 0x823C8220;
   static constexpr uint32_t kNetSyncStart = 0x8241E618;
   static constexpr uint32_t kNetPrintf = 0x8242B460;

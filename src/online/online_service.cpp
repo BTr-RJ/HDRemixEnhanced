@@ -458,6 +458,12 @@ bool OnlineService::JoinPlayerMatch(const std::string& session) {
     Log("player_match join refused session=" + session);
     return false;
   }
+  for (const auto& ad : results_) {
+    if (ad.session == session) {
+      hosting_slots_ = {uint32_t(ad.slots), 0};
+      break;
+    }
+  }
   joining_ = true;
   StopPlayerMatchSearch();
   Log("player_match join begin session=" + session);
@@ -561,6 +567,11 @@ void OnlineService::OnPeer(const PeerInfo& peer) {
 
 void OnlineService::OnMatchEnded(const std::string& reason) {
   Log("online match ended reason=" + reason);
+  if (reason == "native_rotation" && match_ && !match_->tournament && !match_->casual_duel) {
+    ClearMatch();
+    in_waiting_room_ = true;
+    return;
+  }
   if (link_ == NetplayLink::kConnected || link_ == NetplayLink::kFighting) {
     signaling_ended_ = true;
     return;
