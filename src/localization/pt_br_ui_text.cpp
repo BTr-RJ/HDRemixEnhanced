@@ -1000,7 +1000,7 @@ Storage	Armazenamento
 Measuring files...	Medindo arquivos...
 Game and runtime	Jogo e executáveis
 Build tools	Ferramentas de compilação
-Temporary update files	Tempor?rios da atualiza??o
+Temporary update files	Temporários da atualização
 Reusable caches	Caches reutilizáveis
 Installation and session logs	Logs de instalação e sessão
 Recoverable	Espaço recuperável

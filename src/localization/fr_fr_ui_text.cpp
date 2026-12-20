@@ -1003,7 +1003,7 @@ Storage	Stockage
 Measuring files...	Calcul des tailles…
 Game and runtime	Jeu et exécutables
 Build tools	Outils de compilation
-Temporary update files	Fichiers temporaires de mise ? jour
+Temporary update files	Fichiers temporaires de mise à jour
 Reusable caches	Caches réutilisables
 Installation and session logs	Journaux d’installation et de session
 Recoverable	Espace récupérable

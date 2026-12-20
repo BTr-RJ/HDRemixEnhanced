@@ -1003,7 +1003,7 @@ Storage	Speicher
 Measuring files...	Größe wird berechnet…
 Game and runtime	Spiel und Laufzeitdateien
 Build tools	Buildwerkzeuge
-Temporary update files	Tempor?re Updatedateien
+Temporary update files	Temporäre Updatedateien
 Reusable caches	Wiederverwendbare Caches
 Installation and session logs	Installations- und Sitzungsprotokolle
 Recoverable	Freigebbarer Speicher
