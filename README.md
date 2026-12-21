@@ -4,7 +4,7 @@
 
 <img src="packaging/icons/app-icon-128.png" width="96" height="96" alt="HD Remix Enhanced">
 
-Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live Arcade by **BTr-RJ**, built on [**SauloB's SSF2T-HDREMIX-RECOMPILED 0.4.0**](https://github.com/saulob/ssf2t-hd-remix-recompiled/releases/tag/v0.4.0).
+Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live Arcade by **BTr-RJ**, built on [**SauloB's SSF2T-HDREMIX-RECOMPILED 0.4.0**](https://github.com/saulob/ssf2t-hd-remix-recompiled/releases/tag/v0.4.0). With FULL online features revived using EPIC Online Services.
 
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20Android%20ARM64-ffbe53?style=for-the-badge&labelColor=211525)
 ![Game revision](https://img.shields.io/badge/game%20revision-TU023-ffbe53?style=for-the-badge&labelColor=211525)
