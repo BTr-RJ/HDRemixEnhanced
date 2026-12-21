@@ -59,7 +59,7 @@ The Windows ZIP and Linux AppImage include the setup, launch, and language setti
 
 ## What changed in Enhanced
 
-| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.50 |
+| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.62 |
 | --- | --- | --- |
 | **Platforms** | Windows x64 and an experimental Linux AppImage. | Adds Android ARM64. Crossplay was tested between every Windows, Linux, and Android pair on EOS Live. |
 | **Online play** | Friend-code matches, a public lobby for finding players, rollback, direct UDP, and relay fallback. | Uses GGPO-Next 1.0 and EOS for crossplay, with direct P2P, Relay, and automatic fallback. Adds three connection profiles, persistent Epic sign-in, Epic friends and invites, and text and voice chat. Windows uses the official Epic overlay. |
