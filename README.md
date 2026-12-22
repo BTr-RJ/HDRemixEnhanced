@@ -1,5 +1,7 @@
 <div align="center">
 
+**0.63 development preview.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. See [Custom Soundtrack](docs/SOUNDTRACK.md) for the pack format and installation instructions. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+
 # HD Remix Enhanced
 
 <img src="packaging/icons/app-icon-128.png" width="96" height="96" alt="HD Remix Enhanced">

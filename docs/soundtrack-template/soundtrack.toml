@@ -1,0 +1,13 @@
+schema_version = 1
+id = "my_soundtrack"
+name = "My Soundtrack"
+author = "Your name"
+version = "1.0"
+description = "A title screen replacement"
+# license = "Your licensing terms"
+
+[tracks.bgm_72]
+file = "title.ogg"
+volume = 0.85
+# loop_start_ms = 1200
+# loop_end_ms = 90000
