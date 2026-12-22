@@ -619,16 +619,16 @@ void TestRecompLauncherManifest() {
   const json::Value* format = manifest->Find("format");
   CHECK(format && format->IsNumber() && format->AsInt64() == 1);
   CHECK(text.find("\"$schema\": \"https://recomplauncher.com/schema/recomplauncher.json\"") != std::string::npos);
-  // One manifest for both releases: the first program that exists runs (the Windows zip, or the unpacked AppImage).
+  // The source template lists both platforms. Packaging selects only installed entry points.
   CHECK(text.find("\"repo\": \"BTr-RJ/HDRemixEnhanced\"") != std::string::npos);
-  CHECK(Collapse(text).find("\"program\":[\"ssf2t_hd_remix.exe\",\"AppRun\"]") != std::string::npos);
-  CHECK(Collapse(text).find("\"program\":[\"ssf2t-setup.exe\",\"usr/bin/ssf2t-setup\"]") != std::string::npos);
+  CHECK(Collapse(text).find("\"program\":[\"HDRemixEnhanced.exe\",\"AppRun\"]") != std::string::npos);
+  CHECK(Collapse(text).find("\"program\":[\"tools/HDRemixEnhanced-sdk.exe\",\"AppRun\"]") != std::string::npos);
   // Everything the game and its setup write goes to {data}, which RecompLauncher keeps through updates.
-  CHECK(Collapse(text).find("\"--install\",\"{data}\"") != std::string::npos);
+  CHECK(Collapse(text).find("\"--prepare\",\"--install={data}\"") != std::string::npos);
   CHECK(Collapse(text).find("\"--game={input:game}\",\"--title-update={input:update}\"") != std::string::npos);
   CHECK(Collapse(text).find("\"{data}/game/default.xex\",\"{data}/game/flog_x360.fpg\",\"{data}/game/default.xexp\"") !=
         std::string::npos);
-  CHECK(Collapse(text).find("\"--game_data_root={data}/game\",\"--user_data_root={data}/user\"") != std::string::npos);
+  CHECK(Collapse(text).find("\"start\":{\"program\":[\"HDRemixEnhanced.exe\",\"AppRun\"],\"args\":[]}") != std::string::npos);
   CHECK(text.find("584108A4") != std::string::npos);
   // Both languages through the SDK's generic settings (it has no language feature): each choice writes the TOML string,
   // quotes included, into the settings file the game reads; the file's other keys stay as they are.
@@ -763,8 +763,8 @@ void TestPackagingNames() {
   CHECK(linux_package.find("HDRemixEnhanced-v$VERSION-linux-x64") != std::string::npos);
   CHECK(linux_package.find("project\\([[:space:]]*ssf2t_hd_remix[[:space:]]+VERSION") != std::string::npos);
 
-  CHECK(launcher.find("ui.Info(\"Installed version\", update.current_version.c_str())") != std::string::npos);
-  CHECK(launcher.find("ui.Info(\"Port version\", SSF2T_PORT_VERSION)") != std::string::npos);
+  CHECK(launcher.find("ui.Info(\"Installed version\", (update.current_version == SSF2T_PORT_VERSION ? kPortDisplayVersion.data() : update.current_version.c_str()))") != std::string::npos);
+  CHECK(launcher.find("ui.Info(\"Port version\", kPortDisplayVersion.data())") != std::string::npos);
   CHECK(launcher.find("\"0.1.0\"") == std::string::npos);
   CHECK(config.find("\"0.1.0\"") == std::string::npos);
 

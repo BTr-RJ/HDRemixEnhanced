@@ -1704,7 +1704,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     const auto status = [&] {
       MarqueeCard(ui, "##update_status", [&] {
         MarqueeLabel(ui, "Version status");
-        ui.Info("Installed version", (update.current_version == "0.50.0" ? kPortDisplayVersion.data() : update.current_version.c_str()));
+        ui.Info("Installed version", (update.current_version == SSF2T_PORT_VERSION ? kPortDisplayVersion.data() : update.current_version.c_str()));
         if (!update.latest_version.empty()) ui.Info("Available version", update.latest_version.c_str());
         ui.Info("Update channel", update.channel.empty() ? UpdateChannelLabel() : update.channel.c_str());
         ui.Info("Update status", UpdateStatusText(update).c_str());
