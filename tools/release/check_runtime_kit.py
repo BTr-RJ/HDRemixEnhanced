@@ -17,7 +17,7 @@ def check_launcher(read, names, version, windows):
     start = 'HDRemixEnhanced.exe' if windows else 'AppRun'
     setup = 'tools/HDRemixEnhanced-sdk.exe' if windows else 'AppRun'
     required = {start, setup, 'ssf2t-setup.exe', 'build-local.ps1', 'bootstrap-tools.ps1'} if windows else {
-        'AppRun', 'usr/bin/HDRemixEnhanced', 'build-local-linux.sh', 'build-linux-core.sh'}
+        'AppRun', 'usr/bin/HDRemixEnhanced', 'usr/bin/ssf2t-setup', 'build-local-linux.sh', 'build-linux-core.sh'}
     if required - names:
         raise ValueError('Missing launcher files: ' + str(required - names))
     if m['format'] != 1 or m['repo'] != 'BTr-RJ/HDRemixEnhanced':

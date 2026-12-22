@@ -2,6 +2,8 @@
 """Validate staged Linux scripts, optionally normalizing a disposable staging tree."""
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -47,11 +49,13 @@ def check_scripts(root, normalize):
         if b'\r' in content or b'\0' in content or not content.endswith(b'\n'):
             raise SystemExit(f'{path}: expected text with LF line endings')
         subprocess.run([SHELLS.get(shell, '/bin/bash'), '-n', '--', path], check=True)
+        if normalize and path.parent == root and path.name in ENTRY_POINTS:
+            path.chmod(path.stat().st_mode | 0o111)
         count += 1
     print(f'{count} Linux shell scripts checked')
 
 
-def check_appimage(image):
+def check_appimage(image, trusted_build=False, evidence=None):
     # Read the SquashFS payload of the release's x86-64 AppImage without executing the image.
     with image.open('rb') as stream:
         header = stream.read(64)
@@ -65,28 +69,44 @@ def check_appimage(image):
             raise SystemExit(f'{image}: missing SquashFS payload')
     with tempfile.TemporaryDirectory(prefix='hdremix-scripts-') as work:
         root = Path(work) / 'AppDir'
-        subprocess.run(['unsquashfs', '-quiet', '-no-progress', '-no-xattrs', '-offset', str(offset),
-                        '-dest', root, image], check=True)
+        if trusted_build:
+            # Only for images produced locally on builders without unsquashfs.
+            subprocess.run([image.resolve(), '--appimage-extract'], cwd=work,
+                           stdout=subprocess.DEVNULL, check=True)
+            root = Path(work) / 'squashfs-root'
+        else:
+            subprocess.run(['unsquashfs', '-quiet', '-no-progress', '-no-xattrs', '-offset', str(offset),
+                            '-dest', root, image], check=True)
         check_scripts(root, False)
         from check_runtime_kit import check
         version = (root / 'version').read_text().strip()
         if image.name != 'HDRemixEnhanced-v' + version + '-linux-x64-bootstrap.AppImage':
             raise ValueError('Unexpected Linux catalog name')
         check(root, version)
-        for name in ('AppRun', 'usr/bin/HDRemixEnhanced', 'build-local-linux.sh'):
+        for name in ('AppRun', 'usr/bin/HDRemixEnhanced', 'usr/bin/ssf2t-setup', 'build-local-linux.sh', 'build-linux-core.sh'):
             path = root / name
             if path.is_symlink() or not path.stat().st_mode & 0o111:
                 raise ValueError('Missing executable ' + name)
+        if evidence:
+            with image.open('rb') as stream:
+                digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            manifest = root / 'recomplauncher.json'
+            if manifest.is_symlink():
+                raise ValueError('Expected a regular manifest')
+            record = {'sha256': digest, 'manifest': json.loads(manifest.read_bytes())}
+            evidence.write_text(json.dumps(record, indent=2), encoding='utf8')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--normalize', action='store_true', help='convert CRLF in a disposable staging tree')
+    parser.add_argument('--trusted-build', action='store_true', help='execute a locally built image to extract it')
+    parser.add_argument('--evidence', type=Path, help='write packaged SDK manifest and image digest')
     args = parser.parse_args()
     if args.path.is_dir():
         check_scripts(args.path, args.normalize)
     elif args.normalize:
         parser.error('--normalize requires a staging directory')
     else:
-        check_appimage(args.path)
+        check_appimage(args.path, args.trusted_build, args.evidence)

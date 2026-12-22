@@ -111,7 +111,15 @@ def check_candidate(lab, key):
                 and asset['digest'] == 'sha256:' + dep['sha256'], 'Dependency unavailable ' + dep['asset'])
     check_windows(directory / files['windows'], version)
     linux = lab / 'evidencias-linux'
-    check_recomp(read(linux / 'recomplauncher-linux.json'), version)
+    if tuple(map(int, version.split('.'))) >= (0, 63, 0):
+        packaged = read(linux / 'sdk-appimage.json')
+        require(packaged['sha256'] == sha(directory / files['linux']), 'Stale AppImage SDK validation')
+        doc = packaged['manifest']
+        require(doc['start']['program'] == ['AppRun'] and doc['prepare']['program'] == ['AppRun'],
+                'Linux launcher programs must use AppRun')
+    else:
+        doc = read(linux / 'recomplauncher-linux.json')
+    check_recomp(doc, version)
     matrix = read(linux / 'matrix.json')
     require(matrix['kit'] == sha(directory / files['linux']), 'Stale Linux run')
     for binary in ('HDRemixEnhanced', 'ssf2t_eos_bridge', 'ssf2t-setup'):

@@ -10,7 +10,7 @@ class LauncherTest(unittest.TestCase):
         m['prepare']['done'].append('{data}/runtime/0.63.0.ready')
         for action in ('start','prepare'):
             m[action]['program'] = ['AppRun']
-        files = {'AppRun','usr/bin/HDRemixEnhanced','build-local-linux.sh','build-linux-core.sh','recomplauncher.json'}
+        files = {'AppRun','usr/bin/HDRemixEnhanced','usr/bin/ssf2t-setup','build-local-linux.sh','build-linux-core.sh','recomplauncher.json'}
         def check():
             def read(name):
                 if name not in files:
