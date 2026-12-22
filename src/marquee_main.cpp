@@ -128,15 +128,12 @@ class MarqueeApp final : public rex::ReXApp {
     if (data_.empty()) return;
     paths.game_data_root = data_ / "game";
     paths.user_data_root = data_ / "user";
-#ifndef _WIN32
-    // ReXGlue initializes logging before the launcher can open its window.
-    // The executable directory is read-only when the AppImage is mounted.
+    // Keep Marquee logs under the selected persistent directory.
     if (!data_.empty() && rex::cvar::GetFlagByName("log_file").empty()) {
       if (const auto log = NextLogFile(paths.user_data_root / "logs", "marquee"); !log.empty()) {
         rex::cvar::SetFlagByName("log_file", Utf8(log));
       }
     }
-#endif
   }
 
   void OnPostInitLogging() override {
