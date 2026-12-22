@@ -23,7 +23,9 @@ class PlayerMatchStart {
   };
 
   static std::optional<Settings> Read(std::string_view record) {
-    if (!record.starts_with("PM05") || record.size() != Size() ||
+    const bool legacy = record.starts_with("PM05") && record.size() == Size();
+    const bool rotated = record.starts_with("PM06") && record.size() == Size() + std::size(kRetained);
+    if ((!legacy && !rotated) ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
@@ -47,6 +49,12 @@ class PlayerMatchStart {
       record.push_back(char(it - slot.values.begin()));
     }
     record.push_back(char(state.back()));
+    // A fresh selection stays byte-compatible with PM05.
+    if (std::any_of(std::begin(kRetained), std::end(kRetained),
+                    [&](size_t i) { return state[i] != 0; })) {
+      record[3] = '6';
+      for (auto i : kRetained) record.push_back(char(state[i]));
+    }
     return record;
   }
 
@@ -72,7 +80,8 @@ class PlayerMatchStart {
     local[0x666] = 0;
     StoreBE32(local.data(), kFade + 4, 0);
     StoreBE32(local.data(), kFade + 8, local[kFade + 3] ? kSelectionFade : 0);
-    StoreBE32(local.data(), kSnapshotBytes - 4, uint8_t(record[pos]));
+    StoreBE32(local.data(), kSnapshotBytes - 4, uint8_t(record[pos++]));
+    for (auto i : kRetained) local[i] = pos < record.size() ? uint8_t(record[pos++]) : 0;
     return Valid(local);
   }
 
@@ -95,14 +104,22 @@ class PlayerMatchStart {
       {0x399dc, 4}, {0x399e0, 1}, {kRing, kInputRingBytes}, {kRng, kRngStateBytes},
       {kRng + kRngStateBytes, kSideOrderBytes}, {kSelectSeedOffset, 2}};
 
+  // TU023 keeps the previous picks, their mirrored arena entries and
+  // Results state when the next pair takes the seats. A viewer may have
+  // watched a different previous fight or just arrived in the room.
+  static constexpr size_t kRetained[] = {
+      0x3d9, 0xaa2, 0xea2, 0x10407, 0x10414, 0x10415, 0x34fb4, 0x34fb5, 0x391b4, 0x391b5,
+      0x3db, 0x3904e, 0x3904f, 0x392ae, 0x392af, 0x3966e, 0x3966f};
+
   // Each ordinal resolves only to a resource valid for that slot in TU023.
   // Reject unknown layouts instead of accepting an address from a peer.
   struct Slot { size_t offset; std::array<uint32_t, 16> values; };
   static constexpr Slot kResources[] = {
       {0x5f8, {0, 0x83de2068, 0x83de2066}}, {0x5fc, {0, 0x83de2048}},
-      {0x610, {0, 0x83de2028}}, {0x614, {0, 0x83de1fe8}}, {0x618, {0, 0x83de1fa8}},
-      {0x640, {0, 0x83de1f64, 0x83de1f68}}, {0x644, {0, 0x83de1e78}}, {0x648, {0, 0x83de1d88}},
-      {0x64c, {0, 0x83de1c84, 0x83de1c8c, 0x83de1c98}}, {0x650, {0, 0x83de1ba8}},
+      {0x610, {0, 0x83de2028, 0x83de2026}}, {0x614, {0, 0x83de1fe8}}, {0x618, {0, 0x83de1fa8}},
+      {0x640, {0, 0x83de1f64, 0x83de1f68, 0x83de1f60, 0x83de1f62, 0x83de1f66, 0x83de1f5e, 0x83de1f5c}}, {0x644, {0, 0x83de1e78, 0x83de1e76}}, {0x648, {0, 0x83de1d88}},
+      {0x64c, {0, 0x83de1c84, 0x83de1c8c, 0x83de1c98, 0x83de1c7c, 0x83de1c7a, 0x83de1c8e,
+               0x83de1c94, 0x83de1c90, 0x83de1c8a, 0x83de1c88, 0x83de1c86, 0x83de1c78}}, {0x650, {0, 0x83de1ba8}},
       {0x654, {0, 0x83de1ab8}}, {0x658, {0, 0x83de19c8}}, {0x65c, {0, 0x83de18d8}},
       {0x113ac, {0x83de2120}}, {0x113b0, {0x84a265f8}}, {0x113c4, {0xfc2a1000}},
       // TU023 retains any one of sixteen ring slots across Results. Keep
@@ -112,8 +129,10 @@ class PlayerMatchStart {
                  0xfc2aa050, 0xfc2aa060, 0xfc2aa070, 0xfc2aa0a0,
                  0xfc2aa0b0, 0xfc2aa0c0, 0xfc2aa0d0, 0xfc2aa0e0}},
       {0x389b4, {0xfc2f8000}},
-      {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8, 0xfc303a58}},
-      {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000, 0xfc2ab000, 0x84b148e8}}, {0x389c4, {0xfc2a0e80}},
+      {0x389b8, {0xfc2a5200}}, {0x389bc, {0, 0x84a77882, 0x84a787a8, 0xfc303a58, 0x84a89b38,
+                 0x84aa46ae, 0x84a78784, 0x84aa88bc, 0x84a778da, 0x84a77884, 0x84a78790, 0x84a7879c, 0x84a7c10e}},
+      {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000, 0xfc2ab000, 0x84b148e8,
+                 0x84b13780, 0x84b14868, 0x84b14934, 0xfc2ad000}}, {0x389c4, {0xfc2a0e80}},
       {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700, 0xfc2a0b00}}};
 
   static constexpr size_t Size() {
@@ -123,7 +142,9 @@ class PlayerMatchStart {
   }
 
   static bool Valid(std::span<const uint8_t> state) {
-    static_assert(Size() <= kLimit);
+    static_assert(Size() + std::size(kRetained) <= kLimit);
+    for (auto i : {0xaa2, 0xea2, 0x10414, 0x10415, 0x34fb4, 0x34fb5})
+      if (state[i] > 16) return false;
     return !state[0x666] && state[0x399e0] <= 1 && state[kFade + 3] <= 1 &&
            !LoadBE32(state.data(), kFade + 4) &&
            LoadBE32(state.data(), kFade + 8) == (state[kFade + 3] ? kSelectionFade : 0u) &&
