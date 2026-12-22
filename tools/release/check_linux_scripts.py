@@ -68,6 +68,15 @@ def check_appimage(image):
         subprocess.run(['unsquashfs', '-quiet', '-no-progress', '-no-xattrs', '-offset', str(offset),
                         '-dest', root, image], check=True)
         check_scripts(root, False)
+        from check_runtime_kit import check
+        version = (root / 'version').read_text().strip()
+        if image.name != 'HDRemixEnhanced-v' + version + '-linux-x64-bootstrap.AppImage':
+            raise ValueError('Unexpected Linux catalog name')
+        check(root, version)
+        for name in ('AppRun', 'usr/bin/HDRemixEnhanced', 'build-local-linux.sh'):
+            path = root / name
+            if path.is_symlink() or not path.stat().st_mode & 0o111:
+                raise ValueError('Missing executable ' + name)
 
 
 if __name__ == '__main__':

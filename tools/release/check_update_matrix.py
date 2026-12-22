@@ -54,11 +54,11 @@ def check_recomp(doc, version):
 def check_windows(archive, version):
     check(archive, version)
     with zipfile.ZipFile(archive) as package, tempfile.TemporaryDirectory() as td:
-        prefix, = {name.split('/')[0] for name in package.namelist()}
-        check_recomp(json.loads(package.read(prefix + '/recomplauncher.json')), version)
+        prefix = '' if 'recomplauncher.json' in package.namelist() else package.namelist()[0].split('/')[0] + '/'
+        check_recomp(json.loads(package.read(prefix + 'recomplauncher.json')), version)
         scripts = [name for name in package.namelist() if name.lower().endswith('.ps1')]
         for name in ('build-local.ps1', 'bootstrap-tools.ps1'):
-            require(prefix + '/' + name in scripts, 'Missing ' + name)
+            require(prefix + name in scripts, 'Missing ' + name)
         for i, name in enumerate(scripts):
             (Path(td) / f'{i}.ps1').write_bytes(package.read(name))
         subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',

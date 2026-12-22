@@ -182,6 +182,9 @@ PY
 python3 "$root/tools/release/check_linux_scripts.py" --normalize "$kit"
 ARCH=x86_64 "$appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$runtime" \
   "$kit" "$out/$base$appimage_suffix.AppImage"
+if [[ -n "$marquee" ]]; then
+  python3 "$root/tools/release/check_linux_scripts.py" "$out/$base$appimage_suffix.AppImage"
+fi
 if [[ ! -e "$toolchain_out/$toolchain_asset" ]]; then
   ln "$toolchain/focal-toolchain.tar.gz" "$toolchain_out/$toolchain_asset" 2>/dev/null ||
     cp "$toolchain/focal-toolchain.tar.gz" "$toolchain_out/$toolchain_asset"

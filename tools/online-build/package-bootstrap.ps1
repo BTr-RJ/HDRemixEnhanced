@@ -187,7 +187,11 @@ if ($MarqueeDirectory) {
 }
 [IO.File]::WriteAllText((Join-Path $stage 'recomplauncher.json'), ($launcher | ConvertTo-Json -Depth 20), $utf8)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+if ($MarqueeDirectory) {
+    & python (Join-Path $root 'tools/release/check_runtime_kit.py') $zip $version --retire-stage $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid Windows bootstrap package.' }
+}
 $sha = (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText((Join-Path $OutputDirectory "$zipName.sha256"), "$sha  $zipName.zip`n", $utf8)
 Write-Host "Windows source kit (local): $zip"

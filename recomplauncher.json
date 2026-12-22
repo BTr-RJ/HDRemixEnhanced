@@ -29,14 +29,14 @@
   ],
   "prepare": {
     "program": [
-      "ssf2t-setup.exe",
-      "usr/bin/ssf2t-setup"
+      "tools/HDRemixEnhanced-sdk.exe",
+      "AppRun"
     ],
     "args": [
+      "--prepare",
+      "--install={data}",
       "--game={input:game}",
-      "--title-update={input:update}",
-      "--install",
-      "{data}"
+      "--title-update={input:update}"
     ],
     "label": "Installing your game files",
     "done": [
@@ -47,13 +47,10 @@
   },
   "start": {
     "program": [
-      "ssf2t_hd_remix.exe",
+      "HDRemixEnhanced.exe",
       "AppRun"
     ],
-    "args": [
-      "--game_data_root={data}/game",
-      "--user_data_root={data}/user"
-    ]
+    "args": []
   },
   "config": [
     {
