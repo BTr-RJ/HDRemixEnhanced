@@ -1019,6 +1019,17 @@ No installed runtime to copy.	Aucune installation à copier.
 Installation status	État de l’installation
 Checks the installed game files and reuses verified files.	Vérifie les fichiers installés du jeu et réutilise ceux qui sont intacts.
 No file selected	Aucun fichier sélectionné
+Custom Soundtrack	Bande-son personnalisée
+Custom Music	Musique personnalisée
+Soundtrack Pack	Pack musical
+Original Soundtrack	Bande-son originale
+Import Soundtrack Pack	Importer un pack musical
+Open Soundtrack Packs Folder	Ouvrir le dossier des packs
+Refresh Soundtrack Packs	Actualiser les packs
+Invalid soundtrack pack	Pack musical invalide
+Replace soundtrack pack?	Remplacer le pack musical ?
+Music volume	Volume musical
+tracks	pistes
 Game audio	Son du jeu
 Adjust music and sound effects in the game's options.	Réglez la musique et les effets sonores dans les options du jeu.
 Choose the microphone and speakers in the voice panel during an online session.	Choisissez le microphone et les haut-parleurs dans le panneau vocal pendant une session en ligne.

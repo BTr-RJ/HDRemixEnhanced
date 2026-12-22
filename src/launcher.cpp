@@ -1,4 +1,6 @@
 #include "launcher.h"
+#include "music/import.h"
+#include <future>
 
 #include <algorithm>
 #include <cfloat>
@@ -589,7 +591,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
         MakePage(LauncherPage::kControls, [](trg::Ui& ui) {
           MarqueeCard(ui, "##controls", [&] { PageControls(ui); });
         }),
-        MakePage(LauncherPage::kAudioVoice, [](trg::Ui& ui) { PageAudioVoice(ui); }),
+        MakePage(LauncherPage::kAudioVoice, [this](trg::Ui& ui) { PageAudioVoice(ui); }),
         MakePage(LauncherPage::kEnhanced, [this](trg::Ui& ui) { PageEnhanced(ui); }),
         MakePage(LauncherPage::kInstallation, [this](trg::Ui& ui) { PageInstallation(ui); }),
         MakePage(LauncherPage::kUpdates, [this](trg::Ui& ui) { PageUpdates(ui); }),
@@ -1014,6 +1016,14 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   // Runs every frame: on Linux the dialog answers on a later one.
   void PollFilePicker() {
     const std::optional<FilePick> pick = file_picker_.Take();
+    if (pick && music_picker_) {
+      music_picker_=false;
+      if (pick->status==FilePick::Status::kSelected && !starting_) {
+        pending_zip_=PathFromUtf8(pick->path);
+        ImportMusic();
+      }
+      return;
+    }
     if (!pick || starting_ || install_.running()) {
       return;
     }
@@ -1414,7 +1424,82 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     });
   }
 
-  static void PageAudioVoice(trg::Ui& ui) {
+  bool music_loaded_ = false, music_picker_ = false;
+  music::Selection selected_;
+  std::vector<music::Pack> packs_;
+  std::filesystem::path pending_zip_;
+  std::string conflict_;
+  std::future<std::pair<music::Result,std::string>> importing_;
+
+  void ImportMusic(std::string replace = {}) {
+    auto root=paths_.user_dir/"custom_music";
+    conflict_.clear();
+    importing_=std::async(std::launch::async,[root,path=pending_zip_,replace] {
+      std::string id;
+      auto status=music::install(root,path,replace,id);
+      return std::make_pair(status,id);
+    });
+  }
+
+  void PageAudioVoice(trg::Ui& ui) {
+    MarqueeCard(ui, "##music", [&] {
+      MarqueeLabel(ui,"Custom Soundtrack");
+      const auto root=paths_.user_dir/"custom_music";
+      if (importing_.valid() && importing_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
+        auto [result,id]=importing_.get();
+        if (result==music::Result::Conflict) conflict_=id;
+        if (result==music::Result::Invalid) launcher_->SetStatus(Tr("Invalid soundtrack pack"),6);
+        music_loaded_=false;
+      }
+      if (!music_loaded_) {
+        selected_=music::selection(root);
+        packs_=music::scan(root);
+        music_loaded_=true;
+      }
+      bool changed=ImGui::Checkbox(Tr("Custom Music"),&selected_.enabled);
+      const music::Pack* active=nullptr;
+      for (const auto& p:packs_) if (p.id==selected_.id) active=&p;
+      if (ImGui::BeginCombo(Tr("Soundtrack Pack"),active?active->name.c_str():Tr("Original Soundtrack"))) {
+        if (ImGui::Selectable(Tr("Original Soundtrack"),!active)) {
+          selected_.id.clear(); selected_.enabled=false; changed=true;
+        }
+        for (const auto& p:packs_) {
+          ImGui::PushID(p.id.c_str());
+          if (ImGui::Selectable(p.name.c_str(),&p==active)) {
+            selected_.id=p.id; selected_.enabled=true; changed=true;
+          }
+          ImGui::PopID();
+        }
+        ImGui::EndCombo();
+      }
+      if (active) {
+        ImGui::TextWrapped("%s  %s    %s    %zu %s   %.1f MiB",active->name.c_str(),active->version.c_str(),
+          active->author.c_str(),active->tracks.size(),Tr("tracks"),double(active->bytes)/music::MiB);
+        if (!active->description.empty()) ImGui::TextWrapped("%s",active->description.c_str());
+      }
+      ImGui::SliderFloat(Tr("Music volume"),&selected_.gain,0,1,"%.2f");
+      if ((changed || ImGui::IsItemDeactivatedAfterEdit()) && !music::save(root,selected_)) {
+        launcher_->SetStatus(Tr("Invalid soundtrack pack"),6);
+        music_loaded_=false;
+      }
+      ImGui::BeginDisabled(importing_.valid() || file_picker_.pending() || install_.running());
+      if (!conflict_.empty()) {
+        ImGui::TextUnformatted(conflict_.c_str());
+        if (ImGui::Button(Tr("Replace soundtrack pack?"))) ImportMusic(conflict_);
+        ImGui::SameLine();
+        if (ImGui::Button(Tr("Cancel"))) conflict_.clear();
+      } else if (ImGui::Button(Tr("Import Soundtrack Pack"))) {
+        music_picker_=true;
+        file_picker_.Open(Tr("Import Soundtrack Pack"));
+      }
+      if (ImGui::Button(Tr("Open Soundtrack Packs Folder"))) {
+        std::error_code ec;
+        std::filesystem::create_directories(root/"packs",ec);
+        if (!ec) trg::OpenInFileManager(Utf8(root/"packs"));
+      }
+      if (ImGui::Button(Tr("Refresh Soundtrack Packs"))) music_loaded_=false;
+      ImGui::EndDisabled();
+    });
     MarqueeCard(ui, "##voice", [&] {
       MarqueeLabel(ui, "Voice chat");
       ui.Toggle(kVoiceChatLabel, kVoiceChatHelp, kVoiceChatSetting, kDefaultVoiceChat, "Off", "On");
