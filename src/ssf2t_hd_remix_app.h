@@ -67,6 +67,7 @@
 #endif
 
 namespace ssf2t {
+namespace music { void configure(const std::filesystem::path&, bool); void shutdown(); }
 
 class SuperStreetFighterApp : public rex::ReXApp {
  public:
@@ -294,6 +295,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     }
     QueueStartupInfiniteTimeNotice(
         InfiniteTimeActive(REXCVAR_GET(ssf2t_infinite_time), REXCVAR_GET(ssf2t_online_enabled)));
+    music::configure(user_data_root(),game_settings_.GetBool("audio_mute",false));
     ReXApp::LaunchModule();
   }
 
@@ -338,6 +340,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
   }
 
   void OnShutdown() override {
+    music::shutdown();
     // ReXApp destroys the window before the runtime; the input drivers must detach while it still exists.
     if (auto* input = runtime() ? runtime()->input_system() : nullptr) {
       input->Shutdown();

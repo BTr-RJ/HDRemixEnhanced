@@ -222,6 +222,7 @@ set(SSF2T_SOURCES
     src/character/violent_ken_audio.cpp
     src/character/evil_ryu_results.cpp
     src/character/ultra_audio_hook.cpp
+    src/music/playback.cpp
     src/character/ultra_results_hook.cpp
     src/character/ultra_winner_hook.cpp
     src/character/ultra_ending.cpp
