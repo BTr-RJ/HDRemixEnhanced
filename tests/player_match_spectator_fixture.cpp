@@ -21,6 +21,30 @@ uint32_t Fold(const std::vector<uint8_t>& v) {
 
 // Optional private fixture. No snapshots or game data are part of the test.
 int main(int argc, char** argv) {
+  // Compare each fresh or rotated capture against every viewer history.
+  if (argc >= 4 && std::string_view(argv[1]) == "--rotation") {
+    std::vector<std::vector<uint8_t>> states;
+    for (int i = 2; i < argc; ++i) states.push_back(Read(argv[i]));
+    for (const auto& host : states) {
+      SpectatorBlock block;
+      block.start = PlayerMatchStart::Encode(host, 3, 0, 42, 2);
+      if (block.start.empty()) return 21;
+      block.start_checksum = Fold(host);
+      const auto decoded = SpectatorStream::Decode(SpectatorStream::Encode(11, block));
+      if (!decoded || decoded->block != block) return 22;
+      for (auto viewer : states) {
+        if (!PlayerMatchStart::Reconstruct(decoded->block->start, viewer) || viewer != host) return 23;
+        if (PlayerMatchStart::Reconstruct(block.start.substr(0, block.start.size() - 1), viewer)) return 24;
+        if (block.start.starts_with("PM06")) {
+          auto invalid = block.start;
+          invalid[invalid.size() - 13] = char(255);
+          if (PlayerMatchStart::Reconstruct(invalid, viewer)) return 25;
+        }
+      }
+    }
+    std::cout << states.size() * states.size() << " full-state comparisons passed\n";
+    return 0;
+  }
   if (argc != 4 && argc != 5) return 2;
   const auto source = [&](unsigned i) { return Read(argv[1] + std::to_string(i) + ".bin"); };
   auto local = Read(argv[2]);
@@ -45,7 +69,7 @@ int main(int argc, char** argv) {
   corrupt[wire.size() - 6] ^= 1;
   if (SpectatorStream::Decode(corrupt) || SpectatorStream::Decode(wire.substr(1))) return 7;
   auto bad = block.start;
-  bad[bad.size() - 2] = char(255);
+  bad[bad.size() - (bad.starts_with("PM06") ? 19 : 2)] = char(255);
   auto copy = local;
   if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
   if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;

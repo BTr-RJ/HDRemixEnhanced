@@ -2526,6 +2526,22 @@ REX_HOOK_RAW(tu023_sub_823C55B8) {
 #endif
   __imp__tu023_sub_823C55B8(ctx, base);
 }
+REX_EXTERN(__imp__tu023_sub_823C2330);
+REX_HOOK_RAW(tu023_sub_823C2330) {
+#ifdef SSF2T_GGPO_SYNCTEST
+  // The frame after 823C2218, TU023 reads back the private duel picks.
+  // A viewer already simulated both confirmations, but has no such records.
+  // Keep the native stage refresh and restore only those two fighter IDs.
+  if (g_player_viewer.playing && np::InRollbackFrame() && uint32_t(ctx.lr) == 0x823809B4) {
+    constexpr uint32_t picks = 0x83CD67A4;
+    const auto confirmed = ssf2t::LoadBE16(base, picks);
+    __imp__tu023_sub_823C2330(ctx, base);
+    ssf2t::StoreBE16(base, picks, confirmed);
+    return;
+  }
+#endif
+  __imp__tu023_sub_823C2330(ctx, base);
+}
 REX_EXTERN(__imp__tu023_sub_823C2218);
 REX_HOOK_RAW(tu023_sub_823C2218) {
 #ifdef SSF2T_GGPO_SYNCTEST
