@@ -21,7 +21,9 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.62 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.62.0).
+**v0.63 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.63.0).
+
+The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
 
 ## How to play
 
@@ -29,7 +31,7 @@ You need your own **original Xbox Live Arcade package** for Super Street Fighter
 
 | Platform | Get started |
 | --- | --- |
-| **Windows x64** | Extract the ZIP and open **HDRemixEnhanced.exe** for Standard or [Portable installation](docs/INSTALLATION.md#windows). |
+| **Windows x64** | Extract the ZIP and open **HDRemixEnhanced.exe** in a writable folder for [Portable installation](docs/INSTALLATION.md#windows) by default. |
 | **Linux x64** | Allow the AppImage to run as a program, then open it. In v0.51, Marquee checks the toolchain cache and downloads the required tools during setup if needed. |
 | **Android ARM64** | Install the APK, open **HD Remix Enhanced**, then select **Installation** in Marquee. |
 
@@ -51,7 +53,7 @@ The Android version was developed and tested on a **Motorola Edge 50 Pro** with 
 
 ## RecompLauncher Support
 
-The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles.
+The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles. Check the Linux version before installing. The catalog may offer v0.50 while the bootstrap filter is under review.
 
 1. Open [RecompLauncher](https://recomplauncher.com/get), select **HD Remix Enhanced**, and opt into the beta if prompted.
 2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup checks the local toolchain cache and fetches the required tools automatically when needed.
@@ -61,7 +63,7 @@ The Windows ZIP and Linux AppImage include the setup, launch, and language setti
 
 ## What changed in Enhanced
 
-| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.62 |
+| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.63 |
 | --- | --- | --- |
 | **Platforms** | Windows x64 and an experimental Linux AppImage. | Adds Android ARM64. Crossplay was tested between every Windows, Linux, and Android pair on EOS Live. |
 | **Online play** | Friend-code matches, a public lobby for finding players, rollback, direct UDP, and relay fallback. | Uses GGPO-Next 1.0 and EOS for crossplay, with direct P2P, Relay, and automatic fallback. Adds three connection profiles, persistent Epic sign-in, Epic friends and invites, and text and voice chat. Windows uses the official Epic overlay. |

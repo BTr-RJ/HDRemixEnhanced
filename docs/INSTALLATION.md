@@ -16,7 +16,7 @@ Desktop setup uses more space than the initial download. In the v0.51 test insta
 
 ### Standard or Portable
 
-Standard uses `%LOCALAPPDATA%\BTr-RJ\HDRemixEnhanced`. Existing Standard installations stay there. New writable installations default to Portable with portable.flag and Data next to the launcher. Read-only extractions without portable data fall back to Standard. A regular update keeps your existing mode. For the new storage controls, run **HDRemixEnhanced.exe** from the fully extracted v0.62 ZIP. If you access Installation from the game itself, use the extracted launcher to change mode.
+Standard uses `%LOCALAPPDATA%\BTr-RJ\HDRemixEnhanced`. Existing Standard installations stay there. New writable installations default to Portable with portable.flag and Data next to the launcher. Read-only extractions without portable data fall back to Standard. A regular update keeps your existing mode. For the new storage controls, run **HDRemixEnhanced.exe** from the fully extracted v0.63 ZIP. If you access Installation from the game itself, use the extracted launcher to change mode.
 
 One ZIP supports both modes. Extract it and run **HDRemixEnhanced.exe**. Standard keeps your current per-user installation. To use another folder or drive, open **Installation → Installation mode and storage → Choose portable folder**. Pick a writable parent folder. Marquee shows the destination before you confirm.
 
@@ -35,7 +35,7 @@ To migrate back from Portable, select **Standard installation** in the same pane
 
 Under the data root, `game` contains imported content, `user` contains preferences, saves and caches, `runtime` contains the local executable, and `build-cache` holds compiler tools and generated files. Standard and Portable use separate roots. Portable uses `Data` next to its launcher. Settings and Epic sign-in remain subject to operating system and account security.
 
-A Windows installation requires x64 MSVC Build Tools, Windows SDK 10.0.26100.0, LLVM 20.1.8, Ninja and CMake. Allow setup to install missing prerequisites. Use **Open logs folder** and inspect `build-cache/last-build.log` for the failing step. Windows 10 has not been independently validated for v0.62. For support, give the exact version from **winver**, free disk space, and relevant error lines. Remove personal details and authentication information before sharing.
+A Windows installation requires x64 MSVC Build Tools, Windows SDK 10.0.26100.0, LLVM 20.1.8, Ninja and CMake. Allow setup to install missing prerequisites. Use **Open logs folder** and inspect `build-cache/last-build.log` for the failing step. Windows 10 has not been independently validated for v0.63. For support, give the exact version from **winver**, free disk space, and relevant error lines. Remove personal details and authentication information before sharing.
 
 In v0.51, Marquee checks for a compatible Epic Online Services installation. When required, it downloads and verifies the signed Epic installer and opens the Windows confirmation for installation. The official overlay opens with **Shift+F3** after sign-in.
 
