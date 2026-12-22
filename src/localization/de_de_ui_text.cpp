@@ -988,6 +988,7 @@ Update settings	Update-Einstellungen
 Installation status	Installationsstatus
 Checks the installed game files and reuses verified files.	Prüft die installierten Spieldateien und verwendet bestätigte Dateien erneut.
 No file selected	Keine Datei ausgewählt
+Soundtrack changes apply the next time you start the game.	Änderungen am Soundtrack gelten ab dem nächsten Spielstart.
 Custom Soundtrack	Eigener Soundtrack
 Custom Music	Eigene Musik
 Soundtrack Pack	Musikpaket

@@ -50,7 +50,7 @@ public final class MarqueeActivity extends Activity {
 
     static final String GAME_LANGUAGE = "game_language";
     static final String OPEN_SOCIAL = "open_social";
-    private static final int PICK_GAME = 101, PICK_UPDATE = 102, PICK_EOS = 103, PICK_MUSIC = 104;
+    private static final int PICK_GAME = 101, PICK_UPDATE = 102, PICK_EOS = 103, PICK_MUSIC = MarqueeUpdates.SOURCES_REQUEST + 1;
     private static final int BACKGROUND = 0xff101019, PANEL = 0xff201b28, TEXT = 0xfff8eade;
     private static final int MUTED = 0xffc9bdcf, GOLD = 0xffffb768, BORDER = 0xff544257;
     private static final String[] LANGUAGE_KEYS = {"en-US", "fr-FR", "de-DE", "it-IT", "es-ES", "pt-BR"};
@@ -324,13 +324,20 @@ public final class MarqueeActivity extends Activity {
 
     private String musicRoot() { return new File(getFilesDir(), "custom_music").getAbsolutePath(); }
 
-    private void importMusic(Uri uri, String replace) {
+    private void importMusic(Uri uri, String replace, boolean persistable) {
         io.execute(() -> {
             String status = "!";
             File zip = null;
             try {
                 zip = AndroidLauncherFiles.stage(getContentResolver(), uri, getCacheDir(), 512L*1024*1024);
                 status = AndroidLauncherFiles.importPack(musicRoot(), zip.getPath(), replace);
+                if (status.isEmpty() && persistable) {
+                    try {
+                        getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (SecurityException | UnsupportedOperationException ignored) {
+                        // The completed import is independent of its source provider.
+                    }
+                }
             } catch (Exception ignored) {
             } finally { if (zip != null) zip.delete(); }
             String result = status;
@@ -339,7 +346,7 @@ public final class MarqueeActivity extends Activity {
                 if (result.equals("!")) android.widget.Toast.makeText(this,tr("Invalid soundtrack pack"),1).show();
                 else if (!result.isEmpty()) new android.app.AlertDialog.Builder(this)
                     .setMessage(tr("Replace soundtrack pack?")+" "+result)
-                    .setPositiveButton(android.R.string.ok,(dlg,which)->importMusic(uri,result))
+                    .setPositiveButton(android.R.string.ok,(dlg,which)->importMusic(uri,result,persistable))
                     .setNegativeButton(android.R.string.cancel,null).show();
                 else drawPage(false);
             });
@@ -348,6 +355,7 @@ public final class MarqueeActivity extends Activity {
 
     private void showAudio() {
         LinearLayout music = card(content,"Custom Soundtrack");
+        body(music,tr("Soundtrack changes apply the next time you start the game."));
         String[] list = AndroidLauncherFiles.packs(musicRoot());
         float gain = Float.parseFloat(list[2]);
         Switch enabled = new Switch(this);
@@ -506,7 +514,8 @@ public final class MarqueeActivity extends Activity {
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (request == PICK_MUSIC) {
-            importMusic(uri, "");
+            int grants = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+            importMusic(uri, "", (data.getFlags() & grants) == grants);
             return;
         }
         if (request == PICK_EOS) {
