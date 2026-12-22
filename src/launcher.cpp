@@ -1444,6 +1444,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   void PageAudioVoice(trg::Ui& ui) {
     MarqueeCard(ui, "##music", [&] {
       MarqueeLabel(ui,"Custom Soundtrack");
+      ImGui::TextWrapped("%s",Tr("Soundtrack changes apply the next time you start the game."));
       const auto root=paths_.user_dir/"custom_music";
       if (importing_.valid() && importing_.wait_for(std::chrono::seconds(0))==std::future_status::ready) {
         auto [result,id]=importing_.get();

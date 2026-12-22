@@ -1019,6 +1019,7 @@ No installed runtime to copy.	Aucune installation à copier.
 Installation status	État de l’installation
 Checks the installed game files and reuses verified files.	Vérifie les fichiers installés du jeu et réutilise ceux qui sont intacts.
 No file selected	Aucun fichier sélectionné
+Soundtrack changes apply the next time you start the game.	Les modifications de la bande-son prendront effet au prochain démarrage du jeu.
 Custom Soundtrack	Bande-son personnalisée
 Custom Music	Musique personnalisée
 Soundtrack Pack	Pack musical
