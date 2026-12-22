@@ -304,7 +304,9 @@ void VdSwap_entry(mapped_void buffer_ptr, mapped_void fetch_ptr, mapped_void unk
 }  // namespace rex::kernel::xboxkrnl
 
 // Named like the SDK's export, so REX_EXTERN would call this hook again: the original is called by its entry point.
+namespace ssf2t::music { void recover(PPCContext&,uint8_t*); }
 REX_HOOK_RAW(__imp__VdSwap) {
+  ssf2t::music::recover(ctx,base);
   ssf2t::latency::Record("guest_swap_begin");
   rex::ppc::HostToGuestFunction<rex::kernel::xboxkrnl::VdSwap_entry>(ctx, base);
   ssf2t::latency::Record("guest_swap_end");
