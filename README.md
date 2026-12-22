@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.63 development preview.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. See [Custom Soundtrack](docs/SOUNDTRACK.md) for the pack format and installation instructions. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.63 beta.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. See [Custom Soundtrack](docs/SOUNDTRACK.md) for the pack format and installation instructions. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
