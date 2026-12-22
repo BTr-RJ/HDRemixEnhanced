@@ -6,7 +6,7 @@
 
 <img src="packaging/icons/app-icon-128.png" width="96" height="96" alt="HD Remix Enhanced">
 
-Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live Arcade by **BTr-RJ**, built on [**SauloB's SSF2T-HDREMIX-RECOMPILED 0.4.0**](https://github.com/saulob/ssf2t-hd-remix-recompiled/releases/tag/v0.4.0).
+Native recompilation of **Super Street Fighter II Turbo HD Remix** for Xbox Live Arcade by **BTr-RJ**, built on [**SauloB's SSF2T-HDREMIX-RECOMPILED 0.4.0**](https://github.com/saulob/ssf2t-hd-remix-recompiled/releases/tag/v0.4.0). With FULL online features revived using EPIC Online Services.
 
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20x64%20%7C%20Linux%20x64%20%7C%20Android%20ARM64-ffbe53?style=for-the-badge&labelColor=211525)
 ![Game revision](https://img.shields.io/badge/game%20revision-TU023-ffbe53?style=for-the-badge&labelColor=211525)
@@ -61,11 +61,11 @@ The Windows ZIP and Linux AppImage include the setup, launch, and language setti
 
 ## What changed in Enhanced
 
-| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.50 |
+| Area | SauloB's 0.4.0 | HD Remix Enhanced 0.62 |
 | --- | --- | --- |
 | **Platforms** | Windows x64 and an experimental Linux AppImage. | Adds Android ARM64. Crossplay was tested between every Windows, Linux, and Android pair on EOS Live. |
 | **Online play** | Friend-code matches, a public lobby for finding players, rollback, direct UDP, and relay fallback. | Uses GGPO-Next 1.0 and EOS for crossplay, with direct P2P, Relay, and automatic fallback. Adds three connection profiles, persistent Epic sign-in, Epic friends and invites, and text and voice chat. Windows uses the official Epic overlay. |
-| **Match modes** | Online matches between friends. | Casual, Ranked, and Tournament. Ranked matches use ELO and ping for matchmaking, with shared ratings and leaderboards across all three platforms. |
+| **Match modes** | Online matches between friends. | Casual lobbies for 2-6 players with match rotation and spectators, Ranked and Tournament. Ranked matches use ELO and ping for matchmaking, with shared ratings and leaderboards across all three platforms. |
 | **Game revision** | Base013 and TU023, with Title Update #1 optional. | TU023 is required for local and online play. Enhanced preserves its original simulation timing and includes a Results fix used for Linux crossplay. |
 | **Launcher and controls** | TRG launcher with game and graphics settings, keyboard and gamepad support. | Marquee has six launcher languages and a separate game language selector. Android adds a customizable floating arcade stick, multitouch, graphics presets, and a persistent Vulkan cache. |
 | **Installation and updates** | PC release packages with a built-in GitHub updater. | Windows and Linux build locally from the player's files. Android installs from an ARM64 APK. The beta uses Ed25519-signed update metadata and includes RecompLauncher integration on Windows and Linux. |
