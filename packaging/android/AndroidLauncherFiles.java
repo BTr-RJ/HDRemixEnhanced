@@ -22,6 +22,9 @@ final class AndroidLauncherFiles {
         boolean progress(long done, long total);
     }
 
+    static native String[] packs(String directory);
+    static native String importPack(String directory, String file, String replace);
+    static native boolean selectPack(String directory, String id, boolean enabled, float gain);
     static native void setLanguage(String language);
     static native String translate(String label);
     static native int check(String directory);
@@ -40,6 +43,10 @@ final class AndroidLauncherFiles {
     }
 
     static File stage(ContentResolver resolver, Uri uri, File directory) throws IOException {
+        return stage(resolver, uri, directory, Long.MAX_VALUE);
+    }
+
+    static File stage(ContentResolver resolver, Uri uri, File directory, long max) throws IOException {
         if (uri == null) return null;
         File path = File.createTempFile("game-package-", ".tmp", directory);
         boolean complete = false;
@@ -47,7 +54,10 @@ final class AndroidLauncherFiles {
              FileOutputStream output = new FileOutputStream(path)) {
             if (input == null) throw new IOException("Document unavailable");
             byte[] buffer = new byte[128 * 1024];
-            for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+            for (int count; (count = input.read(buffer)) != -1;) {
+                if ((max -= count) < 0) throw new IOException("File too large");
+                output.write(buffer, 0, count);
+            }
             output.getFD().sync();
             complete = true;
             return path;

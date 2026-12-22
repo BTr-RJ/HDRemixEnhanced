@@ -988,6 +988,17 @@ Update settings	Update-Einstellungen
 Installation status	Installationsstatus
 Checks the installed game files and reuses verified files.	Prüft die installierten Spieldateien und verwendet bestätigte Dateien erneut.
 No file selected	Keine Datei ausgewählt
+Custom Soundtrack	Eigener Soundtrack
+Custom Music	Eigene Musik
+Soundtrack Pack	Musikpaket
+Original Soundtrack	Originalmusik
+Import Soundtrack Pack	Musikpaket importieren
+Open Soundtrack Packs Folder	Musikordner öffnen
+Refresh Soundtrack Packs	Musikpakete aktualisieren
+Invalid soundtrack pack	Ungültiges Musikpaket
+Replace soundtrack pack?	Musikpaket ersetzen?
+Music volume	Musiklautstärke
+tracks	Titel
 Game audio	Spielton
 Adjust music and sound effects in the game's options.	Stelle Musik und Soundeffekte in den Spieloptionen ein.
 Choose the microphone and speakers in the voice panel during an online session.	Wähle Mikrofon und Lautsprecher im Sprachmenü während einer Online-Sitzung.

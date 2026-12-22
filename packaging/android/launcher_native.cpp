@@ -76,3 +76,41 @@ extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherF
   const auto entry = entries->find(Read(env, apk));
   return entry == entries->end() ? nullptr : env->NewStringUTF(entry->second.c_str());
 }
+
+#include "music/import.h"
+extern "C" JNIEXPORT jobjectArray JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_packs(
+    JNIEnv* env, jclass, jstring directory) {
+  using namespace ssf2t::music;
+  auto root=Read(env,directory);
+  auto selected=selection(root);
+  auto list=scan(root);
+  auto result=env->NewObjectArray(3+list.size()*3,env->FindClass("java/lang/String"),nullptr);
+  int index=0;
+  auto add=[&](const std::string& s) {
+    auto bytes=env->NewByteArray(s.size());
+    env->SetByteArrayRegion(bytes,0,s.size(),reinterpret_cast<const jbyte*>(s.data()));
+    auto cls=env->FindClass("java/lang/String");
+    auto text=env->NewObject(cls,env->GetMethodID(cls,"<init>","([BLjava/lang/String;)V"),bytes,env->NewStringUTF("UTF-8"));
+    env->SetObjectArrayElement(result,index++,text);
+    env->DeleteLocalRef(bytes);
+    env->DeleteLocalRef(text);
+    env->DeleteLocalRef(cls);
+  };
+  add(selected.id); add(selected.enabled?"1":"0"); add(std::to_string(selected.gain));
+  for (auto& p:list) {
+    add(p.id); add(p.name);
+    add(std::to_string(p.tracks.size())+" | "+std::to_string(p.bytes/1024)+" KiB  "+p.author+"  "+p.version+" "+p.description);
+  }
+  return result;
+}
+extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_importPack(
+    JNIEnv* env,jclass,jstring directory,jstring file,jstring replace) {
+  std::string id;
+  auto status=ssf2t::music::install(Read(env,directory),Read(env,file),Read(env,replace),id);
+  return env->NewStringUTF(status==ssf2t::music::Result::Conflict?id.c_str():
+                          status==ssf2t::music::Result::Installed?"":"!");
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_selectPack(
+    JNIEnv* env,jclass,jstring directory,jstring id,jboolean enabled,jfloat gain) {
+  return ssf2t::music::save(Read(env,directory),{enabled!=0,Read(env,id),gain});
+}

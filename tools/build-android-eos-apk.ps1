@@ -147,6 +147,10 @@ if ($TitleUpdate) {
     $assetArguments = @('-A', $assets.FullName)
     $src = Join-Path $root 'src'
     $launcher = Join-Path $work 'libssf2t_android_launcher.so'
+    $musicIncludes = Join-Path $out 'rexglue-sdk-src/thirdparty/tomlplusplus/include'
+    $miniz = Join-Path $work 'music-miniz.o'
+    Invoke-BuildTool (Join-Path $ndkLlvm 'bin/clang.exe') @('--target=aarch64-linux-android30','-O2','-fPIC','-c',
+        (Join-Path $src 'updater/third_party/miniz/miniz.c'), '-o', $miniz)
     $nativeSources = @('game_files.cpp', 'stfs.cpp', 'updater\sha256.cpp', 'updater\update_paths.cpp', 'updater\ed25519.cpp',
         'updater\release_signature.cpp', 'localization\ui_text.cpp', 'localization\game_text.cpp',
         'localization\pt_br_game_text.cpp', 'localization\pt_br_ui_text.cpp', 'localization\fr_fr_ui_text.cpp',
@@ -154,7 +158,7 @@ if ($TitleUpdate) {
         ForEach-Object { Join-Path $src $_ }
     Invoke-BuildTool (Join-Path $ndkLlvm 'bin\clang++.exe') (@('--target=aarch64-linux-android30', '-std=c++23',
         '-O2', '-shared', '-fPIC', '-DSSF2T_REQUIRE_TITLE_UPDATE=1', '-Wl,--no-undefined',
-        '-Wl,-soname,libssf2t_android_launcher.so', "-I$src", (Join-Path $packaging 'launcher_native.cpp')) +
+        '-Wl,-soname,libssf2t_android_launcher.so', "-I$src", "-I$musicIncludes", $miniz, (Join-Path $packaging 'launcher_native.cpp')) +
         $nativeSources + @('-o', $launcher))
     $libraries += $launcher
 }

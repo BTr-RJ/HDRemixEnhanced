@@ -50,7 +50,7 @@ public final class MarqueeActivity extends Activity {
 
     static final String GAME_LANGUAGE = "game_language";
     static final String OPEN_SOCIAL = "open_social";
-    private static final int PICK_GAME = 101, PICK_UPDATE = 102, PICK_EOS = 103;
+    private static final int PICK_GAME = 101, PICK_UPDATE = 102, PICK_EOS = 103, PICK_MUSIC = 104;
     private static final int BACKGROUND = 0xff101019, PANEL = 0xff201b28, TEXT = 0xfff8eade;
     private static final int MUTED = 0xffc9bdcf, GOLD = 0xffffb768, BORDER = 0xff544257;
     private static final String[] LANGUAGE_KEYS = {"en-US", "fr-FR", "de-DE", "it-IT", "es-ES", "pt-BR"};
@@ -322,7 +322,80 @@ public final class MarqueeActivity extends Activity {
         if (EosBridgeHost.isRunning()) watchAccount();
     }
 
+    private String musicRoot() { return new File(getFilesDir(), "custom_music").getAbsolutePath(); }
+
+    private void importMusic(Uri uri, String replace) {
+        io.execute(() -> {
+            String status = "!";
+            File zip = null;
+            try {
+                zip = AndroidLauncherFiles.stage(getContentResolver(), uri, getCacheDir(), 512L*1024*1024);
+                status = AndroidLauncherFiles.importPack(musicRoot(), zip.getPath(), replace);
+            } catch (Exception ignored) {
+            } finally { if (zip != null) zip.delete(); }
+            String result = status;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (result.equals("!")) android.widget.Toast.makeText(this,tr("Invalid soundtrack pack"),1).show();
+                else if (!result.isEmpty()) new android.app.AlertDialog.Builder(this)
+                    .setMessage(tr("Replace soundtrack pack?")+" "+result)
+                    .setPositiveButton(android.R.string.ok,(dlg,which)->importMusic(uri,result))
+                    .setNegativeButton(android.R.string.cancel,null).show();
+                else drawPage(false);
+            });
+        });
+    }
+
     private void showAudio() {
+        LinearLayout music = card(content,"Custom Soundtrack");
+        String[] list = AndroidLauncherFiles.packs(musicRoot());
+        float gain = Float.parseFloat(list[2]);
+        Switch enabled = new Switch(this);
+        enabled.setText(tr("Custom Music"));
+        enabled.setTextColor(TEXT);
+        enabled.setMinHeight(dp(48));
+        enabled.setChecked(list[1].equals("1"));
+        music.addView(enabled,rowParams(-1,-2));
+        body(music,tr("Soundtrack Pack"));
+        Spinner selector = new Spinner(this);
+        int size = list.length/3;
+        String[] names = new String[size];
+        names[0] = tr("Original Soundtrack");
+        int current = 0;
+        for(int i=1;i<size;i++) {
+            names[i]=list[i*3+1];
+            if(list[0].equals(list[i*3])) current=i;
+        }
+        ArrayAdapter<String> choices = new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);
+        choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        selector.setAdapter(choices);
+        selector.setSelection(current);
+        selector.setMinimumHeight(dp(48));
+        music.addView(selector,rowParams(-1,-2));
+        if(current>0) body(music,tr("tracks")+" "+list[current*3+2]);
+        body(music,tr("Music volume"));
+        android.widget.SeekBar slider = new android.widget.SeekBar(this);
+        slider.setProgress(Math.round(gain*100));
+        music.addView(slider,rowParams(-1,dp(48)));
+        int initial = current;
+        Runnable save = () -> {
+            int i=selector.getSelectedItemPosition();
+            AndroidLauncherFiles.selectPack(musicRoot(), i>0?list[i*3]:"", enabled.isChecked(),slider.getProgress()/100f);
+        };
+        enabled.setOnCheckedChangeListener((view,value)->save.run());
+        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar bar,int value,boolean user) { if(user) save.run(); }
+            public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+            public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+        });
+        onSelect(selector,i -> {
+            if(i==initial) return;
+            enabled.setChecked(i!=0);
+            save.run();
+            drawPage(false);
+        });
+        action(music,"Import Soundtrack Pack",()->pick(PICK_MUSIC));
+        action(music,"Refresh Soundtrack Packs",()->drawPage(false));
         toggle(card(content, "Game audio"), "Mute game audio", "audio_mute", false);
         LinearLayout voice = card(content, "Voice chat");
         toggle(voice, "Enable voice", "voice", true);
@@ -432,6 +505,10 @@ public final class MarqueeActivity extends Activity {
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (request == PICK_MUSIC) {
+            importMusic(uri, "");
+            return;
+        }
         if (request == PICK_EOS) {
             io.execute(() -> {
                 String problem = "";
