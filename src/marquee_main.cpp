@@ -43,6 +43,10 @@ std::filesystem::path InstallDirectory() {
     const std::filesystem::path data(managed);
     return data.is_absolute() && data.has_relative_path() ? data : std::filesystem::path{};
   }
+  if (const char* root = std::getenv("HDREMIX_DATA")) {
+    const std::filesystem::path path(root);
+    return path.is_absolute() && path.has_relative_path() ? path : std::filesystem::path{};
+  }
   const char* data = std::getenv("XDG_DATA_HOME");
   if (data && std::filesystem::path(data).is_absolute()) return std::filesystem::path(data) / "btr-rj/hdremixenhanced";
   const char* home = std::getenv("HOME");

@@ -79,7 +79,8 @@ void ReadLocalKitVersion(const std::filesystem::path& marker_path, std::string& 
 // never to update themselves then (recomplauncher.com/sdk).
 bool ManagedByRecompLauncher() {
   const std::optional<std::string> value = Environment("RECOMPLAUNCHER");
-  return value && *value == "1";
+  const auto data = Environment("RECOMPLAUNCHER_DATA");
+  return (value && *value == "1") || (data && !data->empty());
 }
 
 trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_dir,
@@ -189,6 +190,7 @@ trg::update::UpdateConfig MakeUpdateConfig(const std::filesystem::path& install_
   if (const std::optional<std::string> hash = TestVariable("SSF2T_UPDATE_TEST_ASSET_SHA256"); hash) {
     config.sha256_override = *hash;
   }
+  if (ManagedByRecompLauncher()) config.install_supported = false;
   return config;
 }
 

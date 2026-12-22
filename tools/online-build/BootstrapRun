@@ -6,6 +6,27 @@ if [ -z "$system_cxx" ] || ! grep -q GLIBCXX_3.4.32 "$system_cxx" 2>/dev/null; t
   export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 data="${XDG_DATA_HOME:-$HOME/.local/share}/btr-rj/hdremixenhanced"
+if [ "${RECOMPLAUNCHER:-}" = 1 ] || [ -n "${RECOMPLAUNCHER_DATA:-}" ]; then
+  case "${RECOMPLAUNCHER_DATA:-}" in
+    /?*) data="$RECOMPLAUNCHER_DATA" ;;
+    *) echo 'Missing absolute RecompLauncher data path' >&2; exit 2 ;;
+  esac
+  export RECOMPLAUNCHER=1
+elif [ -z "${1:-}" ]; then
+  # Never use APPDIR for mounted images. Keep an existing XDG installation.
+  case "${APPIMAGE:-}" in
+    /*) folder=$(dirname -- "$(readlink -f -- "$APPIMAGE")") ;;
+    *) folder=$here ;;
+  esac
+  portable="$folder/HDRemixEnhanced.Data"
+  if [ -f "$folder/standard.flag" ]; then :
+  elif [ -f "$portable/portable.flag" ]; then data=$portable
+  elif [ ! -e "$data" ] && [ ! -e "$portable" ] && [ ! -L "$portable" ] &&
+       mkdir -m 700 -- "$portable" && touch -- "$portable/portable.flag"; then
+    data=$portable
+  fi
+fi
+export HDREMIX_DATA="$data"
 case "${1:-}" in
   --prepare) shift; exec /bin/bash "$here/build-local-linux.sh" "$@" ;;
   --play)

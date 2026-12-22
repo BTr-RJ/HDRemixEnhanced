@@ -16,7 +16,7 @@ Desktop setup uses more space than the initial download. In the v0.51 test insta
 
 ### Standard or Portable
 
-Standard uses `%LOCALAPPDATA%\BTr-RJ\HDRemixEnhanced`. It remains the default. A regular update keeps your existing mode. For the new storage controls, run **HDRemixEnhanced.exe** from the fully extracted v0.62 ZIP. If you access Installation from the game itself, use the extracted launcher to change mode.
+Standard uses `%LOCALAPPDATA%\BTr-RJ\HDRemixEnhanced`. Existing Standard installations stay there. New writable installations default to Portable with portable.flag and Data next to the launcher. Read-only extractions without portable data fall back to Standard. A regular update keeps your existing mode. For the new storage controls, run **HDRemixEnhanced.exe** from the fully extracted v0.62 ZIP. If you access Installation from the game itself, use the extracted launcher to change mode.
 
 One ZIP supports both modes. Extract it and run **HDRemixEnhanced.exe**. Standard keeps your current per-user installation. To use another folder or drive, open **Installation → Installation mode and storage → Choose portable folder**. Pick a writable parent folder. Marquee shows the destination before you confirm.
 
@@ -46,6 +46,9 @@ For v0.50:
 3. Install and allow the Windows prerequisites the setup requests. When the local build finishes, use **Play**. The official Epic overlay uses the Epic Online Services redistributable and opens with **Shift+F3** after sign-in.
 
 ## Linux
+
+Starting in 0.63, a fresh installation uses HDRemixEnhanced.Data next to the AppImage or extracted AppRun when writable. Move both together. An existing XDG installation remains Standard. Place standard.flag next to the launcher to select Standard. To migrate, close all processes, copy the data directory to an empty destination, verify every file, create portable.flag inside the portable directory for Portable and test the new location before manually removing the old one. RecompLauncher always uses its managed data directory.
+
 
 In v0.51, start with the AppImage. Marquee verifies and reuses the cached Focal toolchain or downloads the required archive during setup. The cache is shared with later installs and repairs in the same data directory.
 

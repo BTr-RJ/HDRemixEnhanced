@@ -35,7 +35,22 @@ inline Path Resolve(const Path& kit) {
   const auto marker = kit / "portable.flag";
   if (fs::is_regular_file(marker, ec)) return kit / "Data";
   if (ec && ec != std::errc::no_such_file_or_directory) return {};
-  return Standard();
+  const auto standard = Standard();
+  // A pre-0.63 Standard install has no marker. Keep even incomplete installs.
+  if (!standard.empty() && (fs::exists(standard, ec) || ec)) return standard;
+  if (kit.empty() || !kit.is_absolute() || Linked(kit)) return {};
+  const auto data = kit / "Data";
+  if (fs::exists(data, ec) && Linked(data)) return {};
+  HANDLE flag = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (flag != INVALID_HANDLE_VALUE) {
+    CloseHandle(flag);
+    return data;
+  }
+  if (fs::is_regular_file(marker, ec)) return data;
+  // Read-only kit: keep Standard available, never silently switch a Portable copy.
+  if (fs::exists(data, ec) || ec) return {};
+  return standard;
 }
 inline Path Pick(HWND owner) {
   Path result;
