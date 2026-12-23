@@ -343,7 +343,7 @@ std::optional<ScreenSetPatch> PatchScreenSet(std::string_view xml, bool tourname
   return patch;
 }
 
-std::optional<LobbyScriptsPatch> PatchLobbyScripts(std::string_view xml) {
+std::optional<LobbyScriptsPatch> PatchLobbyScripts(std::string_view xml, bool verify_seats) {
   if (!ScriptElement(xml, "GameLobbyUpdate")) return std::nullopt;
   LobbyScriptsPatch patch;
   patch.xml = std::string(xml);
@@ -354,6 +354,10 @@ std::optional<LobbyScriptsPatch> PatchLobbyScripts(std::string_view xml) {
                                     "UIText_SetString_TextID(selectionHelpText, tid_glGamertagSlot01);",
                                     "UIText_SetString_TextID(selectionHelpText, tid_blank);");
   if (!patch.gamer_card && !patch.players_list && !patch.slot_help) return std::nullopt;
+  // ToggleReady sends a native start packet immediately, before the FSM
+  // evaluates GetGameStarted. Check the new pair before sending that packet.
+  if (verify_seats)
+    ReplaceInScript(patch.xml, "GameLobbyUpdate", "ToggleReady();", "if (GetIsReady(69)) { ToggleReady(); }");
   return patch;
 }
 
@@ -403,6 +407,14 @@ std::optional<std::string> PatchPlayerMatchSpectatorFlow(std::string_view xml) {
   };
   if (!duplicate("GameLobby_control", "GameLobby_outro", "if (GetGameStarted()) { return 1; } return 0;", "GetIsReady(67);") ||
       !duplicate("in_game", "GameStarted", "game_finished_error", "GetIsReady(68);")) return {};
+  // A second press on leaving Results may start the next match while
+  // the previous peer is still active or the new Relay is being probed.
+  // Keep pumping the native lobby until the real seats match its display.
+  const auto lobby = result.find("<State name=\"player_match_fsm_GameLobby_control_i000\">");
+  constexpr std::string_view start = "if (GetGameStarted()) { return 1; } return 0;";
+  const auto signal = result.find(start, lobby);
+  if (signal == npos || signal >= result.find("</State>", lobby)) return {};
+  result.replace(signal, start.size(), "if (GetGameStarted()) { if (GetIsReady(69)) { return 1; } } return 0;");
   return result;
 }
 

@@ -776,7 +776,11 @@ std::string ScriptBody(const std::string& xml, const std::string& name) {
 // The Guide's gamer card and players list are ReXGlue stubs: their buttons go, Invite Player, Start Match (ready) and
 // Leave Lobby stay.
 void TestGameLobbyKeepsOnlyWorkingActions() {
+  const auto checked = PatchLobbyScripts(LobbyScripts(), true);
+  CHECK(checked && Count(checked->xml, "if (GetIsReady(69)) { ToggleReady(); }") == 1);
+  CHECK(checked && Count(checked->xml, "ToggleReady();") == 1);
   const auto patch = PatchLobbyScripts(LobbyScripts());
+  CHECK(patch && !Has(patch->xml, "GetIsReady(69)"));
   CHECK(patch && patch->gamer_card && patch->players_list && patch->slot_help);
   if (!patch) return;
   const std::string update = ScriptBody(patch->xml, "GameLobbyUpdate");
@@ -805,7 +809,7 @@ void TestGameLobbyEditsApplyOnlyToTheShippedLayout() {
 
 void TestGameLobbyScriptsHookAndTelemetry() {
   const std::string menu = ReadSource("online_menu_hook.cpp");
-  CHECK(Has(menu, "StartsLikeScripts(guest_text)") && Has(menu, "ssf2t::PatchLobbyScripts(guest_text)"));
+  CHECK(Has(menu, "StartsLikeScripts(guest_text)") && Has(menu, "ssf2t::PatchLobbyScripts(guest_text, std::string_view(G::kName) == \"tu023\")"));
   CHECK(Has(menu, "game_lobby actions removed gamer_card={} players_list={} slot_help={}"));
   CHECK(Has(menu, "post_fight game_lobby {}"));
   CHECK(Has(menu, "ssf2t::kGameLobbyScreen"));
@@ -938,7 +942,7 @@ void TestNativeSpectatorTransitions() {
   if (!patched) return;
   CHECK(Has(*patched, "GetIsReady(67);</signal><action>LeaveScreen();"));
   CHECK(Has(*patched, "GetIsReady(68);</signal><action>ExitScreen();"));
-  CHECK(Has(*patched, "if (GetGameStarted())"));
+  CHECK(Has(*patched, "if (GetGameStarted()) { if (GetIsReady(69)) { return 1; } } return 0;"));
   CHECK(Has(*patched, "game_finished_error"));
   CHECK(!Has(*patched, "_Viewer"));
   CHECK(!PatchPlayerMatchSpectatorFlow(*patched));
