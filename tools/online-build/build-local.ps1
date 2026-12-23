@@ -53,6 +53,8 @@ function Sync-LocalBuildSource([string]$Kit, [string]$Work, $Catalog) {
         New-Item -ItemType Directory -Force (Split-Path -Parent $to) | Out-Null
         $temp = "$to.sync"
         [IO.File]::Copy($from, $temp, $true)
+        # ZIP timestamps may predate the installed object. Ninja needs to see changed inputs as fresh.
+        [IO.File]::SetLastWriteTimeUtc($temp, [DateTime]::UtcNow)
         if ([IO.File]::Exists($to)) { [IO.File]::Replace($temp, $to, [NullString]::Value) }
         else { [IO.File]::Move($temp, $to) }
     }
@@ -129,7 +131,7 @@ if ($catalog.format -ne 1 -or
     ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
 $coreVersion = $Matches.core
 $updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
-if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1','0.61.0','0.62.0','0.63.0') { $updateChannel = 'beta' }
+if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1','0.61.0','0.62.0','0.63.0','0.63.1') { $updateChannel = 'beta' }
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
