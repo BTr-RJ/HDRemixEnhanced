@@ -2572,21 +2572,24 @@ REX_HOOK_RAW(tu023_sub_823C2218) {
 REX_EXTERN(__imp__tu023_sub_8241EDF0);
 REX_HOOK_RAW(tu023_sub_8241EDF0) {
 #ifdef SSF2T_GGPO_SYNCTEST
-  // A viewer has no private duel lobby. Only serve the TU023 select
-  // handoff query inside its replay, never live combat or other callers.
-  if (np::InRollbackFrame() && !g_player_viewer.playing &&
-      uint32_t(ctx.lr) == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4) {
-    if (const auto word = np::GgpoLive::AgreedSelectionWord()) {
+  // TU023 selects from the lobby word at 821ACD48, then queries the
+  // private session again into a stack local when initializing a round.
+  // That session can belong to a previous pair after a seat rotation.
+  // The current fight already agreed this word in the frame-zero barrier.
+  const auto caller = uint32_t(ctx.lr);
+  const bool select = caller == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4;
+  const bool round = caller == 0x82239614 && ctx.r3.u32 == ctx.r1.u32 + 88;
+  if ((select || round) && np::InRollbackFrame()) {
+    const auto word = g_player_viewer.playing
+        ? (g_player_viewer.ready ? std::optional<uint32_t>(g_player_viewer.lobby_seed) : std::nullopt)
+        : np::GgpoLive::AgreedSelectionWord();
+    if (word) {
+      if (round && !np::SuppressEffects() && np::GgpoLive::SelectionWord(base) != *word)
+        REXLOG_INFO("Player Match round using agreed seed instead of stale lobby value");
       ssf2t::StoreBE32(base, ctx.r3.u32, *word);
       ctx.r3.u64 = 0;
       return;
     }
-  }
-  if (g_player_viewer.playing && g_player_viewer.ready && np::InRollbackFrame() &&
-      uint32_t(ctx.lr) == 0x821ACD48 && ctx.r3.u32 == np::TitleUpdate023Netplay::kRngState - 4) {
-    ssf2t::StoreBE32(base, ctx.r3.u32, g_player_viewer.lobby_seed);
-    ctx.r3.u64 = 0;
-    return;
   }
 #endif
   __imp__tu023_sub_8241EDF0(ctx, base);
