@@ -25,9 +25,9 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::string_view(argv[1]) == "--rotation") {
     std::vector<std::vector<uint8_t>> states;
     for (int i = 2; i < argc; ++i) states.push_back(Read(argv[i]));
-    if (states.front().size() <= 0xea7) return 26;
+    if (states.front().size() <= 0x3957f) return 26;
     // Same pair plays again before the third client joins. Check both
-    // sides, a counter above 255, and the transition back to fresh seats.
+    // sides, retained buttons, and the transition back to fresh seats.
     for (size_t side : {0u, 0x400u}) {
       auto rematch = states.front();
       for (size_t offset : {0xa90u, 0xa92u, 0xaa4u, 0xaa6u}) {
@@ -38,6 +38,13 @@ int main(int argc, char** argv) {
       if (!scored.starts_with("PM07") || PlayerMatchStart::Read(scored + 'x')) return 27;
       states.push_back(std::move(rematch));
     }
+    auto retained = states.front();
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0xfc2a0700);
+    retained[0x391aa] = 0x49;
+    retained[0x3957f] = 0xc0;
+    states.push_back(retained);
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0xfc2a0701);
+    if (!PlayerMatchStart::Encode(retained, 3, 0, 42, 2).empty()) return 28;
     for (const auto& host : states) {
       SpectatorBlock block;
       block.start = PlayerMatchStart::Encode(host, 3, 0, 42, 2);
@@ -82,7 +89,7 @@ int main(int argc, char** argv) {
   corrupt[wire.size() - 6] ^= 1;
   if (SpectatorStream::Decode(corrupt) || SpectatorStream::Decode(wire.substr(1))) return 7;
   auto bad = block.start;
-  bad[bad.size() - (bad.starts_with("PM07") ? 35 : bad.starts_with("PM06") ? 19 : 2)] = char(255);
+  bad[bad.size() - (bad.starts_with("PM07") ? 52 : bad.starts_with("PM06") ? 19 : 2)] = char(255);
   auto copy = local;
   if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
   if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;
