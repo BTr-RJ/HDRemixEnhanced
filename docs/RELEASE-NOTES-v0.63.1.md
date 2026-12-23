@@ -8,7 +8,7 @@ You can now receive invitations while hosting or visiting a lobby. Accepting an 
 
 In a three-person Casual lobby, the two remaining players now keep exchanging lobby traffic when a fighter leaves. Both clients confirm the new seats before the next connection takes over.
 
-One earlier Relay session showed a different win count on a late spectator's screen. The lobby displayed that spectator as a fighter in the next match, but their client still logged spectator playback. We are investigating that transition separately.
+After a Casual match, a player moving from spectator to fighter now waits for the correct opponent and route before starting. This prevents an early button press from opening spectator playback in a fighter seat. Round starts also reuse the seed agreed at character selection. Wait for the ping before pressing Start Match and update everyone in the lobby to 0.63.1 for these fixes.
 
 Keep the network route set to Automatic. Casual lobbies check for a reply before starting negotiation. Updated clients can retry over Relay if an automatic route does not return traffic. A missing ping means the client has no usable measurement yet. The game reports a rejected online build separately from a title update mismatch, timeout or disconnection.
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.63.1 beta.** This patch improves lobby invitations and connection diagnostics.  Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.63.1 beta.** This patch improves lobby invitations and connection diagnostics. After a Casual rotation, the game confirms the new pair before the match starts, including over Relay. Update all participants to 0.63.1. Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
