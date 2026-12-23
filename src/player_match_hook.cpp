@@ -155,6 +155,7 @@ std::atomic<uint32_t> g_live_user{0};
 std::mutex g_invite_mutex;
 std::function<void()> g_open_invite_picker;
 std::optional<ssf2t::online::PlayerMatchAd> g_delivered_invite;
+std::optional<uint32_t> g_invite_consent;
 ssf2t::InviteLifecycle g_invite;
 uint32_t g_confirm_result = 0;
 std::atomic<bool> g_in_online_zone{false};
@@ -773,7 +774,15 @@ void SetInvitePickerOpener(std::function<void()> open) {
   g_open_invite_picker = std::move(open);
 }
 
-void DeliverAcceptedInvite(const online::PlayerMatchAd& ad, InputSource accepted_by) {
+bool ConsumeInviteConsent() {
+  std::lock_guard<std::mutex> lock(g_invite_mutex);
+  if (!g_invite_consent || !g_invite.pending() || g_delivered_invite ||
+      *g_invite_consent != g_invite.generation()) return false;
+  g_invite_consent.reset();
+  return true;
+}
+
+void DeliverAcceptedInvite(const online::PlayerMatchAd& ad, InputSource accepted_by, bool confirmed) {
   uint32_t generation = 0;
   {
     std::lock_guard<std::mutex> lock(g_invite_mutex);
@@ -784,6 +793,8 @@ void DeliverAcceptedInvite(const online::PlayerMatchAd& ad, InputSource accepted
     }
     generation = g_invite.generation();
     g_delivered_invite = ad;
+    g_invite_consent.reset();
+    if (confirmed) g_invite_consent = generation;
   }
   REXLOG_INFO("invite state accepted generation={} session={}", generation, ad.session);
   OwnerChoice choice;

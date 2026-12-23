@@ -119,6 +119,8 @@ class OnlineService {
   // A room the Epic social layer made joinable (an accepted invitation, a friend's open room): it becomes the only
   // result, so JoinPlayerMatch() takes it like a room found by a search.
   void AddKnownRoom(const PlayerMatchAd& ad);
+  enum class SwitchResult { kReady, kConfirm, kWaiting, kUnavailable };
+  SwitchResult PrepareRoomSwitch(bool confirmed);
   // The game's own invite flow counts accepted invitations: one more with every room added this way.
   uint32_t AcceptedInviteGeneration() const;
   bool SignedIn() const;

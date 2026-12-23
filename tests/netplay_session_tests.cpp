@@ -959,7 +959,31 @@ void TestNewMatchIgnoresThePreviousMatch() {
 
 }  // namespace
 
+void TestStaleBuildRejectionCannotRejectANewAttempt() {
+  Hub hub;
+  Node host(hub, kHostAddr), peer(hub, kJoinAddr);
+  auto config = JoinConfig(GuestId::kTitleUpdate023);
+  Session client(config, peer);
+  client.Start(0);
+  uint8_t buf[kMaxPacketSize];
+  Endpoint from;
+  auto sent = Decode(buf, host.Receive(buf, sizeof buf, from));
+  const auto* hello = sent ? std::get_if<Hello>(&sent->body) : nullptr;
+  CHECK(hello && hello->build == 4 && hello->guest == GuestId::kTitleUpdate023);
+  HelloAck ack;
+  ack.nonce = config.nonce - 1;
+  ack.reject = RejectReason::kBuildMismatch;
+  host.Send(kJoinAddr, buf, Encode({0, 0, 0}, ack, buf, sizeof buf));
+  client.Poll(++hub.now);
+  CHECK(client.state() == SessionState::kConnecting && client.reject_reason() == RejectReason::kNone);
+  ack.nonce = config.nonce;
+  host.Send(kJoinAddr, buf, Encode({0, 1, 0}, ack, buf, sizeof buf));
+  client.Poll(++hub.now);
+  CHECK(client.state() == SessionState::kRejected && client.reject_reason() == RejectReason::kBuildMismatch);
+}
+
 int main() {
+  TestStaleBuildRejectionCannotRejectANewAttempt();
   std::printf("netplay session tests\n");
   TestHandshakeAndMatch();
   TestHostProfileReachesTheJoiner();

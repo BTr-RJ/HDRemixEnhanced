@@ -21,7 +21,7 @@ printf '%s\n' "$generator_sum" >/work/generator.sha256.new
 mv -f /work/generator.sha256.new /work/generator.sha256
 
 case "$version" in
-  0.50.0|0.51.0|0.52.0|0.53.0|0.54.0|0.55.0|0.60.0|0.60.1|0.61.0|0.62.0|0.63.0|*-beta*|*-rc*) channel=beta ;;
+  0.50.0|0.51.0|0.52.0|0.53.0|0.54.0|0.55.0|0.60.0|0.60.1|0.61.0|0.62.0|0.63.0|0.63.1|*-beta*|*-rc*) channel=beta ;;
   *-dev*) channel=dev ;;
   *) channel=stable ;;
 esac

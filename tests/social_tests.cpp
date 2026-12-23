@@ -74,8 +74,10 @@ void TestFriendRowsAndTheInvitePickerOrder() {
   CHECK(FriendStatusLine(s.friends[3]) == "In a Ranked match" && FriendStatusLine(s.friends[4]) == "Online");
   const auto rows = InviteChoices(s);
   CHECK(rows.size() == 5);
-  CHECK(rows[0].name == "Dan" && rows[1].name == "Zed" && rows[0].selectable && rows[1].selectable);  // can take an invitation
-  CHECK(!rows[2].selectable && !rows[3].selectable && !rows[4].selectable);  // lobby, match, offline: listed, not selectable
+  CHECK(rows[0].name == "Amy" && rows[1].name == "Cat");
+  CHECK(rows[2].name == "Dan" && rows[3].name == "Zed");
+  CHECK(rows[0].selectable && rows[1].selectable && rows[2].selectable && rows[3].selectable);
+  CHECK(rows[4].name == "Bob" && !rows[4].selectable);
 }
 
 void TestTheSnapshotCrossesTheWireIntact() {

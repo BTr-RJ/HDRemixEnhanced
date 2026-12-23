@@ -297,6 +297,8 @@ std::vector<uint8_t> BytesOfHex(std::string_view hex) {
 }
 
 std::string DescribeServiceError(const std::string& code) {
+  if (code == "peer_timeout") return Tr("The opponent did not finish connecting.");
+  if (code == "no_player_match") return Tr("The lobby is no longer available.");
   if (code == "version_mismatch") return Tr("Game versions do not match.");
   if (code == "busy") return Tr("One of you is already in a match.");
   if (code == "rate_limited" || code == "limit") return Tr("Too many requests. Try again in a moment.");

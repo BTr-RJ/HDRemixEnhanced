@@ -418,7 +418,42 @@ void TestARoomFromTheSocialLayerCanBeJoinedLikeASearchResult() {
   CHECK(rig.service->AcceptedInviteGeneration() == before + 1);
 }
 
+void TestInviteSwitchRequiresLeaveAcknowledgement() {
+  using Result = OnlineService::SwitchResult;
+  Rig empty;
+  empty.SignIn();
+  empty.service->HostPlayerMatch({{"rounds", 2}});
+  CHECK(empty.service->PrepareRoomSwitch(false) == Result::kWaiting);
+  empty.Created("host");  // a late event cannot revive the old host
+  CHECK(!empty.service->Peer());
+  CHECK(empty.service->PrepareRoomSwitch(false) == Result::kWaiting);
+  CHECK(empty.Count("pm.cancel") == 1);
+  empty.Reply("pm.cancel");
+  CHECK(empty.service->PrepareRoomSwitch(false) == Result::kReady);
+  for (auto role : {"host", "join"}) {
+    Rig rig;
+    rig.SignIn();
+    rig.Created(role);
+    CHECK(rig.service->PrepareRoomSwitch(false) == Result::kConfirm);
+    CHECK(rig.Count("match.leave") == 0 && rig.service->Peer());
+    CHECK(rig.service->PrepareRoomSwitch(true) == Result::kWaiting);
+    CHECK(!rig.service->Peer());
+    CHECK(rig.service->PrepareRoomSwitch(true) == Result::kWaiting);
+    CHECK(rig.Count("match.leave") == 1 && rig.Count("pm.join") == 0);
+    rig.Reply("match.leave");
+    CHECK(rig.service->PrepareRoomSwitch(true) == Result::kReady);
+    PlayerMatchAd next;
+    next.session = "00000000000000bb";
+    next.slots = 2;
+    rig.service->AddKnownRoom(next);
+    CHECK(rig.service->JoinPlayerMatch(next.session));
+    rig.Reply("pm.join", {}, "no_player_match");
+    CHECK(rig.service->PrepareRoomSwitch(false) == Result::kReady);
+  }
+}
+
 int main() {
+  TestInviteSwitchRequiresLeaveAcknowledgement();
   std::printf("online service tests\n");
   TestNothingIsAttemptedWithoutTheBridge();
   TestDisabledNeverConnects();

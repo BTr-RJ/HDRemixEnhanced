@@ -23,5 +23,6 @@ uint16_t SocialMenuPadButtons();
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);
 void SetSocialMatchPlaying(bool playing);
+void SetSocialSpectating(bool playing);
 
 }  // namespace ssf2t
