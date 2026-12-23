@@ -21,6 +21,50 @@ uint32_t Fold(const std::vector<uint8_t>& v) {
 
 // Optional private fixture. No snapshots or game data are part of the test.
 int main(int argc, char** argv) {
+  // Compare each fresh or rotated capture against every viewer history.
+  if (argc >= 4 && std::string_view(argv[1]) == "--rotation") {
+    std::vector<std::vector<uint8_t>> states;
+    for (int i = 2; i < argc; ++i) states.push_back(Read(argv[i]));
+    if (states.front().size() <= 0x3957f) return 26;
+    // Same pair plays again before the third client joins. Check both
+    // sides, retained buttons, and the transition back to fresh seats.
+    for (size_t side : {0u, 0x400u}) {
+      auto rematch = states.front();
+      for (size_t offset : {0xa90u, 0xa92u, 0xaa4u, 0xaa6u}) {
+        rematch[offset + side] = 1;
+        rematch[offset + side + 1] = 3;
+      }
+      const auto scored = PlayerMatchStart::Encode(rematch, 3, 0, 42, 2);
+      if (!scored.starts_with("PM07") || PlayerMatchStart::Read(scored + 'x')) return 27;
+      states.push_back(std::move(rematch));
+    }
+    auto retained = states.front();
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0xfc2a0700);
+    retained[0x391aa] = 0x49;
+    retained[0x3957f] = 0xc0;
+    states.push_back(retained);
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0xfc2a0701);
+    if (!PlayerMatchStart::Encode(retained, 3, 0, 42, 2).empty()) return 28;
+    for (const auto& host : states) {
+      SpectatorBlock block;
+      block.start = PlayerMatchStart::Encode(host, 3, 0, 42, 2);
+      if (block.start.empty()) return 21;
+      block.start_checksum = Fold(host);
+      const auto decoded = SpectatorStream::Decode(SpectatorStream::Encode(11, block));
+      if (!decoded || decoded->block != block) return 22;
+      for (auto viewer : states) {
+        if (!PlayerMatchStart::Reconstruct(decoded->block->start, viewer) || viewer != host) return 23;
+        if (PlayerMatchStart::Reconstruct(block.start.substr(0, block.start.size() - 1), viewer)) return 24;
+        if (block.start.starts_with("PM06")) {
+          auto invalid = block.start;
+          invalid[invalid.size() - 13] = char(255);
+          if (PlayerMatchStart::Reconstruct(invalid, viewer)) return 25;
+        }
+      }
+    }
+    std::cout << states.size() * states.size() << " full-state comparisons passed\n";
+    return 0;
+  }
   if (argc != 4 && argc != 5) return 2;
   const auto source = [&](unsigned i) { return Read(argv[1] + std::to_string(i) + ".bin"); };
   auto local = Read(argv[2]);
