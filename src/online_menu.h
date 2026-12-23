@@ -29,7 +29,7 @@ struct LobbyScriptsPatch {
 
 // Edits the Game Lobby's script document. Nothing is returned when `xml` holds no GameLobbyUpdate script or no edit
 // applied; each edit applies only to the layout it was made for.
-std::optional<LobbyScriptsPatch> PatchLobbyScripts(std::string_view xml);
+std::optional<LobbyScriptsPatch> PatchLobbyScripts(std::string_view xml, bool verify_seats = false);
 
 // The guest's helperTextIDs table: per screen, the help line of each activation-grid row, as big-endian words
 // {screen hash, rows, screen text, row text[20]}.

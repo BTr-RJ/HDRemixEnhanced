@@ -239,7 +239,7 @@ struct OnlineMenuHooks {
       }
     }
     if (guest_text && StartsLikeScripts(guest_text)) {
-      const auto patch = ssf2t::PatchLobbyScripts(guest_text);
+      const auto patch = ssf2t::PatchLobbyScripts(guest_text, std::string_view(G::kName) == "tu023");
       std::string scripts = patch ? patch->xml : std::string(guest_text);
       const bool ultra = ssf2t::character::UltraFightersEnabled();
       const bool moves = ultra && ssf2t::character::PatchCharacterMovesScripts(scripts);

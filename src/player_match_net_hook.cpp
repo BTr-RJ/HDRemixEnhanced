@@ -387,29 +387,53 @@ struct NetHooks {
     if (ctx.r3.s32 >= 2) LogChange("remote player visible", 1);
   }
 
-  static void FollowLobbyOrder(uint8_t* base) {
+  static bool FollowLobbyOrder(uint8_t* base, bool check_start = false) {
     if constexpr (std::string_view(G::kName) == "tu023") {
       const uint8_t* table = base + G::kOrderedLobby;
-      if (!LoadBE32(table, 0) || LoadBE32(table, 16) != 2) return;
+      if (!LoadBE32(table, 0) || LoadBE32(table, 16) != 2) return true;
       const uint32_t ptr = LoadBE32(table, 4);
-      if (ptr < 0x10000 || ptr > 0xFFFFFFD0 || ptr % 4) return;
+      if (ptr < 0x10000 || ptr > 0xFFFFFFD0 || ptr % 4) return true;
       const auto* entries = ssf2t::GuestHost(base, ptr);
       uint64_t ids[2]{};
       for (unsigned i = 0; i < 2; ++i) {
         const auto* entry = entries + i * 16;
         const auto player = LoadBE32(entry, 4);
-        if (!entry[0] || player < 0x10000 || player > 0xFFFFFFB0 || player % 4) return;
+        if (!entry[0] || player < 0x10000 || player > 0xFFFFFFB0 || player % 4) return true;
         const auto* record = ssf2t::GuestHost(base, player);
-        if (record[0] >= ssf2t::online::PlayerMatchSlots::kMaximum) return;
+        if (record[0] >= ssf2t::online::PlayerMatchSlots::kMaximum) return true;
         ids[i] = ssf2t::LoadBE64(record, 8);
       }
-      std::lock_guard<std::mutex> lock(g_shim_mutex);
-      ExtraRoutes().ReportPair(ids[0], ids[1]);
+      {
+        std::lock_guard<std::mutex> lock(g_shim_mutex);
+        ExtraRoutes().ReportPair(ids[0], ids[1]);
+      }
+      if (check_start && ids[0] && ids[1] && ids[0] != ids[1]) {
+        auto& service = ssf2t::Online();
+        if (!service.WaitingInPlayerMatch() && !service.PlayingPlayerMatchSeats()) return true;
+        const auto local = ssf2t::VirtualXuid(service.Profile().friend_code);
+        const auto peer = service.Peer();
+        // WaitingInPlayerMatch also covers a promoted viewer while EOS
+        // verifies the new link. Never enter spectator playback as a fighter.
+        // Non-combatants use the existing confirmed-stream transition
+        // (slot 67). They must not launch an empty native duel first: its
+        // teardown can consume the result without updating the lobby.
+        if (local != ids[0] && local != ids[1]) return false;
+        const bool first = local == ids[0];
+        return peer && peer->host == first && !peer->peer_player.empty() &&
+               ssf2t::VirtualXuid(peer->peer_player) == ids[first ? 1 : 0] &&
+               service.netplay_info().first >= ssf2t::online::NetplayLink::kConnected;
+      }
     }
+    return true;
   }
 
   static void GetIsReady(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const int32_t slot = ctx.r3.s32;
+    if (slot == 69 && std::string_view(G::kName) == "tu023") {
+      ctx.r3.u64 = !LiveNow() || FollowLobbyOrder(base, true);
+      if (!ctx.r3.u64) LogChange("GameLobby waiting for rotated pair", 1);
+      return;
+    }
     if ((slot == 67 || slot == 68) && std::string_view(G::kName) == "tu023") {
       if (slot == 67 && LiveNow()) FollowLobbyOrder(base);
       ctx.r3.u64 = ssf2t::PollSpectatorEntry(ctx, base, slot == 67);
