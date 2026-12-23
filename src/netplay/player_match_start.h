@@ -25,7 +25,9 @@ class PlayerMatchStart {
   static std::optional<Settings> Read(std::string_view record) {
     const bool legacy = record.starts_with("PM05") && record.size() == Size();
     const bool rotated = record.starts_with("PM06") && record.size() == Size() + std::size(kRetained);
-    if ((!legacy && !rotated) ||
+    const bool scored = record.starts_with("PM07") &&
+                        record.size() == Size() + std::size(kRetained) + std::size(kCounters);
+    if ((!legacy && !rotated && !scored) ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
@@ -50,10 +52,13 @@ class PlayerMatchStart {
     }
     record.push_back(char(state.back()));
     // A fresh selection stays byte-compatible with PM05.
-    if (std::any_of(std::begin(kRetained), std::end(kRetained),
+    const bool scored = std::any_of(std::begin(kCounters), std::end(kCounters),
+                                    [&](size_t i) { return state[i] != 0; });
+    if (scored || std::any_of(std::begin(kRetained), std::end(kRetained),
                     [&](size_t i) { return state[i] != 0; })) {
-      record[3] = '6';
+      record[3] = scored ? '7' : '6';
       for (auto i : kRetained) record.push_back(char(state[i]));
+      if (scored) for (auto i : kCounters) record.push_back(char(state[i]));
     }
     return record;
   }
@@ -82,6 +87,7 @@ class PlayerMatchStart {
     StoreBE32(local.data(), kFade + 8, local[kFade + 3] ? kSelectionFade : 0);
     StoreBE32(local.data(), kSnapshotBytes - 4, uint8_t(record[pos++]));
     for (auto i : kRetained) local[i] = pos < record.size() ? uint8_t(record[pos++]) : 0;
+    for (auto i : kCounters) local[i] = pos < record.size() ? uint8_t(record[pos++]) : 0;
     return Valid(local);
   }
 
@@ -110,6 +116,13 @@ class PlayerMatchStart {
   static constexpr size_t kRetained[] = {
       0x3d9, 0xaa2, 0xea2, 0x10407, 0x10414, 0x10415, 0x34fb4, 0x34fb5, 0x391b4, 0x391b5,
       0x3db, 0x3904e, 0x3904f, 0x392ae, 0x392af, 0x3966e, 0x3966f};
+
+  // After a win TU023 can retain four big-endian counters per side at
+  // Character Select. A new spectator has no previous Results state.
+  // These are fixed scalar offsets in the private frame-zero copy only.
+  static constexpr size_t kCounters[] = {
+      0xa90, 0xa91, 0xa92, 0xa93, 0xaa4, 0xaa5, 0xaa6, 0xaa7,
+      0xe90, 0xe91, 0xe92, 0xe93, 0xea4, 0xea5, 0xea6, 0xea7};
 
   // Each ordinal resolves only to a resource valid for that slot in TU023.
   // Reject unknown layouts instead of accepting an address from a peer.
@@ -143,7 +156,7 @@ class PlayerMatchStart {
   }
 
   static bool Valid(std::span<const uint8_t> state) {
-    static_assert(Size() + std::size(kRetained) <= kLimit);
+    static_assert(Size() + std::size(kRetained) + std::size(kCounters) <= kLimit);
     for (auto i : {0xaa2, 0xea2, 0x10414, 0x10415, 0x34fb4, 0x34fb5})
       if (state[i] > 16) return false;
     return !state[0x666] && state[0x399e0] <= 1 && state[kFade + 3] <= 1 &&
