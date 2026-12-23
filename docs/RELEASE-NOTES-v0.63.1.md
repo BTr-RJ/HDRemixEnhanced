@@ -1,0 +1,15 @@
+# HD Remix Enhanced v0.63.1
+
+## Online invitations
+
+You can now receive invitations while hosting or visiting a lobby. Accepting an invitation closes an empty room before joining the new one. If other people are in the room, review the confirmation carefully. Closing a hosted room disconnects its participants. During play or spectating, invitations wait for a safe point and can expire.
+
+## Connections and diagnostics
+
+Keep the network route set to Automatic. Casual lobbies check for a reply before starting negotiation. Updated clients can retry over Relay if an automatic route does not return traffic. A missing ping means the client has no usable measurement yet. The game reports a rejected online build separately from a title update mismatch, timeout or disconnection.
+
+This patch keeps TU023, online build 4 and protocol 1. A matching 0.63 core uses the same identifiers. Update both clients for the new connection checks and invitation handling. An outdated locally compiled core can have a different compatibility identifier from the version shown in Marquee. The Windows build now refreshes changed inputs even when their original timestamps are older than cached objects.
+
+[Installation](https://github.com/BTr-RJ/HDRemixEnhanced/blob/v0.63.1/docs/INSTALLATION.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/tag/v0.63.1) · [English and Portuguese announcement](https://github.com/BTr-RJ/HDRemixEnhanced/blob/v0.63.1/docs/ANNOUNCEMENT-v0.63.1.md)
+
+netplay-protocol: 1

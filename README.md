@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.63 beta.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.63.1 beta.** This patch improves lobby invitations and connection diagnostics.  Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
@@ -21,7 +21,9 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.63 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.63.0).
+**v0.63.1 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.63.1).
+
+See the [0.63.1 patch notes](docs/RELEASE-NOTES-v0.63.1.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.63.1.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
 
 The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
 
