@@ -64,7 +64,18 @@ struct Room {
 """ + extract(room, "        if (kind == 'P') {\n          if (pair_", "\n        }\n      } else if (kind == 'F'").split("\n      } else if (kind == 'F'")[0] + r"""
   }
 };
+struct Viewer {
+  unsigned awaiting_until = 0;
+""" + extract((src.parent / "src/netplay_hook.cpp").read_text(encoding="utf-8"), "  bool LateEntry(") + r"""
+};
 int main() {
+  Viewer viewer;
+  assert(viewer.LateEntry(false));  // Mid-fight join, native lobby owns result.
+  viewer.awaiting_until=15000;
+  assert(!viewer.LateEntry(false)); // Menu got the block after native start.
+  assert(!viewer.LateEntry(true));  // Fight step got the block first.
+  viewer.awaiting_until=0;
+  assert(viewer.LateEntry(false));  // New visit after cleanup.
   const char *a="A", *b="B", *c="C";
   Room owner{a,a,true}, win{b,a,false}, linuxPC{c,a,false};
   Room::NativePair ab{a,b}, cb{c,b}, ca{c,a};
@@ -124,4 +135,4 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run([os.getenv("CXX", "clang++"), "-std=c++20", "-x", "c++", "-", "-o", exe],
                    input=test.encode(), check=True)
     subprocess.run([exe], check=True, timeout=10)
-print("PASS AB -> CB -> CA: delayed membership, lost report, stale approval and repeated order")
+print("PASS AB -> CB -> CA: delayed membership, lost report, stale approval repeated order and both spectator entry paths")

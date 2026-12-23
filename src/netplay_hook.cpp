@@ -2044,6 +2044,13 @@ struct PlayerMatchViewer {
     replay->Poll(*mailbox, blocks);
   }
 
+  // The native NetSync hook may already have started the duel when the
+  // menu polls the first confirmed block before FightStep does. Both
+  // callbacks then belong to the same start, even if the menu wins.
+  bool LateEntry(bool from_fight) const {
+    return !from_fight && !awaiting_until;
+  }
+
   void Enter(PPCContext& ctx, uint8_t* base, bool already_in_game = false) {
     const uint64_t now = NetplayNowMs();
     Poll(now);
@@ -2053,7 +2060,9 @@ struct PlayerMatchViewer {
     if (!settings) return;
     lobby_seed = settings->lobby_seed;
     return_to_lobby = false;
-    joined_in_progress = !already_in_game;
+    joined_in_progress = LateEntry(already_in_game);
+    if (!already_in_game && !joined_in_progress)
+      REXLOG_INFO("spectator menu received confirmed start after native NetSync");
     playing = target;
     ssf2t::SetSocialSpectating(true);
     progress = now;
@@ -2103,6 +2112,7 @@ struct PlayerMatchViewer {
     ssf2t::StoreBE32(base, G::kOnlineStage, previous_stage);
     ssf2t::UnlockOnlineSecrets();
     sim.reset();
+    awaiting_until = 0;
     ready = ended = joined_in_progress = false;
     return_to_lobby = true;
     if (target == playing) target.reset();
