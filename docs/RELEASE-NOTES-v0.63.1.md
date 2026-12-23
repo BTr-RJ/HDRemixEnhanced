@@ -6,6 +6,10 @@ You can now receive invitations while hosting or visiting a lobby. Accepting an 
 
 ## Connections and diagnostics
 
+In a three-person Casual lobby, the two remaining players now keep exchanging lobby traffic when a fighter leaves. Both clients confirm the new seats before the next connection takes over.
+
+One earlier Relay session showed a different win count on a late spectator's screen. The lobby displayed that spectator as a fighter in the next match, but their client still logged spectator playback. We are investigating that transition separately.
+
 Keep the network route set to Automatic. Casual lobbies check for a reply before starting negotiation. Updated clients can retry over Relay if an automatic route does not return traffic. A missing ping means the client has no usable measurement yet. The game reports a rejected online build separately from a title update mismatch, timeout or disconnection.
 
 This patch keeps TU023, online build 4 and protocol 1. A matching 0.63 core uses the same identifiers. Update both clients for the new connection checks and invitation handling. An outdated locally compiled core can have a different compatibility identifier from the version shown in Marquee. The Windows build now refreshes changed inputs even when their original timestamps are older than cached objects.
