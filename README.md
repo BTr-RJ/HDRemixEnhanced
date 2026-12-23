@@ -1,6 +1,8 @@
 # HD Remix Enhanced for Android
 
-**0.63 beta.** See [Custom Soundtrack](docs/SOUNDTRACK.md) for the pack format and installation instructions. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.63 beta.** [Custom Soundtrack guide in English](docs/SOUNDTRACK.md) · [Tutorial em português brasileiro](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
+
+Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 This branch contains the Android ARM64 source and packaging tools for HD Remix Enhanced by BTr-RJ.
 Read the [project README](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/README.md),
