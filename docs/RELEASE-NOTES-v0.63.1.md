@@ -12,6 +12,8 @@ After a Casual match, a player moving from spectator to fighter now waits for th
 
 Keep the network route set to Automatic. Casual lobbies check for a reply before starting negotiation. Updated clients can retry over Relay if an automatic route does not return traffic. A missing ping means the client has no usable measurement yet. The game reports a rejected online build separately from a title update mismatch, timeout or disconnection.
 
+A spectator joining after a win now receives the previous result counters needed to reconstruct the next match. The updated spectator reader accepts older PM05 and PM06 records. A new PM07 record carries nonzero counters. Older spectators cannot read this record, so update the whole room before rotating fighters.
+
 This patch keeps TU023, online build 4 and protocol 1. A matching 0.63 core uses the same identifiers. Update both clients for the new connection checks and invitation handling. An outdated locally compiled core can have a different compatibility identifier from the version shown in Marquee. The Windows build now refreshes changed inputs even when their original timestamps are older than cached objects.
 
 [Installation](https://github.com/BTr-RJ/HDRemixEnhanced/blob/v0.63.1/docs/INSTALLATION.md) · [Corresponding sources](https://github.com/BTr-RJ/HDRemixEnhanced-Sources/releases/tag/v0.63.1) · [English and Portuguese announcement](https://github.com/BTr-RJ/HDRemixEnhanced/blob/v0.63.1/docs/ANNOUNCEMENT-v0.63.1.md)
