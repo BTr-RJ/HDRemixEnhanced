@@ -20,6 +20,7 @@ void SetSocialLobbyVisible(bool visible);
 void SetTournamentMenuActive(bool active);
 bool TakeTournamentMenuAction(int action);
 void SetSocialMatchPlaying(bool playing);
+void SetSocialSpectating(bool playing);
 #if defined(__ANDROID__)
 void DeliverAndroidUiTouchEvents(ImGuiIO& io);
 #endif

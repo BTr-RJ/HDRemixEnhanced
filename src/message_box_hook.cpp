@@ -1,4 +1,5 @@
 #include "message_box.h"
+#include "player_match_invite.h"
 
 #include <chrono>
 #include <future>
@@ -45,7 +46,16 @@ void ShowMessageBox(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
   REXLOG_INFO("message box shown title=\"{}\" buttons={} focused={} caller={:08X}", request.title, count,
               request.focused, uint32_t(ctx.lr));
 
-  auto run = [request = std::move(request), result_ptr, base]() mutable -> rex::X_RESULT {
+  // Only the verified invite call site can consume the one-shot consent.
+  // Preserve XAM asynchronous completion and all unrelated confirmations.
+  const bool confirmed = uint32_t(ctx.lr) == G::kInviteReturn && count == 2 && request.focused == 1 &&
+                         ssf2t::ConsumeInviteConsent();
+  auto run = [request = std::move(request), result_ptr, base, confirmed]() mutable -> rex::X_RESULT {
+    if (confirmed) {
+      REXLOG_INFO("invite transition consent already confirmed");
+      ssf2t::StoreBE32(const_cast<uint8_t*>(ssf2t::GuestHost(base, result_ptr)), 0, 0);
+      return 0;
+    }
     auto promise = std::make_shared<std::promise<ssf2t::MessageBoxResult>>();
     std::future<ssf2t::MessageBoxResult> answer = promise->get_future();
     g_open(std::move(request), [promise](ssf2t::MessageBoxResult result) { promise->set_value(result); });

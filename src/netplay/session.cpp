@@ -247,6 +247,8 @@ void Session::HandleHello(const Packet&, const Hello& hello, const Endpoint& fro
     ++packets_dropped_;
     return;
   }
+  if (config_.compatibility_log)
+    config_.compatibility_log(true, hello.guest, hello.build, kNetplayBuild);
   HelloAck ack;
   ack.nonce = hello.nonce;
   ack.input_delay = static_cast<uint8_t>(std::min(config_.input_delay, kMaxInputDelay));
@@ -418,6 +420,8 @@ void Session::SendHelloIfDue(uint64_t now_ms) {
   Hello hello;
   hello.guest = config_.guest;
   hello.nonce = config_.nonce;
+  if (config_.compatibility_log && now_ms == started_ms_)
+    config_.compatibility_log(false, hello.guest, hello.build, kNetplayBuild);
   SendTo(peer_, hello, 0);
 }
 

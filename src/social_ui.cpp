@@ -58,6 +58,8 @@ std::unique_ptr<rex::ui::WindowInputListener> g_key;
 rex::ui::Window* g_key_window = nullptr;
 std::atomic<bool> g_lobby_visible = false;
 std::atomic<bool> g_match_playing = false;
+std::atomic<bool> g_spectating = false;
+bool UnsafeToSwitch() { return g_match_playing.load() || g_spectating.load(); }
 bool g_ptt_held = false;  // UI thread only.
 bool g_casual_ptt_held = false;
 #if defined(__ANDROID__)
@@ -315,7 +317,77 @@ bool CloseControl() {
 }
 
 // A request whose answer is a room: the game joins it as it joins an accepted invitation.
+struct RoomSwitch {
+  online::PlayerMatchAd ad;
+  InputSource source;
+  bool overlay;
+  double expires;
+  bool confirmed = false;
+};
+std::optional<RoomSwitch> g_switch;
+double g_invite_error_until = 0;
+
+void CancelSwitch(bool error) {
+  if (g_switch && g_switch->overlay) g_client->CancelOverlay(g_switch->ad.session);
+  g_switch.reset();
+  if (error) g_invite_error_until = ImGui::GetTime() + 5;
+}
+
+class ConfirmSwitch final : public ModalDialog {
+ public:
+  explicit ConfirmSwitch(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {}
+  ~ConfirmSwitch() override {
+    if (!deferred_ && g_switch && !g_switch->confirmed) CancelSwitch(false);
+  }
+
+ protected:
+  void DrawContent(ImGuiIO& io) override {
+    if (!g_switch || UnsafeToSwitch()) {
+      deferred_ = true;
+      RequestClose();
+      return;
+    }
+    if (BeginOnlinePanel("##switch_room", Tr("Online Match invite"), io, &focused_, 32.0f, PanelPlacement::kPrompt)) {
+      ImGui::TextWrapped("%s", Tr("Leave this lobby? If you host it, the other players will be disconnected."));
+      if (ImGui::Button(Tr("Leave and join"))) {
+        g_switch->confirmed = true;
+        RequestClose();
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(Tr("Cancel"))) RequestClose();
+    }
+    EndOnlinePanel();
+  }
+
+ private:
+  bool focused_ = false, deferred_ = false;
+};
+
+// Both accept paths use the same gate. Only the bridge can confirm completion
+// of DestroyLobby/LeaveLobby. Never block the simulation waiting on EOS.
+void PumpRoomSwitch() {
+  using Result = online::OnlineService::SwitchResult;
+  if (UnsafeToSwitch() || !g_switch) return;
+  auto& next = *g_switch;
+  const auto result = Online().PrepareRoomSwitch(next.confirmed);
+  if (result == Result::kWaiting) return;
+  if (result == Result::kUnavailable) return CancelSwitch(true);
+  if (result == Result::kConfirm) {
+    g_post([] {
+      if (g_switch && !UnsafeToSwitch() && !ModalDialog::AnyOpen() && !online::DesktopEosInputCaptured())
+        new ConfirmSwitch(g_drawer);
+    });
+    return;
+  }
+  const auto generation = Online().AcceptedInviteGeneration();
+  Online().AddKnownRoom(next.ad);
+  if (generation == Online().AcceptedInviteGeneration()) return CancelSwitch(true);
+  DeliverAcceptedInvite(next.ad, next.source, true);
+  g_switch.reset();
+}
+
 void RequestRoom(const char* op, const std::string& id, InputSource source) {
+  if (g_switch || !g_joins.empty() || UnsafeToSwitch()) return;
   const int seq = g_client->Send(op, id);
   if (seq) g_joins.push_back({seq, source});
   else Say(Describe("error"));
@@ -364,7 +436,8 @@ class InvitePrompt final : public ModalDialog {
 
  protected:
   void DrawContent(ImGuiIO& io) override {
-    if (g_match_playing.load() || !g_client->HasInvite(invite_.id)) {
+    if (UnsafeToSwitch() || !g_client->HasInvite(invite_.id)) {
+      if (UnsafeToSwitch()) g_prompted.erase(invite_.id);
       RequestClose();
       return;
     }
@@ -655,7 +728,8 @@ class FriendsList final : public ModalDialog {
               RequestRoom("join.friend", f.id, ActivationSource());
               RequestClose();
             }
-          } else if (f.state == online::SocialState::kMenu || f.state == online::SocialState::kOnline) {
+          }
+          if (f.state != online::SocialState::kOffline && (in_lobby_ || !f.joinable)) {
             ImGui::SameLine();
             if (ImGui::SmallButton(Tr("Invite"))) SendSimple("invite.send", f.id);
           }
@@ -830,7 +904,9 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 #endif
     if (!can_transmit || !g_casual_room || !g_casual_room->VoiceReady()) g_casual_ptt_held = false;
     if (g_casual_room) g_casual_room->TickVoice(g_casual_ptt_held || touch_in_room, can_transmit);
-    if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
+    if (!UnsafeToSwitch() && !ModalDialog::AnyOpen() && ImGui::GetTime() < g_invite_error_until)
+      DrawOnlineNotice(Tr("Invitation expired or lobby unavailable."), false);
+    else if (CanOpenChat() && !ModalDialog::AnyOpen() && g_client->Chat().Unread())
       DrawOnlineNotice(Tr("New lobby message - F7"), false);
     const auto& voice = g_client->Voice();
     if (g_client->VoicePreferences().enabled && voice.status == "ready") {
@@ -882,28 +958,33 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
         continue;
       }
       if (reply->ad) {
-        Online().AddKnownRoom(*reply->ad);
-        DeliverAcceptedInvite(*reply->ad, it->source);
+        g_switch = RoomSwitch{*reply->ad, it->source, false, now + 600};
       } else {
+        if (reply->code != "ok") g_invite_error_until = now + 5;
         Say(Describe(reply->code));
       }
       it = g_joins.erase(it);
     }
     PumpTournamentUi();
     if (g_tournament_dialog && !g_deferred_tournament_join) g_deferred_tournament_join = g_client->TakeOverlayJoin();
-    if (ModalDialog::AnyOpen() || online::DesktopEosInputCaptured()) return;
-    auto offered = std::exchange(g_deferred_tournament_join, {});
-    if (!offered) offered = g_client->TakeOverlayJoin();
-    if (auto accepted = std::move(offered)) {
-      Online().AddKnownRoom(*accepted);
-      DeliverAcceptedInvite(*accepted, InputSource::kMouse);
-      return;
+    if (g_client->OverlayExpired()) {
+      g_deferred_tournament_join.reset();
+      if (g_switch && g_switch->overlay) g_switch.reset();
+      g_invite_error_until = now + 5;
     }
-    if (g_match_playing.load() || online::DesktopEosOverlayAvailable()) return;
+    if (g_switch && now >= g_switch->expires) CancelSwitch(true);
+    if (UnsafeToSwitch() || ModalDialog::AnyOpen() || online::DesktopEosInputCaptured() || !g_joins.empty()) return;
+    if (!g_switch) {
+      auto offered = std::exchange(g_deferred_tournament_join, {});
+      if (!offered) offered = g_client->TakeOverlayJoin();
+      if (offered) g_switch = RoomSwitch{*offered, InputSource::kMouse, true, now + 600};
+    }
+    if (g_switch) return PumpRoomSwitch();
+    std::erase_if(g_prompted, [](const auto& id) { return !g_client->HasInvite(id); });
     for (const online::SocialInvite& invite : g_client->Snapshot().invites) {
       if (g_prompted.count(invite.id)) continue;
       g_post([invite]() {
-        if (g_match_playing.load() || ModalDialog::AnyOpen() || online::DesktopEosInputCaptured() ||
+        if (UnsafeToSwitch() || ModalDialog::AnyOpen() || online::DesktopEosInputCaptured() ||
             !g_client->HasInvite(invite.id) || !g_prompted.insert(invite.id).second) return;
         new InvitePrompt(g_drawer, invite);
       });
@@ -1044,6 +1125,8 @@ bool TakeTournamentMenuAction(int action) {
   const int next = action == tournament::kOpenFightSettings ? tournament::kCreateFight : 0;
   return g_tournament_action.compare_exchange_strong(action, next);
 }
+
+void SetSocialSpectating(bool playing) { g_spectating.store(playing); }
 
 void SetSocialMatchPlaying(bool playing) {
   if (playing) g_lobby_visible.store(false);

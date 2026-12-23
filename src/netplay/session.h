@@ -73,6 +73,8 @@ struct SessionConfig {
   uint64_t disconnect_timeout_ms = 5000;
   Frame start_frame = 0;  // host: the rollback core's first frame number, once both sides are fight-ready
   bool verify_frame_zero = false;  // BeginFight only after both peers offered the same frame-0 state
+  // Local diagnostics only. Never affects the wire or the accept decision.
+  void (*compatibility_log)(bool received, GuestId guest, uint16_t build, uint16_t local) = nullptr;
   bool external_rollback = false;  // keep the lobby and frame-zero exchange while GGPO runs the fight
 };
 

@@ -502,6 +502,9 @@ void OnlineService::OnServerEvent(const ServerMessage& message, double now) {
       }
       break;
     case Kind::kMatchCreated:
+      for (const auto& [seq, request] : pending_) {
+        if (request.purpose == Purpose::kLeave || request.purpose == Purpose::kPlayerMatchCancel) return;
+      }
       if (message.match) OnMatchStarted(*message.match);
       break;
     case Kind::kMatchPeer:
@@ -729,6 +732,42 @@ std::optional<PlayerMatchAd> OnlineService::AcceptInvite(const std::string& id) 
   invites_.erase(found);
   Log("player_match invite accepted session=" + accepted_invite_->session);
   return accepted_invite_;
+}
+
+// A switch has to wait for the bridge's reply, not just for the local
+// assignment to disappear. Keep the destination outside search results until then.
+OnlineService::SwitchResult OnlineService::PrepareRoomSwitch(bool confirmed) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!Connected()) return SwitchResult::kUnavailable;
+  if (joining_ || link_ == NetplayLink::kFighting) return SwitchResult::kWaiting;
+  if ((match_ || in_waiting_room_) && !confirmed) return SwitchResult::kConfirm;
+  for (const auto& [seq, request] : pending_) {
+    if (request.purpose == Purpose::kLeave || request.purpose == Purpose::kPlayerMatchCancel)
+      return SwitchResult::kWaiting;
+  }
+  StopPlayerMatchSearch();
+  if (!hosting_ && !in_waiting_room_ && !match_) return SwitchResult::kReady;
+  std::erase_if(pending_, [](const auto& item) {
+    const auto purpose = item.second.purpose;
+    return purpose == Purpose::kPlayerMatchHost || purpose == Purpose::kPlayerMatchJoin ||
+           purpose == Purpose::kResume || purpose == Purpose::kReady || purpose == Purpose::kEndpoint;
+  });
+  if (match_) {
+    FlushFightReports();
+    const auto id = match_->match;
+    Send(Purpose::kLeave, [&id](int seq) { return EncodeMatchLeave(seq, id); });
+    ClearMatch();
+  } else {
+    Send(Purpose::kPlayerMatchCancel, [](int seq) { return EncodePlayerMatchCancel(seq); });
+  }
+  hosting_.reset();
+  hosting_session_.clear();
+  hosting_qos_.clear();
+  in_waiting_room_ = false;
+  link_ = NetplayLink::kNone;
+  rtt_ms_.reset();
+  Log("invite transition waiting for previous lobby");
+  return SwitchResult::kWaiting;
 }
 
 void OnlineService::AddKnownRoom(const PlayerMatchAd& ad) {

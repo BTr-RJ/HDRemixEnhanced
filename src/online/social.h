@@ -137,7 +137,8 @@ inline std::vector<InviteChoice> InviteChoices(const SocialSnapshot& snapshot) {
   std::vector<InviteChoice> rows;
   for (const SocialFriend& f : snapshot.friends) {
     InviteChoice row{f.id, f.name, FriendStatusLine(f), false};
-    row.selectable = f.state == SocialState::kMenu || f.state == SocialState::kOnline;
+    // A lobby, fight or spectator session can defer a pending invitation.
+    row.selectable = f.state != SocialState::kOffline;
     rows.push_back(std::move(row));
   }
   // Friends who can be invited first, then by name.

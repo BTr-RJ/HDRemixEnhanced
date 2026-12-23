@@ -254,6 +254,13 @@ Not enough disk space	Espace disque insuffisant
 Free up space next to the game files and try again.	Libérez de l'espace à côté des fichiers du jeu et réessayez.
 Could not write the game files	Impossible d'écrire les fichiers du jeu
 Check that the game folder is writable and not in use.	Vérifiez que le dossier du jeu est accessible en écriture et non utilisé.
+Incompatible online builds. Update both games.	Versions en ligne incompatibles. Mettez les deux jeux à jour.
+The game title updates do not match.	Les mises à jour du jeu diffèrent.
+The lobby is no longer available.	Le salon n’est plus disponible.
+The opponent disconnected.	Votre adversaire s’est déconnecté.
+Invitation expired or lobby unavailable.	Invitation expirée ou salon indisponible.
+Leave this lobby? If you host it, the other players will be disconnected.	Quitter le salon ? Si vous l’hébergez, les autres joueurs seront déconnectés.
+Leave and join	Quitter et rejoindre
 Different version of the game	Autre version du jeu
 This port requires the supported Super Street Fighter II Turbo HD Remix Xbox Live Arcade release, game version 0.0.1.3.	Ce portage nécessite la version Xbox Live Arcade prise en charge de Super Street Fighter II Turbo HD Remix, version du jeu 0.0.1.3.
 Game files missing	Fichiers du jeu manquants

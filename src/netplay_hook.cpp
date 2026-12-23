@@ -53,6 +53,7 @@
 #include "online/fight_telemetry.h"
 #include "online/eos_menu_link.h"
 #include "online_runtime.h"
+#include "social_ui.h"
 #include "online_setting.h"
 #include "player_match_guest.h"
 #include "player_match_net.h"
@@ -1327,6 +1328,10 @@ class FightRuntime {
     ssf2t::netplay::SessionConfig config;
     config.role = plan.host ? ssf2t::netplay::Role::kHost : ssf2t::netplay::Role::kJoin;
     config.guest = G::kGuest;
+    config.compatibility_log = [](bool received, np::GuestId guest, uint16_t build, uint16_t local) {
+      REXLOG_INFO("netplay compat {} guest={} build={} local={} protocol={} core={}",
+                  received ? "rx" : "tx", unsigned(guest), build, local, unsigned(np::kProtocolVersion), SSF2T_PORT_VERSION);
+    };
     config.peer = plan.peer;
     config.session_id = ssf2t::netplay::MatchSessionId(plan.generation, now_ms);
     config.nonce = uint32_t(now_ms) ^ 0x9E3779B9u;
@@ -1438,10 +1443,20 @@ class FightRuntime {
     if (online_driven_ && agreement_started_ms_ && now_ms - agreement_started_ms_ >= kFightAgreementTimeoutMs)
       return AbortOnlineFight(ctx, base, now_ms, "fight_start_timeout", "The opponent did not finish connecting.");
     const np::SessionState state = session_->state();
-    if (online_driven_ && state == np::SessionState::kRejected &&
-        session_->reject_reason() == np::RejectReason::kBuildMismatch) {
-      return AbortOnlineFight(ctx, base, now_ms, "build_mismatch", "Different version of the game");
+    if (online_driven_ && state == np::SessionState::kRejected) {
+      switch (session_->reject_reason()) {
+        case np::RejectReason::kBuildMismatch:
+          return AbortOnlineFight(ctx, base, now_ms, "build_mismatch", "Incompatible online builds. Update both games.");
+        case np::RejectReason::kGuestMismatch:
+          return AbortOnlineFight(ctx, base, now_ms, "guest_mismatch", "The game title updates do not match.");
+        default:
+          return AbortOnlineFight(ctx, base, now_ms, "busy", "The lobby is no longer available.");
+      }
     }
+    if (online_driven_ && state == np::SessionState::kTimedOut)
+      return AbortOnlineFight(ctx, base, now_ms, "timeout", "The opponent did not finish connecting.");
+    if (online_driven_ && state == np::SessionState::kClosed)
+      return AbortOnlineFight(ctx, base, now_ms, "peer_left", "The opponent disconnected.");
     if (!session_->ReadyToBeginFight()) {
       return state == np::SessionState::kWaiting || state == np::SessionState::kConnecting ||
              state == np::SessionState::kConnected;
@@ -2040,6 +2055,7 @@ struct PlayerMatchViewer {
     return_to_lobby = false;
     joined_in_progress = !already_in_game;
     playing = target;
+    ssf2t::SetSocialSpectating(true);
     progress = now;
     previous_mode = base[G::kGameMode];
     previous_rotation = base[G::kLobbyStageIndex];
@@ -2091,6 +2107,7 @@ struct PlayerMatchViewer {
     return_to_lobby = true;
     if (target == playing) target.reset();
     playing.reset();
+    ssf2t::SetSocialSpectating(false);
     replay.reset();
     pending.reset();
     g_spectator_owns_tail = false;

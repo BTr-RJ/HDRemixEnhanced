@@ -553,6 +553,8 @@ std::string NormalizeFriendCode(std::string_view text) {
 }
 
 std::string DescribeServiceError(const std::string& code) {
+  if (code == "peer_timeout") return Tr("The opponent did not finish connecting.");
+  if (code == "no_player_match") return Tr("The lobby is no longer available.");
   if (code == "version_mismatch") return Tr("Game versions do not match.");
   if (code == "not_found") return Tr("No player has that friend code.");
   if (code == "not_friends") return Tr("That player is not your friend.");

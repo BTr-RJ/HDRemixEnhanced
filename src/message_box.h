@@ -20,10 +20,12 @@ inline constexpr uint32_t kMaxMessageBoxTextUnits = 1024;
 inline constexpr uint32_t kMessageBoxCancelled = 1223;  // ERROR_CANCELLED
 
 struct Base013MessageBox {
+  static constexpr uint32_t kInviteReturn = 0x823EC6F8;
   static constexpr uint32_t kShowMessageBoxWrapper = 0x839C3D48;
 };
 
 struct TitleUpdate023MessageBox {
+  static constexpr uint32_t kInviteReturn = 0x823ECDE8;
   static constexpr uint32_t kShowMessageBoxWrapper = 0x839C44A8;
 };
 

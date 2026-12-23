@@ -223,6 +223,8 @@ class OnlineService {
   std::optional<PlayerMatchAd> AcceptInvite(const std::string& invite);
   // Grows with every accepted invite; 0 before the first.
   void AddKnownRoom(const PlayerMatchAd& ad);
+  enum class SwitchResult { kReady, kConfirm, kWaiting, kUnavailable };
+  SwitchResult PrepareRoomSwitch(bool confirmed);
   uint32_t AcceptedInviteGeneration() const;
   void DeclineInvite(const std::string& invite);
   std::vector<Invite> Invites() const;

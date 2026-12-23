@@ -52,6 +52,9 @@ class SocialClient {
       if (const auto snapshot = DecodeSocialSnapshot(*root)) {
         snapshot_ = *snapshot;
         seen_ = true;
+      } else if (social_wire::Text(root->Find("ev")) == "overlay.expired") {
+        overlay_join_.reset();
+        overlay_expired_ = true;
       } else if (social_wire::Text(root->Find("ev")) == "overlay.join") {
         if (const auto* ad = root->Find("ad"); ad && ad->IsObject()) overlay_join_ = DecodePlayerMatchAd(*ad);
       } else if (const auto* re = root->Find("re"); re && re->IsNumber() && re->AsInt64()) {
@@ -69,6 +72,9 @@ class SocialClient {
     std::lock_guard<std::mutex> lock(mutex_);
     return std::exchange(overlay_join_, std::nullopt);
   }
+
+  bool OverlayExpired() { return std::exchange(overlay_expired_, false); }
+  void CancelOverlay(const std::string& session) { mailbox_.Send("overlay-cancel", session, cancelled_); }
 
   LobbyChatHistory& Chat() { return chat_; }
   const std::string& ChatStatus() const { return chat_status_; }
@@ -178,6 +184,8 @@ class SocialClient {
   mutable std::mutex mutex_;
   SocialSnapshot snapshot_;
   std::optional<PlayerMatchAd> overlay_join_;
+  unsigned cancelled_ = 1;
+  bool overlay_expired_ = false;
   std::map<int, SocialReply> replies_;
   unsigned received_ = 1, sent_ = 1;
   unsigned chat_received_ = 1, chat_sent_ = 1;
