@@ -1347,6 +1347,8 @@ class EosBridge {
       if (const auto pair = casual_room_.TakeNativePair(mailbox, casual_now, rotation_waiting_ ? nullptr : remote_)) {
         const bool first = local_ == pair->first;
         const auto next = first ? pair->second : local_ == pair->second ? pair->first : nullptr;
+        log_ << "native_order=" << (!pair->first ? "retired" : first ? "first" : next ? "second" : "spectator")
+             << '\n' << std::flush;
         if (next != remote_ || (next && first != playing_first_)) {
           log_ << "native_player_match rotation role=" << (first ? "first" : next ? "second" : "spectator") << '\n' << std::flush;
           if (remote_) {
@@ -1368,7 +1370,8 @@ class EosBridge {
         }
       }
       if (rotation_waiting_) {
-        if (rotation_confirmed_ && route_ != EOS_NCT_NoConnection) {
+        const bool wrong_link = rotation_requires_relay_ && route_ == EOS_NCT_DirectConnection;
+        if (rotation_confirmed_ && !wrong_link && route_ != EOS_NCT_NoConnection) {
           log_ << "native_player_match rotation verified\n" << std::flush;
           rotation_waiting_ = false;
           if (!RestoreRotationPolicy() || !AnnounceMenuPeer(mailbox, bridge_port, true)) return false;
@@ -1379,19 +1382,26 @@ class EosBridge {
           if (casual_now >= rotation_probe_) {
             rotation_drain_ = false;
             if (!ConfigureRoute("relay")) return false;
-            rotation_relay_ = true;
+            rotation_relay_ = !rotation_requires_relay_;
+            room_relay_ = rotation_requires_relay_ && Env("SSF2T_EOS_ROUTE") != "relay";
             if (!ConnectPeer(true, {}, true)) return false;
           }
-        } else if (rotation_auto_ && !rotation_relay_ && casual_now >= rotation_fallback_) {
+        } else if ((rotation_auto_ || rotation_requires_relay_) && !rotation_retried_ &&
+                   casual_now >= rotation_fallback_) {
           // The SDK can report a direct connection to one side only. Drop just
           // this pair's socket and let EOS drain it before opening a relay.
           const auto peer = remote_;
           if (!ClosePeer()) return false;
           remote_ = peer;
-          rotation_waiting_ = rotation_drain_ = true;
+          rotation_waiting_ = rotation_drain_ = rotation_retried_ = true;
           rotation_confirmed_ = false;
           rotation_token_ = NowUs();
           rotation_probe_ = casual_now + 250ms;
+          if (rotation_requires_relay_) {
+            if (!ConfigureRoute("relay")) return false;
+            room_relay_ = Env("SSF2T_EOS_ROUTE") != "relay";
+            casual_room_.DrainRoomLink(peer, rotation_probe_);
+          }
           SetMenuSocket(GuestSessionId(lobby_id_), true);
           log_ << "native_player_match rotation retry relay\n" << std::flush;
         } else if (casual_now >= rotation_probe_) {
@@ -2776,12 +2786,22 @@ class EosBridge {
     if (rotation && open_) {
       // The native room expires participants long before EOS gives up on NAT traversal.
       // Keep forwarding its VDP traffic through the owner until the new route is ready.
+      const auto requested = Env("SSF2T_EOS_ROUTE");
+      const auto partner = ReadPeerAttribute("menu_route");
+      if ((requested == "relay" && partner == "direct") || (requested == "direct" && partner == "relay"))
+        return false;
+      rotation_requires_relay_ = requested == "relay" || partner == "relay";
+      rotation_retried_ = false;
+      if (rotation_requires_relay_) {
+        if (!ConfigureRoute("relay")) return false;
+        room_relay_ = requested != "relay";
+      }
       if (!ConnectPeer(true, match + "-listening", true)) return false;
       rotation_waiting_ = true;
       rotation_confirmed_ = false;
       rotation_token_ = NowUs();
       const auto policy = Env("SSF2T_EOS_ROUTE");
-      rotation_auto_ = policy.empty() || policy == "auto";
+      rotation_auto_ = (policy.empty() || policy == "auto") && partner != "direct";
       const auto now = std::chrono::steady_clock::now();
       rotation_fallback_ = now + 4s;
       rotation_until_ = now + 30s;
@@ -3241,6 +3261,8 @@ class EosBridge {
       const bool probe = std::strncmp(socket.SocketName, kProbeSocket, sizeof(socket.SocketName)) == 0;
       const bool match = remote_ && Matches(from, &socket);
       if (match && data[1] == 3 && route_ != EOS_NCT_NoConnection && casual_room_.Native()) {
+        // Do not let the other end commit to a socket we must reopen.
+        if (rotation_waiting_ && rotation_requires_relay_ && route_ != EOS_NCT_RelayedConnection) continue;
         SendPing(from, socket, 4, stamp, false);
         continue;
       }
@@ -3778,6 +3800,7 @@ class EosBridge {
   bool rotation_waiting_ = false, rotation_confirmed_ = false;
   uint32_t rotation_token_ = 0;
   bool rotation_relay_ = false, rotation_drain_ = false, rotation_auto_ = false;
+  bool rotation_requires_relay_ = false, rotation_retried_ = false;
   std::chrono::steady_clock::time_point rotation_until_{}, rotation_probe_{}, rotation_fallback_{};
 
   uint32_t sent_ = 0, received_ = 0;

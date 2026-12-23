@@ -122,7 +122,19 @@ class EosCasualLobby {
     return true;
   }
 
+  // EOS can reuse the spectator's room connection for the match socket.
+  // Drain just this link when its established transport violates the pair's
+  // policy. The room, membership, observer and all other routes stay live.
+  void DrainRoomLink(EOS_ProductUserId peer, Clock::time_point until) {
+    if (!Native() || !Allowed(peer, &socket_)) return;
+    draining_peer_ = peer;
+    drain_until_ = until;
+    const EOS_P2P_CloseConnectionOptions close{EOS_P2P_CLOSECONNECTION_API_LATEST, local_, peer, &socket_};
+    EOS_P2P_CloseConnection(p2p_, &close);
+  }
+
   void StopTransport() {
+    draining_peer_ = nullptr;
     pending_owner_ = nullptr;
     pending_request_ = false;
     spectator_.Stop();
@@ -163,9 +175,16 @@ class EosCasualLobby {
     const auto prefix = id_ + ':';
     for (int n = 0; n < 4 && box.TakeBytes("vdp-pair", message, pair_sequence_, 96); ++n) {
       if (!message.starts_with(prefix) || message.size() != prefix.size() + 16) continue;
+      // The title publishes an order once. Membership in the EOS snapshot
+      // can lag that publication. Retain only the latest order for this room.
+      pending_order_ = message;
+      resolve_until_ = now + std::chrono::seconds(5);
+    }
+    if (now >= resolve_until_) pending_order_.clear();
+    if (!pending_order_.empty()) {
       auto resolve = [&](size_t offset) -> EOS_ProductUserId {
         uint64_t xuid = 0;
-        for (size_t i = 0; i < 8; ++i) xuid = xuid * 256 + uint8_t(message[prefix.size()+offset+i]);
+        for (size_t i = 0; i < 8; ++i) xuid = xuid * 256 + uint8_t(pending_order_[prefix.size()+offset+i]);
         EOS_ProductUserId found = nullptr;
         for (const auto& [member, _] : members_) {
           if (PlayerMatchXuid("EOS-" + RouteCode(member)) != xuid) continue;
@@ -175,14 +194,27 @@ class EosCasualLobby {
         return found;
       };
       NativePair pair{resolve(0), resolve(8)};
-      if (pair.first && pair.second && pair.first != pair.second && pair != observed_) {
-        observed_ = pair;
-        if (!coordinator_) Send(owner_, 'P', RouteCode(pair.first) + RouteCode(pair.second));
+      if (pair.first && pair.second && pair.first != pair.second) {
+        pending_order_.clear();
+        if (pair != observed_) {
+          observed_ = pair;
+          next_report_ = {};
+          approved_ = {};
+        }
       }
     }
     // A spectator can return several seconds before both combatants leave Results.
-    // Keep VDP forwarding on the old routes until TU023 agrees on the next two seats.
+    // A report can reach the owner before its membership snapshot, or an
+    // approval before our return to the lobby. Retry until the owner echoes
+    // this exact order. Existing clients already understand both P and R.
     if (!observed_.first || observed_ == pair_) return {};
+    if (!coordinator_ && approved_ != observed_ && now >= next_report_) {
+      Send(owner_, 'P', RouteCode(observed_.first) + RouteCode(observed_.second));
+      next_report_ = now + std::chrono::milliseconds(350);
+    }
+    // Results can stay open longer on the other PC. Keep its existing
+    // menu link alive until both the outgoing and incoming players have
+    // returned to the same native lobby order. No input changes hands here.
     if (coordinator_) {
       auto ready = [&](EOS_ProductUserId player) {
         if (player == local_) return true;
@@ -190,6 +222,7 @@ class EosCasualLobby {
         return it != reports_.end() && it->second == observed_;
       };
       if (!ready(observed_.first) || !ready(observed_.second)) return {};
+      if (pair_.first && (!ready(pair_.first) || !ready(pair_.second))) return {};
       const auto wire = RouteCode(observed_.first) + RouteCode(observed_.second);
       for (const auto& [member, _] : members_)
         if (member != local_) Send(member, 'R', wire);
@@ -476,6 +509,8 @@ class EosCasualLobby {
     id_.clear();
     native_bucket_.clear();
     pair_ = observed_ = approved_ = {};
+    pending_order_.clear();
+    resolve_until_ = next_report_ = {};
     reports_.clear();
     native_topic_.clear();
     room_json_ = "null";
@@ -598,6 +633,11 @@ class EosCasualLobby {
     return true;
   }
 
+  bool Draining(EOS_ProductUserId peer) const {
+    return peer == draining_peer_ && Clock::now() < drain_until_;
+  }
+  EOS_ProductUserId draining_peer_ = nullptr;
+  Clock::time_point drain_until_{};
   EOS_ProductUserId pending_owner_ = nullptr;
   bool pending_request_ = false;
 
@@ -625,7 +665,8 @@ class EosCasualLobby {
       self.pending_request_ = true;
       return;
     }
-    if (self.Allowed(info->RemoteUserId, info->SocketId)) self.AcceptRoomPeer(info->RemoteUserId);
+    if (!self.Draining(info->RemoteUserId) && self.Allowed(info->RemoteUserId, info->SocketId))
+      self.AcceptRoomPeer(info->RemoteUserId);
   }
 
   bool Allowed(EOS_ProductUserId remote, const EOS_P2P_SocketId* socket) const {
@@ -637,7 +678,8 @@ class EosCasualLobby {
   NativePair pair_, observed_, approved_;
   std::map<EOS_ProductUserId, NativePair> reports_;
   unsigned pair_sequence_ = 1;
-  Clock::time_point next_pair_{};
+  Clock::time_point next_pair_{}, next_report_{}, resolve_until_{};
+  std::string pending_order_;
   unsigned native_fights_ = 1;
   Clock::time_point next_native_fight_{};
   std::string native_topic_;
@@ -676,12 +718,15 @@ class EosCasualLobby {
   static constexpr uint8_t kRoomChannel = 252;
 
   void Send(EOS_ProductUserId remote, char kind, std::string_view payload) const {
-    if (!owner_ || connection_notify_ == EOS_INVALID_NOTIFICATIONID) return;
+    if (!owner_ || connection_notify_ == EOS_INVALID_NOTIFICATIONID || Draining(remote)) return;
     const std::string packet = id_ + kind + std::string(payload);
     if (packet.size() > EOS_P2P_MAX_PACKET_SIZE) return;
     // Snapshots contain a complete view. A missing one can be replaced by
     // the next, without filling the reliable queue of a slow recipient.
-    const bool snapshot = kind == 'S' || kind == 'N' || kind == 'V';
+    // VDP messages larger than the short keepalives can carry one-shot
+    // result and seat updates. Preserve order across the spectator relay.
+    // The envelope contains a 12-byte route and two 16-bit ports.
+    const bool snapshot = kind == 'S' || kind == 'N' || (kind == 'V' && payload.size() <= 16 + 9);
     const EOS_P2P_SendPacketOptions send{EOS_P2P_SENDPACKET_API_LATEST, local_, remote, &socket_, kRoomChannel,
         uint32_t(packet.size()), packet.data(), snapshot ? EOS_FALSE : EOS_TRUE,
         snapshot ? EOS_EPacketReliability::EOS_PR_UnreliableUnordered : EOS_EPacketReliability::EOS_PR_ReliableOrdered,
@@ -718,9 +763,13 @@ class EosCasualLobby {
         const NativePair seats{RouteMember(data.substr(0, 12)), RouteMember(data.substr(12))};
         if (!seats.first || !seats.second || seats.first == seats.second) continue;
         if (kind == 'P') {
-          reports_[from] = seats;
-          if (pair_ == seats) Send(from, 'R', data);
-        } else {
+          if (pair_ == seats) {
+            reports_.erase(from);
+            Send(from, 'R', data);
+          } else {
+            reports_[from] = seats;
+          }
+        } else if (seats == observed_) {
           approved_ = seats;
         }
       } else if (kind == 'F' && Native() && coordinator_ && from == pair_.first &&
