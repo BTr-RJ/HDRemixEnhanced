@@ -1,0 +1,6 @@
+schema_version = 1
+id = "example_one"
+name = "Title only"
+
+[tracks.bgm_72]
+file = "title.mp3"

@@ -1,0 +1,9 @@
+schema_version = 1
+id = "example_two"
+name = "Title and training"
+
+[tracks.bgm_72]
+file = "title.mp3"
+
+[tracks.bgm_02]
+file = "training.ogg"

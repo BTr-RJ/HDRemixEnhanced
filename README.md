@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.63 beta.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. See [Custom Soundtrack](docs/SOUNDTRACK.md) for the pack format and installation instructions. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.63 beta.** Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
@@ -24,6 +24,16 @@ RecompLauncher SDK support for Windows and Linux.
 **v0.63 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.63.0).
 
 The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
+
+## Custom Soundtrack
+
+[Change one song or build a pack](docs/SOUNDTRACK.md) · [Trocar uma música ou criar um pack](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
+
+Open **Audio & Voice → Custom Soundtrack** in Marquee to import a ZIP and select your pack. Use **Original Soundtrack** to switch back. Changes take effect the next time you start the game.
+
+No Marquee, abra **Áudio e voz → Trilha sonora personalizada** para importar o ZIP e selecionar seu pack. Para voltar, escolha **Trilha sonora original**. A troca vale na próxima abertura do jogo.
+
+**Example manifests / Modelos sem áudio** · [1](docs/soundtrack-examples/one/soundtrack.toml) · [2](docs/soundtrack-examples/two/soundtrack.toml) · [6](docs/soundtrack-examples/several/soundtrack.toml) · [73](docs/soundtrack-examples/complete/soundtrack.toml)
 
 ## How to play
 
