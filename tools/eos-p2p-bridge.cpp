@@ -1344,7 +1344,7 @@ class EosBridge {
       if (casual_room_.Native() && remote_ && !rotation_waiting_)
         casual_room_.ObserveNativeFight(mailbox, remote_, GuestSessionId(lobby_id_), casual_now);
       casual_room_.Pump(mailbox, casual_now, casual_duel_ ? &*casual_duel_ : nullptr, stream_match);
-      if (const auto pair = casual_room_.TakeNativePair(mailbox, casual_now)) {
+      if (const auto pair = casual_room_.TakeNativePair(mailbox, casual_now, rotation_waiting_ ? nullptr : remote_)) {
         const bool first = local_ == pair->first;
         const auto next = first ? pair->second : local_ == pair->second ? pair->first : nullptr;
         if (next != remote_ || (next && first != playing_first_)) {
@@ -1421,7 +1421,7 @@ class EosBridge {
 #if defined(SSF2T_EOS_GAME_BRIDGE)
       PumpOverlay(social_mailbox);
 #endif
-      if (!lobby_id_.empty() && !remote_ && ReadLobbyPeer()) {
+      if (!lobby_id_.empty() && !remote_ && !casual_room_.RoutingNativeRoom() && ReadLobbyPeer()) {
         if (!MenuConnect(mailbox, bridge_port)) {
           if (StopRequested()) return false;
           const bool assigned = tournament_pair_ || casual_duel_;

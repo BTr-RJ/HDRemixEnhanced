@@ -133,6 +133,7 @@ class EosCasualLobby {
       EOS_P2P_CloseConnections(p2p_, &close);
     }
     members_.clear();
+    handoff_until_ = {};
     owner_ = nullptr;
   }
 
@@ -141,8 +142,22 @@ class EosCasualLobby {
     bool operator==(const NativePair&) const = default;
   };
 
-  std::optional<NativePair> TakeNativePair(const EosMenuMailbox& box, Clock::time_point now) {
-    if (!Native() || members_.size() < 3 || now < next_pair_) return {};
+  // Two survivors of a larger room are still using the room socket. Keep
+  // forwarding their lobby traffic while TU023 expires the departed seat
+  // and both clients agree on the new pair. Never infer seat order from EOS.
+  bool RoutingNativeRoom() const {
+    return Native() && (members_.size() > 2 || handoff_until_ != Clock::time_point{});
+  }
+
+  std::optional<NativePair> TakeNativePair(const EosMenuMailbox& box, Clock::time_point now,
+                                           EOS_ProductUserId opponent) {
+    if (handoff_until_ != Clock::time_point{}) {
+      // Release the old assignment before its transport timeout. A surviving
+      // pair (only the spectator left) keeps its existing socket and roles.
+      if (opponent && !members_.contains(opponent)) return NativePair{};
+      if (opponent || now >= handoff_until_) handoff_until_ = {};
+    }
+    if (!RoutingNativeRoom() || now < next_pair_) return {};
     next_pair_ = now + std::chrono::milliseconds(50);
     std::string message;
     const auto prefix = id_ + ':';
@@ -216,7 +231,7 @@ class EosCasualLobby {
     if ((!Native() && route_list_.empty()) || now < next_routes_) return;
     next_routes_ = now + std::chrono::milliseconds(12);
     std::string list;
-    if (Native() && owner_ && members_.size() > 2) {
+    if (RoutingNativeRoom() && owner_) {
       list = id_ + ':';
       for (const auto& [peer, _] : members_) {
         if (peer != local_ && peer != opponent) list += RouteCode(peer);
@@ -242,7 +257,7 @@ class EosCasualLobby {
             std::string_view local_match = {}) {
     if (!service_) return;
     if (now < next_tick_) {
-      if (Native() && owner_ && members_.size() > 2 && now >= next_routes_) Receive(mailbox, now);
+      if (RoutingNativeRoom() && owner_ && now >= next_routes_) Receive(mailbox, now);
       return;
     }
     next_tick_ = now + std::chrono::milliseconds(200);
@@ -498,7 +513,7 @@ class EosCasualLobby {
       capacity_ = uint32_t(info.seats);
     }
     private_ = info.permissions != Permission::EOS_LPL_PUBLICADVERTISED;
-    if (!PrepareTransport(info.owner, raw)) return;
+    if (!PrepareTransport(info.owner, raw, now)) return;
     std::erase_if(names_, [&](const auto& entry) { return !members_.contains(entry.first); });
     if (!local_name_.empty()) names_[local_] = local_name_;
     else names_.erase(local_);
@@ -535,7 +550,7 @@ class EosCasualLobby {
     Write(now);
   }
 
-  bool PrepareTransport(EOS_ProductUserId owner, EOS_HLobbyDetails details) {
+  bool PrepareTransport(EOS_ProductUserId owner, EOS_HLobbyDetails details, Clock::time_point now) {
     if (owner_ && owner != owner_) {
       // Migration is disabled for these rooms. Treat any owner change as closure.
       Clear();
@@ -553,6 +568,14 @@ class EosCasualLobby {
       members.emplace(member, prior == members_.end() ? LobbyChatRate{} : prior->second);
     }
     if (!members.contains(local_) || !members.contains(owner)) return false;
+    // Only a contraction with two known survivors needs the VDP handoff.
+    // A fresh guest, rejoin, or different room must use normal negotiation.
+    if (!Native() || size != 2 || !members_.contains(members.begin()->first) ||
+        !members_.contains(members.rbegin()->first)) {
+      handoff_until_ = {};
+    } else if (members_.size() > 2) {
+      handoff_until_ = now + std::chrono::seconds(9);
+    }
     members_ = std::move(members);
     auto stale = [&](const NativePair& p) {
       return p.first && (!members_.contains(p.first) || !members_.contains(p.second));
@@ -610,6 +633,7 @@ class EosCasualLobby {
            socket && std::strncmp(socket->SocketName, socket_.SocketName, sizeof(socket_.SocketName)) == 0;
   }
 
+  Clock::time_point handoff_until_{};
   NativePair pair_, observed_, approved_;
   std::map<EOS_ProductUserId, NativePair> reports_;
   unsigned pair_sequence_ = 1;
@@ -636,7 +660,7 @@ class EosCasualLobby {
   }
 
   void RouteGuest(const EosMenuMailbox& box, EOS_ProductUserId from, std::string_view data) {
-    if (!Native() || members_.size() <= 2 || data.size() <= 16 || data.size() > 1076) return;
+    if (!RoutingNativeRoom() || data.size() <= 16 || data.size() > 1076) return;
     const auto member = RouteMember(data.substr(0, 12));
     if (!member) return;
     if (coordinator_ && member != local_) {
