@@ -1082,7 +1082,7 @@ Enable Evil Ryu	Activer Evil Ryu
 Enable Violent Ken	Activer Violent Ken
 When available	Si disponible
 Use a local v0.4.0 ZIP	Utiliser un ZIP local de la v0.4.0
-Character repair failed. Reinstall the official package. See About > Diagnostics.	?chec de la r?paration des personnages. R?installez le paquet officiel. Voir ? propos > Diagnostic.
+Character repair failed. Reinstall the official package. See About > Diagnostics.	Échec de la réparation des personnages. Réinstallez le paquet officiel. Voir À propos > Diagnostic.
 Check character files	Vérifier les fichiers des personnages
 Copy your required character files here. Enabling the option alone does not install them.	Copiez ici les fichiers requis pour les personnages. L’option ne les installe pas.
 Online play requires compatible files on both sides.	Pour jouer en ligne, les deux joueurs doivent avoir des fichiers compatibles.

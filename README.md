@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.64 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.65 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
@@ -21,9 +21,9 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.64 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.64.0).
+**v0.65 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.65.0).
 
-See the [0.64 release notes](docs/RELEASE-NOTES-v0.64.0.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.64.0.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
+See the [0.65 release notes](docs/RELEASE-NOTES-v0.65.0.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.65.0.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
 
 The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
 
@@ -33,7 +33,7 @@ Fresh independent installs default to Portable. Standard keeps its existing loca
 
 **Installation → Build files** estimates how much space is recoverable. Clean generated files and objects after a successful installation. **Include build tools** saves more space. The next repair or update may download tools and compile again. Keep the launcher, game and user data. Under RecompLauncher, use its managed installation and updater.
 
-**0.65 development** adds [individual fighter preferences and local recovery](docs/ULTRA-PLAYER-SETUP.md). The public 0.64 release still uses a combined Ultra switch. Select **Enhanced** to set preferences and **About → Diagnostics** to check availability in the development build. A clean setup with only XBLA and TU023 still lacks the additional Ultra data. There is no public 0.65 package yet. A requested fighter also needs compatible files on both clients for online play. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs. Operating system reports are independent.
+**0.65 includes Evil Ryu and Violent Ken on all three platforms.** Supply only XBLA and TU023. Enable each fighter in **Enhanced**. Installation and repair validate the bundled resources by SHA-256 automatically. See the [fighter guide](docs/ULTRA-PLAYER-SETUP.md). Online play requires the fighter to be enabled and available for both players. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs.
 
 ## Custom Soundtrack
 
@@ -73,7 +73,7 @@ The Android version was developed and tested on a **Motorola Edge 50 Pro** with 
 
 ## RecompLauncher Support
 
-The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles. Check the Linux version before installing. The catalog may offer v0.50 while the bootstrap filter is under review.
+The Windows ZIP and Linux AppImage include the setup, launch, and language settings profiles. Check the Linux version before installing. The catalog may refresh after the GitHub release. Use the official downloads if its version is older.
 
 1. Open [RecompLauncher](https://recomplauncher.com/get), select **HD Remix Enhanced**, and opt into the beta if prompted.
 2. In **Easy Setup**, select your original Xbox Live Arcade package and TU023. On Linux, setup checks the local toolchain cache and fetches the required tools automatically when needed.
