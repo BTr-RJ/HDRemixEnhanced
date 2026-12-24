@@ -487,6 +487,23 @@ public final class MarqueeActivity extends Activity {
     }
 
     private void showAbout() {
+        LinearLayout logCard=card(content,"Diagnostics");
+        toggle(logCard,"Detailed logging","detailed_logging",true);
+        body(logCard,tr("Off discards normal session logs. Crash, setup and update reports may remain."));
+        action(logCard,"Clean old logs",()->io.execute(()->{
+            File[] files=getFilesDir().listFiles();
+            if(files==null) return;
+            for(File log:files) {
+                if(!log.getName().matches("boot(\\.[0-9]+)?\\.log") || !log.isFile() ||
+                   log.lastModified()>System.currentTimeMillis()-3600000) continue;
+                boolean crash=false;
+                try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.FileReader(log))) {
+                    for(String line;(line=reader.readLine())!=null;) if(line.contains("CRASH REPORT")) {crash=true;break;}
+                } catch(IOException ex) {continue;}
+                if(!crash) log.delete();
+            }
+            runOnUiThread(()->android.widget.Toast.makeText(this,tr("Cleanup complete."),0).show());
+        }));
         LinearLayout thanks = card(content, "Special Thanks");
         specialThanks(thanks, "SauloB", "SSF2T-HDREMIX-RECOMPILED 0.4.0",
             "Thank you for the original native recompilation that laid the foundation for this project.",

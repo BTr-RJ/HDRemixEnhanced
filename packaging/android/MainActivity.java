@@ -115,6 +115,7 @@ public final class MainActivity extends SDLActivity {
             for (String[] entry : new String[][]{
                 {MarqueeActivity.GAME_LANGUAGE, "SSF2T_ANDROID_LANG"},
                 {"audio_mute", "SSF2T_ANDROID_MUTE"},
+                {"detailed_logging", "SSF2T_ANDROID_LOGS"},
                 {"skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
                 {"enable_akuma", "SSF2T_ANDROID_AKUMA"},
                 {"akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},

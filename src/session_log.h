@@ -18,6 +18,7 @@ void FinalizeSessionLog();
 // open log cannot be deleted, the next start removes it.
 void DiscardSessionLogBeforeHardExit();
 void RemoveDiscardedSessionLogs();
+void TrimSessionLogs(const std::filesystem::path& folder, bool manual);
 
 // Flushes before a hard exit. Loggers stay alive: a thread still running may log until the process ends.
 void PrepareHardExit();

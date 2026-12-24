@@ -128,6 +128,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     for (const auto& [setting, environment] : {
              std::pair{"ssf2t_language", "SSF2T_ANDROID_LANG"},
              std::pair{"audio_mute", "SSF2T_ANDROID_MUTE"},
+             std::pair{"detailed_logging", "SSF2T_ANDROID_LOGS"},
              std::pair{"ssf2t_skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
              std::pair{"ssf2t_enable_akuma", "SSF2T_ANDROID_AKUMA"},
              std::pair{"ssf2t_akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
