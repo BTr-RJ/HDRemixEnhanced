@@ -507,7 +507,7 @@ bool StartOnlineSession(const fs::path& user_data, const OnlineChoices& choices,
   return true;
 }
 
-void StopOnlineSession() {
+void StopOnlineSession(bool keep_diagnostics) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_started) return;
   g_started = false;
@@ -530,6 +530,18 @@ void StopOnlineSession() {
     g_bridge = 0;
   }
 #endif
+  if (!keep_diagnostics) {
+    std::error_code ec;
+    const auto file=g_control/"eos.log";
+    if (fs::is_regular_file(fs::symlink_status(file,ec)) && fs::hard_link_count(file,ec)==1) {
+      std::ifstream in(file);
+      std::string line;
+      while (std::getline(in,line)) {
+        if (line.find("error=")!=line.npos || line.find("CRASH REPORT")!=line.npos) return;
+      }
+      if (in.eof()) { in.close(); fs::remove(file,ec); }
+    }
+  }
 }
 
 bool OnlineSessionStarted() {

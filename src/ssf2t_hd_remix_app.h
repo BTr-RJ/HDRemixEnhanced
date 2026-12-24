@@ -102,9 +102,8 @@ class SuperStreetFighterApp : public rex::ReXApp {
       InstallCrashReports();
     }
     // ReXGlue writes its logs beside the executable, which is read-only inside an AppImage.
-    const bool appimage = port_folder != rex::filesystem::GetExecutableFolder();
-    if (appimage && rex::cvar::GetFlagByName("log_file").empty()) {
-      const std::filesystem::path logs = LogsFolder(port_folder, paths.user_data_root, {}, appimage);
+    if (!paths.user_data_root.empty() && rex::cvar::GetFlagByName("log_file").empty()) {
+      const auto logs = paths.user_data_root / "logs";
       if (const std::filesystem::path file = NextLogFile(logs, "ssf2t_hd_remix"); !file.empty()) {
         rex::cvar::SetFlagByName("log_file", Utf8(file));
       }
@@ -133,6 +132,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     ApplyDetailedLogging();
     InstallSessionLogCleanup();
     RemoveDiscardedSessionLogs();
+    TrimSessionLogs(user_data_root()/"logs",false);
     const ApplicationIdentity identity{
         .product = "Super Street Fighter II Turbo HD Remix",
         .version = SSF2T_PORT_VERSION,
@@ -383,7 +383,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
   void OnShutdown() override {
     music::shutdown();
     online::StopDesktopEos();
-    online::StopOnlineSession();
+    online::StopOnlineSession(DetailedLoggingEnabled());
     latency::Write();
     // ReXApp destroys the window before the runtime; the input drivers must detach while it still exists.
     if (auto* input = runtime() ? runtime()->input_system() : nullptr) {
@@ -401,7 +401,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
   void OnClosing(rex::ui::UIEvent&) override {
     REXLOG_INFO("Window closing, hard-exiting process.");
     online::StopDesktopEos();
-    online::StopOnlineSession();
+    online::StopOnlineSession(DetailedLoggingEnabled());
     latency::Write();
     DiscardSessionLogBeforeHardExit();
     PrepareHardExit();

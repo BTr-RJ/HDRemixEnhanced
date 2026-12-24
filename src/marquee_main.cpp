@@ -18,6 +18,8 @@
 #include "launcher.h"
 #include "windows_storage.h"
 #include "log_path.h"
+#include "session_log.h"
+#include "log_filter.h"
 #include "platform.h"
 #include "settings.h"
 #include "update_config.h"
@@ -142,6 +144,10 @@ class MarqueeApp final : public rex::ReXApp {
 
   void OnPostInitLogging() override {
     LoadPlayerSettings(PlayerSettingsPath(user_data_root()));
+    ApplyDetailedLogging();
+    InstallSessionLogCleanup();
+    RemoveDiscardedSessionLogs();
+    TrimSessionLogs(user_data_root()/"logs",false);
   }
 
   trg::update::UpdateConfig RuntimeUpdate() const {
@@ -193,6 +199,15 @@ class MarqueeApp final : public rex::ReXApp {
     settings_.Capture(PlayerSettingsPath(user_data_root()), rex::filesystem::GetExecutableFolder() / "ssf2t_hd_remix.toml");
     PrepareLauncherWindow();
   }
+
+  void OnClosing(rex::ui::UIEvent&) override {
+    // ReXApp terminates via _Exit here, bypassing atexit even for a normal close.
+    DiscardSessionLogBeforeHardExit();
+    PrepareHardExit();
+    std::_Exit(0);
+  }
+
+  void OnShutdown() override { DiscardSessionLogBeforeHardExit(); }
 
   void OnConfigureFonts(ImFontAtlas* atlas) override {
     LoadLauncherFonts(atlas, window() ? float(window()->GetDpi()) / float(window()->GetMediumDpi()) : 1.0f);

@@ -63,6 +63,7 @@
 #include "player_name_setting.h"
 #include "launcher_achievements.h"
 #include "log_filter.h"
+#include "session_log.h"
 #include "launcher_assets.h"
 #include "launcher_pages.h"
 #include "launcher_quit.h"
@@ -1804,6 +1805,11 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     if (ui.ButtonRow("Logs folder", "Open the folder containing session and crash logs", "Open logs folder")) {
       OpenLogsFolder();
+    }
+    ui.Help("Off discards normal session logs. Crash, setup and update reports may remain.");
+    if (ImGui::Button(Tr("Clean old logs"))) {
+      TrimSessionLogs(paths_.logs_dir,true);
+      launcher_->SetStatus(Tr("Cleanup complete."),4);
     }
     ui.Info("Port version", kPortDisplayVersion.data());
     ui.Info("Libraries", "ReXGlue SDK " REXGLUE_VERSION_STRING "   \xC2\xB7   TRG Launcher " SSF2T_TRG_VERSION);

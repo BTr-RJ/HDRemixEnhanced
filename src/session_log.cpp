@@ -1,4 +1,6 @@
 #include "session_log.h"
+#include <algorithm>
+#include <chrono>
 
 #include <atomic>
 #include <chrono>
@@ -162,6 +164,39 @@ void DeleteSessionLog(const std::filesystem::path& file) {
 
 }  // namespace
 
+void TrimSessionLogs(const std::filesystem::path& folder, bool manual) {
+  namespace fs = std::filesystem;
+  using namespace std::chrono;
+  std::error_code ec;
+  if (folder.empty() || fs::is_symlink(folder,ec) || ec) return;
+  const auto active = ActiveLogFile();
+  std::vector<std::pair<fs::file_time_type,fs::path>> files;
+  for (fs::directory_iterator it(folder,ec),end; !ec && it!=end; it.increment(ec)) {
+    const auto& p=it->path();
+    if (p==active || !fs::is_regular_file(it->symlink_status(ec)) || fs::hard_link_count(p,ec)!=1) continue;
+    const auto n=p.filename().u8string();
+    if (n.size()>60 || n.find_first_not_of(u8"abcdefghijklmnopqrstuvwxyz0123456789_.")!=n.npos) continue;
+    auto s=p.filename().string();
+    if (s.starts_with("marquee_")) s="ssf2t_hd_remix_"+s.substr(8);
+    if (!IsSessionLogName(s)) continue;
+    auto when=it->last_write_time(ec);
+    if (!ec) files.emplace_back(when,p);
+  }
+  std::sort(files.rbegin(),files.rend());
+  uintmax_t bytes=0;
+  auto now=fs::file_time_type::clock::now();
+  for (size_t i=0;i<files.size();++i) {
+    const auto& [when,p]=files[i];
+    const auto size=fs::file_size(p,ec);
+    if (ec || when>now-hours(1)) continue;
+    bytes+=size;
+    if (!manual && i<12 && bytes<64*1024*1024 && when>now-hours(24*30)) continue;
+    if (!fs::is_regular_file(fs::symlink_status(p,ec)) || ec || fs::last_write_time(p,ec)!=when ||
+        ec || LogContainsCrashReport(p)) continue;
+    fs::remove(p,ec);
+  }
+}
+
 void InstallSessionLogCleanup() {
   static bool installed = false;
   if (installed) {
@@ -204,7 +239,10 @@ void RemoveDiscardedSessionLogs() {
     std::filesystem::path file = marker;
     file.replace_extension();
     std::error_code remove_ec;
-    if (file != active && IsSessionLogName(file.filename().string()) && !LogContainsCrashReport(file)) {
+    auto name = file.filename().string();
+    if (name.starts_with("marquee_")) name = "ssf2t_hd_remix_" + name.substr(8);
+    if (!IsSessionLogName(name)) continue;
+    if (file != active && !LogContainsCrashReport(file)) {
       std::filesystem::remove(file, remove_ec);
     }
     std::filesystem::remove(marker, remove_ec);

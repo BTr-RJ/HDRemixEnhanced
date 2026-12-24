@@ -104,7 +104,7 @@ inline constexpr char kSignOutFile[] = "sign-out";
 // prepared the session (SSF2T_EOS_MENU_CONTROL set) or online play is off. Returns false with error when online
 // play cannot start; the game still runs offline.
 bool StartOnlineSession(const std::filesystem::path& user_data, const OnlineChoices& choices, std::string& error);
-void StopOnlineSession();
+void StopOnlineSession(bool keep_diagnostics = true);
 bool OnlineSessionStarted();
 std::filesystem::path OnlineAccountFolder(const std::filesystem::path& user_data);
 
