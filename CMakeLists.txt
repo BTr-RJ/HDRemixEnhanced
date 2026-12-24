@@ -617,9 +617,17 @@ target_include_directories(ssf2t_character_moves_tests PRIVATE src)
 add_dependencies(ssf2t_runtime_tests ssf2t_character_moves_tests)
 
 add_executable(ssf2t_character_packages_tests EXCLUDE_FROM_ALL tests/character_packages_tests.cpp
-    src/character/character_packages.cpp src/updater/sha256.cpp src/updater/update_paths.cpp)
+    src/character/character_packages.cpp src/updater/sha256.cpp src/updater/update_paths.cpp
+    src/updater/third_party/miniz/miniz.c)
 target_include_directories(ssf2t_character_packages_tests PRIVATE src)
 add_dependencies(ssf2t_runtime_tests ssf2t_character_packages_tests)
+
+add_executable(ssf2t_character_recovery_tests EXCLUDE_FROM_ALL tests/character_recovery_tests.cpp
+    src/character/character_packages.cpp src/character/evil_ryu_palette.cpp src/character/evil_ryu_sprites.cpp
+    src/character/violent_ken_data.cpp src/character/ultra_portraits.cpp src/online/secret_characters.cpp
+    src/updater/sha256.cpp src/updater/update_paths.cpp src/updater/third_party/miniz/miniz.c)
+target_include_directories(ssf2t_character_recovery_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_character_recovery_tests)
 
 add_executable(ssf2t_ultra_ending_tests EXCLUDE_FROM_ALL tests/ultra_ending_tests.cpp
     src/character/character_moves.cpp src/character/ultra_ending.cpp src/updater/third_party/miniz/miniz.c)

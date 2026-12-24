@@ -141,6 +141,8 @@ class SuperStreetFighterApp : public rex::ReXApp {
              std::pair{"present_letterbox", "SSF2T_ANDROID_LETTERBOX"},
              std::pair{"ssf2t_infinite_time", "SSF2T_ANDROID_TIME"},
              std::pair{"ssf2t_enable_ultra_fighters", "SSF2T_ANDROID_ULTRA"},
+             std::pair{"ssf2t_enable_evil_ryu", "SSF2T_ANDROID_EVIL_RYU"},
+             std::pair{"ssf2t_enable_violent_ken", "SSF2T_ANDROID_VIOLENT_KEN"},
              std::pair{"ssf2t_online_ping_display", "SSF2T_ANDROID_PING"},
              std::pair{"ssf2t_online_enabled", "SSF2T_ANDROID_ONLINE"}}) {
       if (const char* value = std::getenv(environment)) rex::cvar::SetFlagByName(setting, value);
@@ -391,7 +393,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
   // Before the launcher: its Online page and the online service ask which fighters this install can offer.
   void SetUpCharacterPackages() {
     const auto packages = character::ResolveCharacterPackages(user_data_root(),
-        character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()));
+        character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()), game_data_root());
     character::SetEvilRyuPaletteDirectory(packages);
     character::SetEvilSpriteDirectory(packages);
     character::SetEvilAudioDirectory(packages);

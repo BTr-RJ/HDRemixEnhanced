@@ -66,17 +66,13 @@ struct CharacterPackageReport {
   bool violent_ken = false;
 };
 
-// Prefer the persistent player folder across updates. Never mix two partial sets.
-inline std::filesystem::path ResolveCharacterPackages(const std::filesystem::path& user,
-                                                       const std::filesystem::path& legacy) {
-  auto local = user / "assets/characters";
-  std::error_code ec;
-  for (const auto& p : kCharacterPackages)
-    if (std::filesystem::is_regular_file(local / p.file,ec)) return local;
-  for (const auto& p : kCharacterPackages)
-    if (std::filesystem::is_regular_file(legacy / p.file,ec)) return legacy;
-  return local;
-}
+// Repair this profile from local, hash-matching resources before replacing a
+// runtime. Neither the other storage mode nor global download folders are searched.
+std::filesystem::path ResolveCharacterPackages(const std::filesystem::path& user,
+                                               const std::filesystem::path& legacy,
+                                               const std::filesystem::path& game = {});
+bool ImportCharacterArchive(const std::filesystem::path& user, const std::filesystem::path& archive);
+
 CharacterPackageReport InspectCharacterPackages(const std::filesystem::path& folder);
 
 // Checks the installed packages and fixes the result for this run; a fighter is unavailable until it has been called.
