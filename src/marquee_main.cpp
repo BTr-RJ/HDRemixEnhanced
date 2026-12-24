@@ -16,6 +16,7 @@
 #include <trg/platform.h>
 
 #include "launcher.h"
+#include "character/character_packages.h"
 #include "windows_storage.h"
 #include "log_path.h"
 #include "session_log.h"
@@ -145,6 +146,10 @@ class MarqueeApp final : public rex::ReXApp {
 
   void OnPostInitLogging() override {
     LoadPlayerSettings(PlayerSettingsPath(user_data_root()));
+    if (!data_.empty()) {
+      character::ResolveCharacterPackages(user_data_root(),
+          character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()), data_ / "game");
+    }
     ApplyDetailedLogging();
     InstallSessionLogCleanup();
     RemoveDiscardedSessionLogs();
@@ -246,6 +251,16 @@ class MarqueeApp final : public rex::ReXApp {
                                             [&task] { return task.cancelled(); },
                                             [&task](std::string_view line) { DisplayBuildOutput(task, line); }, error)) {
         return error;
+      }
+      // A previous local distribution can sit next to either user-selected
+      // input. Never walk Downloads or another profile, or write to the source.
+      if (!ManagedByRecompLauncher()) {
+        const auto first = sources.game.parent_path();
+        const auto second = sources.title_update.parent_path();
+        if (first.is_absolute())
+          character::ResolveCharacterPackages(data / "user", character::CharacterPackageFolder(first));
+        if (second.is_absolute() && second != first)
+          character::ResolveCharacterPackages(data / "user", character::CharacterPackageFolder(second));
       }
       return std::string{};
     };

@@ -442,7 +442,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
   // Before the launcher: its Online page and the online service ask which fighters this install can offer.
   void SetUpCharacterPackages() {
     const auto packages = character::ResolveCharacterPackages(user_data_root(),
-        character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()));
+        character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()), game_data_root());
     character::SetEvilRyuPaletteDirectory(packages);
     character::SetEvilSpriteDirectory(packages);
     character::SetEvilAudioDirectory(packages);
