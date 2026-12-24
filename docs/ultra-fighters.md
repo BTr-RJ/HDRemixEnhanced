@@ -2,7 +2,7 @@
 
 ## Overview
 
-The port implements Evil Ryu and Violent Ken as two additional playable fighters. They are off by default and are turned on with one launcher option, **Enable Evil Ryu and Violent Ken** (Gameplay page; setting `ssf2t_enable_ultra_fighters`). With the option on:
+Enhanced 0.65 development builds use separate **Enable Evil Ryu** and **Enable Violent Ken** preferences on the Enhanced page. See [local data recovery and availability](ULTRA-PLAYER-SETUP.md). The original joint switch is retained only for migration. With compatible data and the corresponding option on:
 
 - Character Select gains one extra cell for each fighter, to the right of the original roster.
 - Each fighter has its own moves, palettes, portraits, HUD name and icon, voices, winner screen, results row, Character Moves page and ending.
@@ -229,7 +229,9 @@ All of it runs only on a side that is Evil Ryu. Classification: **Native** = the
 
 ## Generated runtime packages
 
-The program reads every package from `assets/characters` beside its executable (`usr/bin/assets/characters` inside the AppImage), and never from the game folder. `src/character/character_packages.h` is the one list: name, size, SHA-256, owning fighter and whether the package is required. CMake, the packaging scripts and the release checks parse that table, so the executable and its packages cannot drift apart unnoticed.
+Enhanced validates the active profile's `assets/characters` folder. The [setup guide](ULTRA-PLAYER-SETUP.md) explains automatic migration. The original v0.4.0 packaging description below refers to the upstream archive, which already contained these files. The Enhanced bootstrap excludes them.
+
+`src/character/character_packages.h` is the one list: name, size, SHA-256, owning fighter and whether the package is required. CMake, the packaging scripts and the release checks parse that table, so the executable and its packages cannot drift apart unnoticed.
 
 Sixteen packages:
 
