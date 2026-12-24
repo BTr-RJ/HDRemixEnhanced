@@ -28,6 +28,7 @@
 #include "active_log.h"
 #include "aspect_ratio.h"
 #include "character/character_packages.h"
+#include "character/ultra_move_storage.h"
 #include "character/evil_ryu_audio.h"
 #include "character/evil_ryu_palette.h"
 #include "character/evil_ryu_sprites.h"
@@ -299,6 +300,14 @@ class SuperStreetFighterApp : public rex::ReXApp {
     const std::string loaded = LoadedExecutableVersion();
     if (LoadedVersionMatches(guest_, loaded)) {
       REXLOG_INFO("Game executable: version {}", loaded);
+      if ((character::EvilRyuPackagesReady() || character::ViolentKenPackagesReady()) &&
+          !character::ReserveUltraMoveStorage(runtime()->memory())) {
+        constexpr auto message = "Unable to reserve guest memory for the Ultra fighters.";
+        REXLOG_ERROR("{}", message);
+        rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, message);
+        PrepareHardExit();
+        std::_Exit(1);
+      }
       return;
     }
     const std::string message = DescribeLoadedVersionMismatch(guest_, loaded);
