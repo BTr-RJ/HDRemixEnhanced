@@ -47,6 +47,14 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
         'recomplauncher.json' = '18ea306540e283f510bf23e4c26a254e8da7d97765fd3cc8e8daca348883d3d5'
         'HDRemixEnhanced.exe' = 'fa7cac05156f79866d1bff50fa827345ebf193a19a49fbb24faa3ec7ea6ccb92'
     }
+    if ((Get-FileHash -LiteralPath $program).Hash -eq '63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc') {
+        $baseline = [ordered]@{
+            'build-kit.json' = 'e16af69d515e3fbb2c4c41d22950576296e7cd17aed593a5a04bcab72247e013'
+            'build-local.ps1' = '5769df5fad1804e5b4317238c0cd944a0b6d02431e7dcc6f098dbc300f81ded7'
+            'recomplauncher.json' = 'd64b8c104cc55756d46cf7e00f0d7525f23d325136550b3eb127761a2f602421'
+            'HDRemixEnhanced.exe' = '63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc'
+        }
+    }
     foreach ($item in $baseline.Keys) {
         $file = Get-LocalBuildPath $dir $item
         if (![IO.File]::Exists($file) -or (Get-FileHash -LiteralPath $file).Hash -ne $baseline[$item]) { return }
@@ -193,7 +201,7 @@ if ($catalog.format -ne 1 -or
     ($ExpectedVersion -and $ExpectedVersion -ne $catalog.version)) { throw 'The source kit version is invalid.' }
 $coreVersion = $Matches.core
 $updateChannel = switch ($Matches.channel) { 'dev' { 'dev' } { $_ -in 'beta','rc' } { 'beta' } default { 'stable' } }
-if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1','0.61.0','0.62.0','0.63.0','0.63.1','0.64.0') { $updateChannel = 'beta' }
+if ($catalog.version -in '0.50.0','0.51.0','0.52.0','0.53.0','0.54.0','0.55.0','0.60.0','0.60.1','0.61.0','0.62.0','0.63.0','0.63.1','0.64.0','0.65.0') { $updateChannel = 'beta' }
 $work = Get-LocalBuildPath $DataRoot 'build-cache'
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 $lock = [IO.File]::Open((Get-LocalBuildPath $work 'build.lock'), 'OpenOrCreate', 'ReadWrite', 'None')

@@ -28,7 +28,7 @@ inline std::string Digest(const fs::path& p) {
   return Regular(p) ? trg::update::Sha256FileHex(p, error) : std::string();
 }
 
-// 0.63.1 updates only the compiled runtime. The signed build worker pins a plan to that
+// Older launchers update only the compiled runtime. The signed build worker pins a plan to that
 // new runtime. A cancelled download never runs it. Files outside the plan stay untouched.
 inline bool Refresh(const fs::path& data, std::string_view pin = HDREMIX_BOOTSTRAP_PIN) {
   if (pin.empty()) return true;
@@ -72,10 +72,11 @@ inline bool Refresh(const fs::path& data, std::string_view pin = HDREMIX_BOOTSTR
     if (files.empty()) return false;
 #ifdef _WIN32
     if (files.back().dst.filename() != "HDRemixEnhanced.exe" ||
-        files.back().previous != "fa7cac05156f79866d1bff50fa827345ebf193a19a49fbb24faa3ec7ea6ccb92") return false;
+        (files.back().previous != "63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc" &&
+         files.back().previous != "fa7cac05156f79866d1bff50fa827345ebf193a19a49fbb24faa3ec7ea6ccb92")) return false;
 #else
-    if (files.size() != 1 || files.front().previous !=
-        "4dd8eef492c9194ad7195e2625b1b4b3225d1dc783efa24a93562fbc6a664415") return false;
+    if (files.size() != 1 || (files.front().previous != "af49064376f0499d0885f8a15e93940758d9f5f4613943ac48f001ea694097dc" &&
+        files.front().previous != "4dd8eef492c9194ad7195e2625b1b4b3225d1dc783efa24a93562fbc6a664415")) return false;
 #endif
     // Each replacement is atomic. A retry accepts only the original or exact target digest.
     // Install the launcher last so an interrupted write cannot activate a partial kit.

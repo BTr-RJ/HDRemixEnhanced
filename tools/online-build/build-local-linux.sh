@@ -139,11 +139,11 @@ fi
 staging="$(mktemp -d "$work/stage.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
 export PROOT_TMP_DIR="$staging"
-# Only an independently running, identified 0.63.1 launcher can nominate its own file.
+# Only an independently running, identified standalone launcher can nominate its own file.
 # An extracted SDK installation has no external AppImage to update.
 pin=
 stage_launcher() {
-  local old=4dd8eef492c9194ad7195e2625b1b4b3225d1dc783efa24a93562fbc6a664415
+  local old
   local prior= image=${APPIMAGE:-} pid=$PPID next plan dir entry exe
   [[ -n "$output" && -z "${RECOMPLAUNCHER:-}${RECOMPLAUNCHER_DATA:-}" && -f "$image" ]] || return 0
   for _ in 1 2 3; do
@@ -158,7 +158,12 @@ stage_launcher() {
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] || break
   done
   [[ "$prior" == /*.AppImage && "$prior" != *$'\n'* && -f "$prior" && ! -L "$prior" && "$prior" != "$image" ]] || return 0
-  [[ "$(sha256sum -- "$prior" | cut -d' ' -f1)" == "$old" ]] || return 0
+  old="$(sha256sum -- "$prior" | cut -d' ' -f1)" || return 0
+  case "$old" in
+    4dd8eef492c9194ad7195e2625b1b4b3225d1dc783efa24a93562fbc6a664415|\
+    af49064376f0499d0885f8a15e93940758d9f5f4613943ac48f001ea694097dc) ;;
+    *) return 0 ;;
+  esac
   next="$(sha256sum -- "$image" | cut -d' ' -f1)"
   plan="$(printf '%s\n%s %s %s' "$(dirname "$prior")" "$old" "$next" "${prior##*/}")"
   pin="$(printf '%s\n' "$plan" | sha256sum | cut -d' ' -f1)"
