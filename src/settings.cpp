@@ -80,6 +80,7 @@ REXCVAR_DEFINE_BOOL(ssf2t_launcher_fullscreen, false, "SSF2T",
                     "Launcher was left in its own F11 fullscreen, written by the launcher");
 REXCVAR_DEFINE_BOOL(ssf2t_infinite_time, false, "SSF2T",
                     "Prevents the fight timer from decreasing (F10 toggles it)");
+REXCVAR_DEFINE_BOOL(ssf2t_classic_arcade_colour, false, "SSF2T", "Use the classic player colour in Classic Arcade");
 REXCVAR_DEFINE_STRING(ssf2t_cpu_palette, "remix", "SSF2T",
                      "Offline CPU opponent palette: remix, classic or random");
 
@@ -102,6 +103,7 @@ std::vector<std::string> GameSettingKeys() {
       kFightAreaSetting,
       kInfiniteTimeSetting,
       "ssf2t_cpu_palette",
+      "ssf2t_classic_arcade_colour",
       ssf2t::character::kEnableAkumaSetting,
       ssf2t::character::kAkumaBugFixesSetting,
       ssf2t::character::kEnableUltraFightersSetting,

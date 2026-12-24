@@ -119,6 +119,7 @@ public final class MainActivity extends SDLActivity {
                 {"skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
                 {"enable_akuma", "SSF2T_ANDROID_AKUMA"},
                 {"akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
+                {"classic_arcade_colour", "SSF2T_ANDROID_PLAYER_CLASSIC"},
                 {"cpu_palette", "SSF2T_ANDROID_CPU_PALETTE"},
                 {"frame_counter", "SSF2T_ANDROID_FRAME_COUNTER"},
                 {AndroidGameOptions.FIGHT_AREA, "SSF2T_ANDROID_FIGHT_AREA"},

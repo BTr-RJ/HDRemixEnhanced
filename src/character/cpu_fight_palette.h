@@ -8,15 +8,14 @@
 #include <rex/logging.h>
 
 #include "character/evil_ryu_palette.h"
+#include "character/offline_palette.h"
 #include "character/select_activity.h"
 #include "character/versus_cpu.h"
 #include "netplay/fight_snapshot.h"
 
 namespace ssf2t::character {
 
-// Host-side state used only while drawing the offline CPU opponent.
-inline std::optional<uint8_t> cpu_fight_palette;
-inline bool cpu_fight_palette_pending = false;
+inline OfflinePalette offline_palette;
 
 inline int CpuPaletteSide(uint8_t mode, const netplay::GuestMemory& memory, uint32_t block) {
   if (mode == kLocalVersusGameMode) return GlobalVersusCpu().SideIn(mode);
@@ -28,44 +27,34 @@ inline int CpuPaletteSide(uint8_t mode, const netplay::GuestMemory& memory, uint
 }
 
 template <typename H, typename Draw>
-void DrawCpuFightPalette(uint8_t* base, std::string_view palette, Draw draw) {
+void DrawCpuFightPalette(uint8_t* base, std::string_view palette, bool player_classic, bool vs, Draw draw) {
   using Game = typename H::Netplay;
   const netplay::GuestMemory memory{base};
   const auto mode = memory.U8(Game::kGameMode);
-  if ((palette != "classic" && palette != "random") || OnlineSelectMode(mode) || CharacterSelectActive() ||
-      memory.U32(Game::kStateFunction) != Game::kFightLoop) return draw();
-  if (palette == "random" && !cpu_fight_palette && !cpu_fight_palette_pending) return draw();
-
+  if (OnlineSelectMode(mode)) return draw();
+  player_classic = player_classic && mode == kArcadeGameMode && ClassicStyle(memory.U8(0x83A387E5));
+  if (!player_classic && palette != "classic" && palette != "random") return draw();
+  if (!vs && (CharacterSelectActive() || memory.U32(Game::kStateFunction) != Game::kFightLoop)) return draw();
   const uint32_t block = memory.U32(Game::kFighterBlockPointer);
   if (!netplay::PlausibleGuestPointer(block)) return draw();
   const int side = CpuPaletteSide(mode, memory, block);
   if (side < 0) return draw();
 
-  uint8_t& colour = *GuestHost(base, side == 0 ? H::kColourP1 : H::kColourP2);
-  const uint8_t saved = colour;
-  uint8_t selected = 8;  // TU023's native jab slot is the classic CPU palette.
-  if (palette == "classic" || !cpu_fight_palette) {
-    const int cpu = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[side]);
-    const int human = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[1 - side]);
-    const auto human_colour = memory.U8(side == 0 ? H::kColourP2 : H::kColourP1);
-    const bool mirror = cpu >= 0 && cpu == human;
-    if (palette == "random") {
-      static std::mt19937 engine(std::random_device{}());
-      selected = uint8_t(std::uniform_int_distribution<int>(0, kPaletteColours - 1)(engine));
-      if (mirror && selected == human_colour) selected = uint8_t((selected + 1) % kPaletteColours);
-      cpu_fight_palette = selected;
-      cpu_fight_palette_pending = false;
-      REXLOG_DEBUG("CPU opponent palette drawn for fight: side={} colour={}", side + 1, int(selected));
-    } else if (mirror && selected == human_colour) {
-      selected = saved;
-    }
-  }
-  if (palette == "random") selected = *cpu_fight_palette;
-
-  // This substitution lives inside the native draw and never reaches a game update.
-  colour = selected;
+  DrawColours colours{*GuestHost(base, side == 0 ? H::kColourP2 : H::kColourP1),
+                      *GuestHost(base, side == 0 ? H::kColourP1 : H::kColourP2)};
+  if (player_classic) colours.human = 8;
+  const auto cpu = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[side]);
+  const auto human = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[1 - side]);
+  const bool mirror = cpu >= 0 && cpu == human;
+  const bool first = !offline_palette.choice || vs != offline_palette.preview;
+  colours.cpu = offline_palette.Cpu(vs, palette, colours.cpu, colours.human, mirror, kPaletteColours, [] {
+    static std::mt19937 engine(std::random_device{}());
+    return uint8_t(std::uniform_int_distribution<int>(0, kPaletteColours - 1)(engine));
+  });
+  if (player_classic && mirror && colours.cpu == colours.human) colours.cpu = (colours.cpu + 1) % kPaletteColours;
+  if (first && offline_palette.choice)
+    REXLOG_DEBUG("Offline palette: vs={} cpuSide={} cpu={} player={}", vs, side + 1, int(colours.cpu), int(colours.human));
   draw();
-  colour = saved;
 }
 
 }  // namespace ssf2t::character

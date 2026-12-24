@@ -132,6 +132,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
              std::pair{"ssf2t_skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
              std::pair{"ssf2t_enable_akuma", "SSF2T_ANDROID_AKUMA"},
              std::pair{"ssf2t_akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
+             std::pair{"ssf2t_classic_arcade_colour", "SSF2T_ANDROID_PLAYER_CLASSIC"},
              std::pair{"ssf2t_cpu_palette", "SSF2T_ANDROID_CPU_PALETTE"},
              std::pair{"ssf2t_show_frame_counter", "SSF2T_ANDROID_FRAME_COUNTER"},
              std::pair{"ssf2t_fight_area", "SSF2T_ANDROID_FIGHT_AREA"},

@@ -594,18 +594,23 @@ REX_HOOK_RAW(base013_sub_82179ED8) {
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_HOOK_RAW(tu023_sub_8217AC20) {
   using namespace ssf2t::character;
-  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette), [&] {
+  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
+                                         REXCVAR_GET(ssf2t_classic_arcade_colour), false, [&] {
     DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
   });
 }
 REX_HOOK_RAW(tu023_sub_82381458) {
   // All TU023 fight setup paths clear both fighters' round wins here.
-  ssf2t::character::cpu_fight_palette.reset();
-  ssf2t::character::cpu_fight_palette_pending = true;
+  ssf2t::character::offline_palette.BeginFight();
   __imp__tu023_sub_82381458(ctx, base);
 }
 REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
-  ssf2t::character::DrawPortraits<ssf2t::character::TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_82179EF8);
+  using namespace ssf2t::character;
+  auto portraits = [&] { DrawPortraits<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_82179EF8); };
+  // Presentation 5 calls 821791A8, which indexes both portrait palette rows by colour.
+  if (ssf2t::netplay::GuestMemory{base}.U32(kPresentationMode) != 5) return portraits();
+  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
+                                         REXCVAR_GET(ssf2t_classic_arcade_colour), true, portraits);
 }
 #endif

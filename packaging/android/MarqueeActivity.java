@@ -246,6 +246,7 @@ public final class MarqueeActivity extends Activity {
                 toggle(gameplay, "Skip intro", "skip_intro", false);
                 toggle(gameplay, "Frame counter", "frame_counter", false);
                 toggle(gameplay, "Infinite Time", "infinite_time", false);
+                toggle(gameplay, "Classic Arcade player color", "classic_arcade_colour", false);
                 choose(gameplay, "CPU opponent colors",
                     new String[]{"HD Remix Default", "Classic SFII Colors", "Random Colors"},
                     new String[]{"remix", "classic", "random"}, "cpu_palette", "remix", false);
