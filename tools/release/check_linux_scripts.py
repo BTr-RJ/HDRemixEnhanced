@@ -83,6 +83,9 @@ def check_appimage(image, trusted_build=False, evidence=None):
         if image.name != 'HDRemixEnhanced-v' + version + '-linux-x64-bootstrap.AppImage':
             raise ValueError('Unexpected Linux catalog name')
         check(root, version)
+        if version == '0.65.0' and (root / 'source/eos/eos-live-client.json').is_file():
+            from character_delivery import verify
+            verify(root, 'linux')
         for name in ('AppRun', 'usr/bin/HDRemixEnhanced', 'usr/bin/ssf2t-setup', 'build-local-linux.sh', 'build-linux-core.sh'):
             path = root / name
             if path.is_symlink() or not path.stat().st_mode & 0o111:

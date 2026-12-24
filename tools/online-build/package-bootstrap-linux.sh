@@ -17,6 +17,10 @@ if [[ -n "${9:-}" ]]; then version="$version-$9"; fi
 eos_runtime="${10:-}"
 live_client="${11:-}"
 marquee="${12:-}"
+character_tool="$root/tools/release/character_delivery.py"
+if [[ "$version" == 0.65.0 && -n "$live_client" ]]; then
+  python3 "$character_tool" review linux
+fi
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 . "$root/tools/linux-policy.sh"
@@ -179,6 +183,9 @@ for path in kit.rglob('*'):
             raise SystemExit(f'Original or recompiled game content: {path}')
 PY
 
+if [[ "$version" == 0.65.0 && -n "$live_client" ]]; then
+  python3 "$character_tool" stage linux "$kit"
+fi
 python3 "$root/tools/release/check_linux_scripts.py" --normalize "$kit"
 ARCH=x86_64 "$appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$runtime" \
   "$kit" "$out/$base$appimage_suffix.AppImage"

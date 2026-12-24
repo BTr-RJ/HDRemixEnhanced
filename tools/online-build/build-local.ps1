@@ -45,6 +45,7 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
         'build-kit.json' = '0791c71596284196756ca5a7f1028bfd971c0ed06560706efc8069492566d76b'
         'build-local.ps1' = 'ef8b8b327b8f84956a7d444ea25b9aa2a7d1f39ca951bae28914774f98f96961'
         'recomplauncher.json' = '18ea306540e283f510bf23e4c26a254e8da7d97765fd3cc8e8daca348883d3d5'
+        'ssf2t-setup.exe' = 'df7b3c614d684e6aff94014b1992c3db6a7ac453ae7e48b6d0503fc78ce5fba8'
         'HDRemixEnhanced.exe' = 'fa7cac05156f79866d1bff50fa827345ebf193a19a49fbb24faa3ec7ea6ccb92'
     }
     if ((Get-FileHash -LiteralPath $program).Hash -eq '63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc') {
@@ -52,6 +53,7 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
             'build-kit.json' = 'e16af69d515e3fbb2c4c41d22950576296e7cd17aed593a5a04bcab72247e013'
             'build-local.ps1' = '5769df5fad1804e5b4317238c0cd944a0b6d02431e7dcc6f098dbc300f81ded7'
             'recomplauncher.json' = 'd64b8c104cc55756d46cf7e00f0d7525f23d325136550b3eb127761a2f602421'
+            'ssf2t-setup.exe' = 'df7b3c614d684e6aff94014b1992c3db6a7ac453ae7e48b6d0503fc78ce5fba8'
             'HDRemixEnhanced.exe' = '63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc'
         }
     }
@@ -68,6 +70,21 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
         if ($prior[$row.path] -eq $row.sha256) { continue }
         $key = "source/$($row.path)"
         $delta[$key] = if ($prior.ContainsKey($row.path)) { $prior[$row.path] } else { '0' * 64 }
+    }
+    # Keep the repair source with the installed launcher after a signed update.
+    # Never replace an existing file owned by the player in the old kit.
+    $delivery = Get-LocalBuildPath $Kit 'assets/characters'
+    if ([IO.Directory]::Exists($delivery)) {
+        . (Get-LocalBuildPath $Source 'tools/character-packages.ps1')
+        $table = Get-LocalBuildPath $Source 'src/character/character_packages.h'
+        $items = @(Get-CharacterPackages $table | Where-Object { $_.Need -eq 'kRequired' })
+        if ($items.Count -ne 8 -or @(Test-CharacterPackages $delivery $items).Count) {
+            throw 'Invalid character data in the signed update.'
+        }
+        foreach ($entry in $items) {
+            $key = "assets/characters/$($entry.File)"
+            if (!(Test-Path -LiteralPath (Get-LocalBuildPath $dir $key))) { $delta[$key] = '0' * 64 }
+        }
     }
     foreach ($item in $baseline.Keys) { $delta[$item] = $baseline[$item] }
     $records = @($dir)

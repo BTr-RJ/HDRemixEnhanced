@@ -26,6 +26,12 @@ $cmakeText = Get-Content -LiteralPath (Join-Path $root 'CMakeLists.txt') -Raw
 if ($cmakeText -notmatch 'project\(ssf2t_hd_remix VERSION (\d+\.\d+\.\d+)') { throw 'Project version missing.' }
 $version = $Matches[1]
 if ($Prerelease) { $version += "-$Prerelease" }
+$characterTool = Join-Path $root 'tools/release/character_delivery.py'
+$includeCharacters = $version -eq '0.65.0' -and $EosLiveConfig
+if ($includeCharacters) {
+    & python $characterTool review windows
+    if ($LASTEXITCODE) { throw 'The Windows release lacks character distribution coverage.' }
+}
 if ($EosLiveConfig -and (!$EosRuntimeDirectory -or !$EosSdkArchive)) {
     throw 'Live requires the Windows EOS bridge and the pinned Epic SDK archive.'
 }
@@ -143,6 +149,10 @@ $inventory = @(
 $utf8 = [Text.UTF8Encoding]::new($false)
 $catalog = @{ format = 1; version = $version; release_sdk = $true; files = $inventory } | ConvertTo-Json -Depth 5
 [IO.File]::WriteAllText((Join-Path $stage 'build-kit.json'), $catalog, $utf8)
+if ($includeCharacters) {
+    & python $characterTool stage windows $stage
+    if ($LASTEXITCODE) { throw 'Could not stage verified Windows character resources.' }
+}
 Copy-Item -LiteralPath $SetupExe -Destination (Join-Path $stage 'ssf2t-setup.exe')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'bootstrap-tools.ps1'),
     (Join-Path $PSScriptRoot 'build-local.ps1') -Destination $stage
@@ -188,6 +198,10 @@ if ($MarqueeDirectory) {
 [IO.File]::WriteAllText((Join-Path $stage 'recomplauncher.json'), ($launcher | ConvertTo-Json -Depth 20), $utf8)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+if ($includeCharacters) {
+    & python $characterTool verify windows $zip
+    if ($LASTEXITCODE) { throw 'The packaged character resources failed validation.' }
+}
 if ($MarqueeDirectory) {
     & python (Join-Path $root 'tools/release/check_runtime_kit.py') $zip $version --retire-stage $stage
     if ($LASTEXITCODE -ne 0) { throw 'Invalid Windows bootstrap package.' }
