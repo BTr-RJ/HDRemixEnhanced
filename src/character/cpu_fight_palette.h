@@ -34,14 +34,20 @@ void DrawCpuFightPalette(uint8_t* base, std::string_view palette, bool player_cl
   if (OnlineSelectMode(mode)) return draw();
   player_classic = player_classic && mode == kArcadeGameMode && ClassicStyle(memory.U8(0x83A387E5));
   if (!player_classic && palette != "classic" && palette != "random") return draw();
-  if (!vs && (CharacterSelectActive() || memory.U32(Game::kStateFunction) != Game::kFightLoop)) return draw();
+  // The sprite callback also runs on every VS frame. Never count those draws as round starts.
+  if (!vs && (memory.U32(0x83A2130C) == 3 || CharacterSelectActive() ||
+              memory.U32(Game::kStateFunction) != Game::kFightLoop)) return draw();
   const uint32_t block = memory.U32(Game::kFighterBlockPointer);
   if (!netplay::PlausibleGuestPointer(block)) return draw();
   const int side = CpuPaletteSide(mode, memory, block);
   if (side < 0) return draw();
 
-  DrawColours colours{*GuestHost(base, side == 0 ? H::kColourP2 : H::kColourP1),
-                      *GuestHost(base, side == 0 ? H::kColourP1 : H::kColourP2)};
+  const auto colour = [&](int player) -> uint8_t& {
+    const auto address = vs ? block + netplay::kFighterOffsets[player] + 0x3B1
+                            : (player == 0 ? H::kColourP1 : H::kColourP2);
+    return *GuestHost(base, address);
+  };
+  DrawColours colours{colour(1 - side), colour(side)};
   if (player_classic) colours.human = 8;
   const auto cpu = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[side]);
   const auto human = netplay::FighterCharacter(memory, block + netplay::kFighterOffsets[1 - side]);
