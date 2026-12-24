@@ -1,8 +1,12 @@
 #pragma once
 #include "packs.h"
 // Compile the implementations in the music playback translation unit only.
+#ifdef SSF2T_DECODER_DECLARATIONS
+#define STB_VORBIS_HEADER_ONLY
+#else
 #define DR_MP3_IMPLEMENTATION
 #define DR_WAV_IMPLEMENTATION
+#endif
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "codecs/dr_mp3.h"
 #include "codecs/dr_wav.h"
@@ -25,7 +29,8 @@ struct Decoder {
   }
   bool open(const Track& t) {
     if (!safe(t.file) || !fs::is_regular_file(t.file) || fs::file_size(t.file)>128*MiB) return false;
-    auto ext=t.file.extension();
+    auto ext=t.file.extension().string();
+    for (char& ch:ext) if (ch>='A' && ch<='Z') ch+='a'-'A';
     if (ext==".ogg") {
 #ifdef _WIN32
       FILE* file=_wfopen(t.file.c_str(),L"rb");

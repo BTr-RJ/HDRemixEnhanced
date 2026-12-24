@@ -1,6 +1,7 @@
 # A separate entry point using the same Marquee dialog and settings as the game.
 set(_marquee_sources
     src/marquee_main.cpp
+    src/music/preview.cpp
     src/active_log.cpp
     src/character/character_setting_flags.cpp
     src/character/character_packages.cpp

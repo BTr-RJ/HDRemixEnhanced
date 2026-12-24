@@ -185,6 +185,7 @@ set(SSF2T_SOURCES
     src/character/evil_ryu_results.cpp
     src/character/ultra_audio_hook.cpp
     src/music/playback.cpp
+    src/music/preview.cpp
     src/character/ultra_results_hook.cpp
     src/character/ultra_winner_hook.cpp
     src/character/ultra_ending.cpp

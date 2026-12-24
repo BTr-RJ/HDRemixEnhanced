@@ -60,7 +60,7 @@ inline bool audio(std::string_view s) {
       stem.back()>='0' && stem.back()<='9') return false;
   return s.ends_with(".ogg") || s.ends_with(".wav") || s.ends_with(".mp3");
 }
-inline Pack read(const Path& dir) {
+inline Pack read(const Path& dir,bool drafts=false) {
   auto file = dir/"soundtrack.toml";
   require(safe(dir) && safe(file) && fs::is_regular_file(file) && fs::file_size(file)<=65536);
   std::ifstream stream(file,std::ios::binary);
@@ -75,7 +75,8 @@ inline Pack read(const Path& dir) {
   Pack p{text("id"),text("name"),text("author"),text("version"),text("description"),text("license"),dir};
   require(token(p.id) && p.id!="-" && !p.name.empty());
   auto* tracks=doc["tracks"].as_table();
-  require(tracks && !tracks->empty() && tracks->size()<=slots);
+  require(tracks && tracks->size()<=slots &&
+          (!tracks->empty() || (drafts && doc["editor_draft"].value_or(false))));
   std::set<std::string> seen;
   for (auto&& [key,node]:*tracks) {
     std::string k(key.str());
@@ -102,7 +103,7 @@ inline Pack read(const Path& dir) {
   }
   return p;
 }
-inline std::vector<Pack> scan(const Path& root) {
+inline std::vector<Pack> scan(const Path& root,bool drafts=false) {
   std::vector<Pack> result;
   auto dir=root/"packs";
   if (!safe(dir)) return result;
@@ -110,9 +111,9 @@ inline std::vector<Pack> scan(const Path& root) {
   std::error_code ec;
   for (fs::directory_iterator i(dir,ec),end; !ec && i!=end; i.increment(ec)) {
     try {
-      auto p=read(i->path());
+      auto p=read(i->path(),drafts);
       if (!ids.insert(p.id).second) duplicates.insert(p.id);
-      else if (!p.tracks.empty()) result.push_back(std::move(p));
+      else if (drafts || !p.tracks.empty()) result.push_back(std::move(p));
     } catch (...) {}
   }
   std::erase_if(result,[&](const Pack& p){return duplicates.contains(p.id);});

@@ -1,5 +1,6 @@
 #include "launcher.h"
-#include "music/import.h"
+#include "music/editor.h"
+#include "music/preview.h"
 #include "build_cleanup.h"
 #include <future>
 
@@ -309,7 +310,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     ImGui::BeginDisabled(starting_);
     launcher_->SetPixelRatio(g_font_density);
+    editor_frame_=false;
     const trg::Result result = launcher_->Frame();
+    if (!editor_frame_ && preview_.active) preview_.stop();
     ImGui::EndDisabled();
     if (starting_) {
       DrawStartingMessage();
@@ -330,7 +333,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
 
   // Every PLAY (mouse, Enter, Xbox Start) ends here. The one save happens here; StartGame never saves.
   void RequestPlay() {
-    if (starting_ || install_.running() || !playable_) {
+    preview_.stop();
+    if (starting_ || install_.running() || !playable_ || music_task_.valid()) {
       return;
     }
     if (!launcher_->Save()) {
@@ -1092,6 +1096,11 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   // Runs every frame: on Linux the dialog answers on a later one.
   void PollFilePicker() {
     const std::optional<FilePick> pick = file_picker_.Take();
+    if (pick && track_picker_) {
+      track_picker_=false;
+      if (pick->status==FilePick::Status::kSelected && !starting_) ReplaceTrack(PathFromUtf8(pick->path));
+      return;
+    }
     if (pick && music_picker_) {
       music_picker_=false;
       if (pick->status==FilePick::Status::kSelected && !starting_) {
@@ -1538,6 +1547,170 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     });
   }
 
+  music::Preview preview_;
+  bool track_picker_=false, confirm_pack_=false, editor_open_=false, new_pack_=false;
+  int track_slot_=67, edit_index_=-1, loop_begin_=0, loop_end_=0;
+  float track_gain_=1;
+  char edit_name_[257]{};
+  std::string editing_;
+  std::future<std::string> music_task_;
+  bool editor_frame_=false;
+
+  template<class F> void EditMusic(F op) {
+    preview_.stop();
+    if (music_task_.valid()) return;
+    music_task_=std::async(std::launch::async,[op=std::move(op)]() mutable -> std::string {
+      try { return op(); } catch (...) { return {}; }
+    });
+  }
+  void ReplaceTrack(const std::filesystem::path& file) {
+    auto root=paths_.user_dir/"custom_music";
+    EditMusic([root,id=editing_,slot=track_slot_,file]{
+      music::Track t{file};
+      music::require(music::playable(t));
+      music::editor::change(music::editor::load(root,id),slot,t);
+      return "Track saved.";
+    });
+  }
+  void MusicEditor(const std::filesystem::path& root,const music::Pack* active) {
+    using namespace music;
+    editor_frame_=true;
+    if (preview_.failed.exchange(false)) launcher_->SetStatus(Tr("Invalid file"),5);
+    if (music_task_.valid()) {
+      if (music_task_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) {
+        ImGui::TextUnformatted(Tr("Working..."));
+      } else {
+        auto result=music_task_.get();
+        launcher_->SetStatus(Tr(result.empty()?"Invalid soundtrack pack":result.c_str()),6);
+        music_loaded_=false;
+        editing_.clear(); edit_index_=-1;
+      }
+      return;
+    }
+    if (ImGui::Button(Tr("Create pack"))) {
+      new_pack_=true; edit_name_[0]=0; editor_open_=true;
+      preview_.stop();
+    }
+    if (active) {
+      ImGui::SameLine();
+      if (ImGui::Button(Tr(editor_open_ && !new_pack_ ? "Close editor" : "Edit pack"))) {
+        editor_open_=new_pack_ || !editor_open_;
+        new_pack_=false; editing_.clear(); preview_.stop();
+      }
+    }
+    if (!editor_open_) return;
+    ImGui::Separator();
+    if (new_pack_) {
+      ImGui::InputText(Tr("Pack name"),edit_name_,sizeof edit_name_);
+      if (ImGui::Button(Tr("Create and select"))) {
+        EditMusic([root,name=std::string(edit_name_),gain=selected_.gain]{
+          auto id=editor::create(root,name);
+          require(save(root,{true,id,gain}));
+          return "Pack saved.";
+        });
+        new_pack_=false;
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(Tr("Cancel"))) { new_pack_=false; editor_open_=false; editing_.clear(); }
+      return;
+    }
+    if (!active) return;
+    if (editing_!=active->id) {
+      editing_=active->id; confirm_pack_=false; edit_index_=-1;
+      std::snprintf(edit_name_,sizeof edit_name_,"%s",active->name.c_str());
+    }
+    const bool columns=ImGui::GetContentRegionAvail().x>=ImGui::GetFontSize()*70 &&
+        ImGui::BeginTable("##track_layout",2,ImGuiTableFlags_SizingStretchProp|ImGuiTableFlags_BordersInnerV);
+    if (columns) {
+      ImGui::TableSetupColumn("##library",ImGuiTableColumnFlags_WidthStretch,0.42f);
+      ImGui::TableSetupColumn("##track",ImGuiTableColumnFlags_WidthStretch,0.58f);
+      ImGui::TableNextColumn();
+    }
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##name",Tr("Pack name"),edit_name_,sizeof edit_name_);
+    if (ImGui::Button(Tr("Rename pack"))) {
+      EditMusic([p=*active,name=std::string(edit_name_)]{editor::renamePack(p,name);return "Pack saved.";});
+    }
+    if (!active->tracks.empty() && ImGui::Button(Tr("Export ZIP"))) {
+      EditMusic([root,p=*active]{
+        const auto dir=root/"exports";
+        fs::create_directories(dir);require(safe(dir));
+        editor::exportZip(p,dir/(p.id+"-"+editor::stamp()+".zip"));
+        return "ZIP saved in custom_music/exports.";
+      });
+    }
+    if (ImGui::Button(Tr("Open exports folder"))) {
+      std::error_code ec;
+      std::filesystem::create_directories(root/"exports",ec);
+      if (!ec) trg::OpenInFileManager(Utf8(root/"exports"));
+    }
+    if (columns) ImGui::TableNextColumn(); else ImGui::Separator();
+    auto label=[&](int n) {
+      auto name=editor::key(n);
+      if (auto hint=editor::hint(n)) name+="  "+std::string(Tr(hint));
+      return name+"  -  "+Tr(active->tracks.contains(n)?"Custom":"Original");
+    };
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##events",label(track_slot_).c_str())) {
+      for (int i=0;i<int(slots);++i) {
+        if (ImGui::Selectable(label(i).c_str(),i==track_slot_)) {track_slot_=i;preview_.stop();}
+        if (i==track_slot_) ImGui::SetItemDefaultFocus();
+      }
+      ImGui::EndCombo();
+    }
+    if (ImGui::Button(Tr("Replace track"))) {
+      preview_.stop();track_picker_=true;file_picker_.Open(Tr("Replace track"));
+    }
+    if (columns) ImGui::SameLine();
+    ImGui::TextDisabled("OGG Vorbis / MP3 / WAV");
+    const auto it=active->tracks.find(track_slot_);
+    if (it!=active->tracks.end()) {
+      auto t=it->second;
+      ImGui::TextWrapped("%s",t.file.filename().string().c_str());
+      if (edit_index_!=track_slot_) {
+        track_gain_=t.volume;loop_begin_=int(t.begin);loop_end_=int(t.end); edit_index_=track_slot_;
+      }
+      if (columns) ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x*0.52f);
+      ImGui::SliderFloat(Tr("Track volume"),&track_gain_,0,1,"%.2f");
+      ImGui::InputInt(Tr("Loop start (ms)"),&loop_begin_,100,1000);
+      ImGui::InputInt(Tr("Loop end (ms)"),&loop_end_,100,1000);
+      if (columns) ImGui::PopItemWidth();
+      ImGui::TextWrapped("%s",Tr("Set both to zero to loop the whole file."));
+      t.volume=track_gain_;t.begin=loop_begin_;t.end=loop_end_;
+      preview_.gain=track_gain_*selected_.gain;
+      bool ok=(!loop_begin_ && !loop_end_) || (loop_begin_>=0 && loop_begin_<loop_end_ && loop_end_<=3600000);
+      if (!ok) ImGui::TextUnformatted(Tr("Invalid loop"));
+      if (preview_.active) {
+        if (ImGui::Button(Tr("Stop preview"))) preview_.stop();
+      } else if (ok && ImGui::Button(Tr("Preview"))) preview_.play(t);
+      if (columns && ok) ImGui::SameLine();
+      if (ok && ImGui::Button(Tr("Save track"))) {
+        EditMusic([p=*active,slot=track_slot_,t]{ require(playable(t)); editor::change(p,slot,t);return "Track saved."; });
+      }
+      if (ImGui::Button(Tr("Restore original track"))) {
+        EditMusic([p=*active,slot=track_slot_]{ editor::change(p,slot,{},true);return "Track saved."; });
+      }
+    }
+    if (columns) ImGui::EndTable();
+    ImGui::Separator();
+    if (ImGui::Button(Tr("Original Soundtrack"))) {
+      preview_.stop();
+      if (save(root,{false,"",selected_.gain})) { editor_open_=false;music_loaded_=false; }
+    }
+    if (columns) ImGui::SameLine();
+    if (!confirm_pack_) {
+      if (ImGui::Button(Tr("Delete pack"))) confirm_pack_=true;
+    } else {
+      ImGui::TextWrapped("%s  %s",Tr("Delete this pack and its audio?"),active->name.c_str());
+      if (ImGui::Button(Tr("Delete pack"))) {
+        EditMusic([root,p=*active]{editor::erasePack(root,p);return "Pack removed.";});
+        confirm_pack_=false; editor_open_=false;
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(Tr("Cancel"))) confirm_pack_=false;
+    }
+  }
+
   bool music_loaded_ = false, music_picker_ = false;
   music::Selection selected_;
   std::vector<music::Pack> packs_;
@@ -1568,9 +1741,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       }
       if (!music_loaded_) {
         selected_=music::selection(root);
-        packs_=music::scan(root);
+        packs_=music::scan(root,true);
         music_loaded_=true;
       }
+      ImGui::BeginDisabled(music_task_.valid() || file_picker_.pending() || importing_.valid());
       bool changed=ImGui::Checkbox(Tr("Custom Music"),&selected_.enabled);
       const music::Pack* active=nullptr;
       for (const auto& p:packs_) if (p.id==selected_.id) active=&p;
@@ -1589,15 +1763,18 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       }
       if (active) {
         ImGui::TextWrapped("%s  %s    %s    %zu %s   %.1f MiB",active->name.c_str(),active->version.c_str(),
-          active->author.c_str(),active->tracks.size(),Tr("tracks"),double(active->bytes)/music::MiB);
+          active->author.c_str(),active->tracks.size(),Tr(active->tracks.size()==1?"track":"tracks"),double(active->bytes)/music::MiB);
         if (!active->description.empty()) ImGui::TextWrapped("%s",active->description.c_str());
       }
       ImGui::SliderFloat(Tr("Music volume"),&selected_.gain,0,1,"%.2f");
+      if (changed) { preview_.stop(); editing_.clear(); new_pack_=false; }
       if ((changed || ImGui::IsItemDeactivatedAfterEdit()) && !music::save(root,selected_)) {
         launcher_->SetStatus(Tr("Invalid soundtrack pack"),6);
         music_loaded_=false;
       }
-      ImGui::BeginDisabled(importing_.valid() || file_picker_.pending() || install_.running());
+      if (!changed) MusicEditor(root,active);
+      ImGui::EndDisabled();
+      ImGui::BeginDisabled(music_task_.valid() || importing_.valid() || file_picker_.pending() || install_.running());
       if (!conflict_.empty()) {
         ImGui::TextUnformatted(conflict_.c_str());
         if (ImGui::Button(Tr("Replace soundtrack pack?"))) ImportMusic(conflict_);
