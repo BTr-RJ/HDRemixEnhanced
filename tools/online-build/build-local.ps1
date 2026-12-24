@@ -139,7 +139,11 @@ $ownedStage = $null
 try {
     # Older launchers remove their temporary logs on failure. Keep a local build transcript.
     $diagnostic = Get-LocalBuildPath $work 'last-build.log'
-    $transcript = [IO.StreamWriter]::new($diagnostic, $false, [Text.UTF8Encoding]::new($false))
+    $transcript = if ($env:HDREMIX_NO_LOG_FILES -eq '1') {
+        [IO.StreamWriter]::new([IO.Stream]::Null)
+    } else {
+        [IO.StreamWriter]::new($diagnostic, $false, [Text.UTF8Encoding]::new($false))
+    }
     $transcript.AutoFlush = $true
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($DataRoot))
     $transcript.WriteLine("Windows build $([Environment]::OSVersion.Version), x64=$([Environment]::Is64BitOperatingSystem), free bytes=$($drive.AvailableFreeSpace), kit=$($catalog.version)")
@@ -301,7 +305,8 @@ try {
 } catch {
     $failure = $_.Exception.Message
     if ($transcript) { $transcript.WriteLine($failure) }
-    Write-Host "Build failed. See build-cache/last-build.log. $failure"
+    if ($env:HDREMIX_NO_LOG_FILES -eq '1') { Write-Host "Build failed. $failure" }
+    else { Write-Host "Build failed. See build-cache/last-build.log. $failure" }
     exit 1
 } finally {
     if ($ownedStage -and (Test-Path -LiteralPath $ownedStage -PathType Container)) {

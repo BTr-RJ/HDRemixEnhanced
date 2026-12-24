@@ -140,7 +140,7 @@ staging="$(mktemp -d "$work/stage.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
 export PROOT_TMP_DIR="$staging"
 build=(/usr/bin/env -i HOME=/work LANG=C.UTF-8 PATH=/opt/cmake/bin:/usr/local/bin:/usr/bin:/bin
-       /bin/bash /kit/build-linux-core.sh "$version")
+       HDREMIX_NO_LOG_FILES="${HDREMIX_NO_LOG_FILES:-}" /bin/bash /kit/build-linux-core.sh "$version")
 if command -v unshare >/dev/null && command -v curl >/dev/null &&
     unshare --user --map-root-user --map-auto --mount true 2>/dev/null; then
   mkdir -p "$tools/sys"

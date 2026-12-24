@@ -134,6 +134,7 @@ class MarqueeApp final : public rex::ReXApp {
     if (data_.empty()) return;
     paths.game_data_root = data_ / "game";
     paths.user_data_root = data_ / "user";
+    if (ConfigureLogDestination(PlayerSettingsPath(paths.user_data_root))) return;
     // Keep Marquee logs under the selected persistent directory.
     if (!data_.empty() && rex::cvar::GetFlagByName("log_file").empty()) {
       if (const auto log = NextLogFile(paths.user_data_root / "logs", "marquee"); !log.empty()) {

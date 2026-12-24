@@ -1977,15 +1977,13 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     ui.ResetAllRow();
     ui.Heading("Diagnostics");
-    if (ui.Toggle("Detailed logging", "Keeps logs for normal sessions. Crash diagnostics are always preserved.",
-                  "detailed_logging", true)) {
-      rex::cvar::SetFlagByName("detailed_logging", settings_.Get("detailed_logging", "true"));
-      ApplyDetailedLogging();
-    }
+    ui.Choice("File logging", "Applies on next launch.", "ssf2t_logging", "detailed",
+              {{"off", "Off"}, {"essential", "Essential"}, {"detailed", "Detailed"}});
     if (ui.ButtonRow("Logs folder", "Open the folder containing session and crash logs", "Open logs folder")) {
       OpenLogsFolder();
     }
-    ui.Help("Off discards normal session logs. Crash, setup and update reports may remain.");
+    ui.Help("Off writes no project logs. The system may keep its own reports.");
+    ui.Help("Essential keeps failures and setup reports. Detailed also keeps session logs.");
     if (ImGui::Button(Tr("Clean old logs"))) {
       TrimSessionLogs(paths_.logs_dir,true);
       launcher_->SetStatus(Tr("Cleanup complete."),4);

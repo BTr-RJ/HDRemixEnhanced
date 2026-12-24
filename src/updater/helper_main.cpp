@@ -139,7 +139,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     write("exit code: " + std::to_string(kBadJob));
     return kBadJob;
   }
-  if (!job->log_file.empty()) {
+  if (!job->log_file.empty() && !std::getenv("HDREMIX_NO_LOG_FILES")) {
     log.close();
     log.open(job->log_file, std::ios::binary | std::ios::app);
   }

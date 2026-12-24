@@ -55,6 +55,7 @@ inline constexpr char kTearingSetting[] = "vulkan_allow_present_mode_immediate";
 inline std::filesystem::path PlayerSettingsPath(const std::filesystem::path& user_data_root) {
   return user_data_root / "settings.toml";
 }
+bool ConfigureLogDestination(const std::filesystem::path& path);
 void LoadPlayerSettings(const std::filesystem::path& path);
 
 // Sets the Xenos native_2x_msaa cvar from the launcher's Multisampling choice. Call once the GPU plugin

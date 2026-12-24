@@ -4,8 +4,12 @@ set -euo pipefail
 version="$1"
 log=/work/last-build.log
 [[ ! -L "$log" ]] || exit 1
-exec > >(tee "$log") 2>&1
-trap 'echo "Build failed. See build-cache/linux/last-build.log (line $LINENO)."' ERR
+if [[ "${HDREMIX_NO_LOG_FILES:-}" == 1 ]]; then
+  trap 'echo "Build failed (line $LINENO)."' ERR
+else
+  exec > >(tee "$log") 2>&1
+  trap 'echo "Build failed. See build-cache/linux/last-build.log (line $LINENO)."' ERR
+fi
 source=/work/source
 mkdir -p "$source"
 rsync -rlpc --delete --exclude '/generated/' --exclude '/out/' /kit/source/ "$source/"

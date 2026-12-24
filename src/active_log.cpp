@@ -23,6 +23,7 @@ std::filesystem::path FileSinkTarget(const spdlog::logger& logger) {
 
 std::filesystem::path ActiveLogFile() {
   const std::string configured = rex::cvar::GetFlagByName("log_file");
+  if (configured == "NUL" || configured == "/dev/null") return {};
   if (!configured.empty()) {
     return std::filesystem::path(std::u8string(configured.begin(), configured.end()));
   }

@@ -97,6 +97,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
       paths.game_data_root = DefaultGameDataRoot();
     }
     ChooseUserData(paths, port_folder);
+    if (ConfigureLogDestination(PlayerSettingsPath(paths.user_data_root))) return;
     if (const auto inherited = TakeInheritedSessionLog({port_folder / "logs", paths.user_data_root / "logs"})) {
       rex::cvar::SetFlagFromCommandLine("log_file", Utf8(*inherited));
       InstallCrashReports();
@@ -121,7 +122,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
 
   void OnPostInitLogging() override {
     InitializeProcessUptime();
-    InstallCrashReports();
+    if (!std::getenv("HDREMIX_NO_LOG_FILES")) InstallCrashReports();
     const UserDataMessage message = DescribeUserData(user_data_);
     if (message.warning) {
       REXLOG_WARN("{}", message.text);

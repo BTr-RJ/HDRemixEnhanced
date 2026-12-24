@@ -220,7 +220,9 @@ static bool RunWindowsBuild(const std::filesystem::path& kit, const std::filesys
   }
   std::wstring command_line = WindowsCommandLine(shell, arguments);
   SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-  HANDLE output = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, CREATE_NEW,
+  const bool quiet = std::getenv("HDREMIX_NO_LOG_FILES") != nullptr;
+  HANDLE output = CreateFileW(quiet ? L"NUL" : log.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit,
+                              quiet ? OPEN_EXISTING : CREATE_NEW,
                               FILE_ATTRIBUTE_NORMAL, nullptr);
   HANDLE input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING,
                              FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -258,6 +260,7 @@ static bool RunWindowsBuild(const std::filesystem::path& kit, const std::filesys
   std::uintmax_t position = 0;
   std::string last_error;
   const auto read_progress = [&] {
+    if (quiet) return;
     std::ifstream log_stream(log);
     log_stream.seekg(std::streamoff(position));
     std::string line;
@@ -454,7 +457,9 @@ static bool RunLinuxBuild(std::vector<std::string> arguments, const std::filesys
   posix_spawn_file_actions_init(&actions);
   posix_spawnattr_init(&attributes);
   posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
-  posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, log.c_str(), O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+  const bool quiet = std::getenv("HDREMIX_NO_LOG_FILES") != nullptr;
+  posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, quiet ? "/dev/null" : log.c_str(),
+                                  quiet ? O_WRONLY : O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
   posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
   posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
   posix_spawnattr_setpgroup(&attributes, 0);
@@ -470,6 +475,7 @@ static bool RunLinuxBuild(std::vector<std::string> arguments, const std::filesys
   std::streamoff position = 0;
   std::string last_error;
   const auto read_progress = [&] {
+    if (quiet) return;
     std::ifstream stream(log);
     stream.seekg(position);
     std::string line;
