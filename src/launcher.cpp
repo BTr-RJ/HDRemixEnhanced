@@ -1096,6 +1096,15 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   // Runs every frame: on Linux the dialog answers on a later one.
   void PollFilePicker() {
     const std::optional<FilePick> pick = file_picker_.Take();
+    if (pick && fighter_picker_) {
+      fighter_picker_ = false;
+      if (pick->status == FilePick::Status::kSelected && !starting_) {
+        const bool ok = character::ImportCharacterArchive(paths_.user_dir, PathFromUtf8(pick->path));
+        fighter_report_.reset();
+        launcher_->SetStatus(Tr(ok ? "Ready" : "Invalid file"), 5);
+      }
+      return;
+    }
     if (pick && track_picker_) {
       track_picker_=false;
       if (pick->status==FilePick::Status::kSelected && !starting_) ReplaceTrack(PathFromUtf8(pick->path));
@@ -1198,6 +1207,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     const auto state = install_.Finish(&error);
     if (state == trg::Task::State::kIdle) {
       return;
+    }
+    if (state == trg::Task::State::kDone) {
+      fighter_report_.reset();
+      FighterReport();
     }
     if (cb_.prepare_runtime) {
       SetGameFiles(CheckAndLogGameFiles(paths_.game_dir));
@@ -1464,16 +1477,18 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               character::kDefaultEnableAkuma, "Off", "On");
     ui.Toggle(character::kAkumaBugFixesLabel, character::kAkumaBugFixesHelp, character::kAkumaBugFixesSetting,
               character::kDefaultAkumaBugFixes, "Off", "On");
-    ui.Toggle(character::kEnableUltraFightersLabel, character::kEnableUltraFightersHelp,
-              character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters, "Off", "On");
+    const auto& fighters = FighterReport();
+    ui.Toggle("Enable Evil Ryu", fighters.evil_ryu ? "Ready" : "Unavailable",
+              character::kEnableEvilRyuSetting, false, "Off", fighters.evil_ryu ? "On" : "When available");
+    ui.Toggle("Enable Violent Ken", fighters.violent_ken ? "Ready" : "Unavailable",
+              character::kEnableViolentKenSetting, false, "Off", fighters.violent_ken ? "On" : "When available");
+    if (!fighters.evil_ryu || !fighters.violent_ken)
+      ui.Help("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics.");
     ui.Toggle("Classic Arcade player color", "Use the classic color for your fighter in Classic Arcade.",
               "ssf2t_classic_arcade_colour", false, "Off", "On");
     ui.Choice("CPU opponent colors", "Changes the CPU's colors in offline matches.",
               "ssf2t_cpu_palette", "remix", {{"remix", "HD Remix Default"},
               {"classic", "Classic SFII Colors"}, {"random", "Random Colors"}});
-    if (ui.settings().GetBool(character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters)) {
-      ShowFighterFiles(ui);
-    }
     if (ui.settings().GetBool(kOnlineEnabledSetting, kDefaultOnlineEnabled)) {
       ui.Info(kInfiniteTimeLabel, kInfiniteTimeOnlineNotice);
     } else {
@@ -1499,27 +1514,23 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
 
   std::optional<character::CharacterPackageReport> fighter_report_;
   std::filesystem::path fighter_folder_;
+  bool fighter_picker_ = false;
+  const character::CharacterPackageReport& FighterReport() {
+    if (!fighter_report_) {
+      fighter_folder_ = character::ResolveCharacterPackages(paths_.user_dir,
+          character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()), paths_.game_dir);
+      fighter_report_ = character::InspectCharacterPackages(fighter_folder_);
+    }
+    return *fighter_report_;
+  }
+
   void ShowFighterFiles(trg::Ui& ui) {
     using namespace character;
-    if (!fighter_report_) {
-      auto legacy = CharacterPackageFolder(rex::filesystem::GetExecutableFolder());
-#ifdef _WIN32
-      if (cb_.runtime_ready) {
-        const auto runtime = paths_.user_dir.parent_path()/"runtime";
-        std::string slot;
-        if (std::getline(std::ifstream(runtime/"active"),slot) && slot.size()==32 &&
-            slot.find_first_not_of("0123456789abcdef")==slot.npos) legacy=CharacterPackageFolder(runtime/slot);
-      }
-#endif
-      fighter_folder_=ResolveCharacterPackages(paths_.user_dir,legacy);
-      fighter_report_=InspectCharacterPackages(fighter_folder_);
-    }
-    const auto& report=*fighter_report_;
+    const auto& report = FighterReport();
     ui.Info("Evil Ryu",Tr(report.evil_ryu ? "Ready" : "Unavailable"));
     ui.Info("Violent Ken",Tr(report.violent_ken ? "Ready" : "Unavailable"));
     ui.EndRows();
     if (!report.evil_ryu || !report.violent_ken) {
-      ui.Help("Copy your required character files here. Enabling the option alone does not install them.");
       for (size_t i=0;i<kCharacterPackages.size();++i) {
         auto& package=kCharacterPackages[i];
         if (package.need==PackageNeed::kRequired && report.statuses[i]!=PackageStatus::kValid)
@@ -1534,6 +1545,10 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
       if (!ec) trg::OpenInFileManager(Utf8(fighter_folder_));
     }
     if (ImGui::Button(Tr("Check character files"))) fighter_report_.reset();
+    if (ImGui::Button(Tr("Use a local v0.4.0 ZIP")) && !file_picker_.pending() && !install_.running()) {
+      fighter_picker_ = true;
+      file_picker_.Open(Tr("Use a local v0.4.0 ZIP"));
+    }
     ui.Help("Online play requires compatible files on both sides.");
   }
 
@@ -1994,6 +2009,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
                                   GuestExecutableVersion(game_check_.guest) +
                                   (game_check_.guest == GuestVersion::kTitleUpdate023 ? Tr(" (Title Update #1)") : "");
     ui.Info("Game", game_info.c_str());
+    if (ui.Section("Characters", false)) ShowFighterFiles(ui);
   }
 
   void PageUpdates(trg::Ui& ui) {

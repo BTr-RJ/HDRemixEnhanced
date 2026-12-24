@@ -12,6 +12,16 @@ REXCVAR_DEFINE_BOOL(ssf2t_enable_ultra_fighters, kDefaultEnableUltraFighters, "S
                     "Enable Evil Ryu and Violent Ken as selectable fighters");
 
 bool AkumaEnabled() { return REXCVAR_GET(ssf2t_enable_akuma); }
-bool UltraFightersEnabled() { return REXCVAR_GET(ssf2t_enable_ultra_fighters); }
+REXCVAR_DEFINE_BOOL(ssf2t_enable_evil_ryu, false, "SSF2T", "Enable Evil Ryu");
+REXCVAR_DEFINE_BOOL(ssf2t_enable_violent_ken, false, "SSF2T", "Enable Violent Ken");
+
+// A direct launch can precede the first save by the new Marquee.
+bool EvilRyuEnabled() {
+  return REXCVAR_GET(ssf2t_enable_ultra_fighters) || REXCVAR_GET(ssf2t_enable_evil_ryu);
+}
+bool ViolentKenEnabled() {
+  return REXCVAR_GET(ssf2t_enable_ultra_fighters) || REXCVAR_GET(ssf2t_enable_violent_ken);
+}
+bool UltraFightersEnabled() { return EvilRyuEnabled() || ViolentKenEnabled(); }
 
 }  // namespace ssf2t::character

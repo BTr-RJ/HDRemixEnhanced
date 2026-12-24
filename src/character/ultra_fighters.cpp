@@ -15,8 +15,8 @@ SecretCells SecretCellsFor(uint8_t game_mode) {
   in.developer_netplay = NetplayTestRole(rex::cvar::GetFlagByName(kNetplayRoleSetting));
   in.akuma_option = AkumaEnabled();
   in.ultra_option = UltraFightersEnabled();
-  in.evil_ryu_packages = EvilRyuPackagesReady();
-  in.violent_ken_packages = ViolentKenPackagesReady();
+  in.evil_ryu_packages = EvilRyuEnabled() && EvilRyuPackagesReady();
+  in.violent_ken_packages = ViolentKenEnabled() && ViolentKenPackagesReady();
   in.violent_ken_gameplay = ViolentKenGameplayReady();
   if (in.online_select) in.negotiated = ActiveOnlineSecrets();
   return ResolveSecretCells(in);
