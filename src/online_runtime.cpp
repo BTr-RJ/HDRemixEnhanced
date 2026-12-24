@@ -148,8 +148,8 @@ const char* PlatformName() {
 online::SecretCapabilities LocalSecretCapabilities() {
   online::SecretCapabilities secret;
   secret.supports = {true, true, true};
-  secret.enabled = {character::AkumaEnabled(), character::UltraFightersEnabled() && character::EvilRyuPackagesReady(),
-                    character::UltraFightersEnabled() && character::ViolentKenPackagesReady() &&
+  secret.enabled = {character::AkumaEnabled(), character::EvilRyuEnabled() && character::EvilRyuPackagesReady(),
+                    character::ViolentKenEnabled() && character::ViolentKenPackagesReady() &&
                         character::ViolentKenGameplayReady()};
   return secret;
 }

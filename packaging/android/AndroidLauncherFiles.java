@@ -22,7 +22,7 @@ final class AndroidLauncherFiles {
         boolean progress(long done, long total);
     }
 
-    static native String fighterStatus(String root);
+    static native String fighterStatus(String root, boolean[] ready, boolean diagnostics);
     static native boolean importFighter(String root,String path);
     static native String[] events(String root,String id);
     static native boolean edit(String root,String operation,String pack,int slot,String value,float volume,int begin,int end);

@@ -34,7 +34,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherF
 
 extern "C" JNIEXPORT jint JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_check(
     JNIEnv* env, jclass, jstring data) {
-  const auto result = ssf2t::CheckGameFiles(Read(env, data));
+  const std::filesystem::path game = Read(env, data);
+  ssf2t::character::ResolveCharacterPackages(game.parent_path(), {}, game);
+  const auto result = ssf2t::CheckGameFiles(game);
   const auto guest = ssf2t::SelectGuest(result, {true, true});
   if (guest == ssf2t::GuestVersion::kTitleUpdate023) return 1;
   if (result.state == ssf2t::GameFiles::kUnsupported ||
@@ -159,11 +161,16 @@ extern "C" JNIEXPORT jobjectArray JNICALL Java_org_ssf2t_hdremix_dev_AndroidLaun
   return result;
 }
 extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_fighterStatus(
-    JNIEnv* env,jclass,jstring directory) {
+    JNIEnv* env,jclass,jstring directory,jbooleanArray ready,jboolean diagnostics) {
   using namespace ssf2t::character;
-  const auto report=InspectCharacterPackages(Read(env,directory));
+  const std::filesystem::path folder = Read(env, directory);
+  const auto user = folder.parent_path().parent_path();
+  const auto report = InspectCharacterPackages(ResolveCharacterPackages(user, {}, user / "game"));
+  const jboolean states[] = {static_cast<jboolean>(report.evil_ryu), static_cast<jboolean>(report.violent_ken)};
+  if (ready && env->GetArrayLength(ready) == 2) env->SetBooleanArrayRegion(ready, 0, 2, states);
   std::string text="Evil Ryu - "+ssf2t::Tr(std::string(report.evil_ryu?"Ready":"Unavailable"))+
     "\nViolent Ken - "+ssf2t::Tr(std::string(report.violent_ken?"Ready":"Unavailable"));
+  if (!diagnostics) return env->NewStringUTF(text.c_str());
   for (size_t i=0;i<kCharacterPackages.size();++i) {
     auto& p=kCharacterPackages[i];
     if (p.need==PackageNeed::kRequired && report.statuses[i]!=PackageStatus::kValid)
@@ -176,6 +183,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncher
   namespace fs=std::filesystem;
   try {
     const fs::path path=Read(env,source), dest=Read(env,directory);
+    if (fs::file_size(path) > 4 * 1024 * 1024)
+      return ssf2t::character::ImportCharacterArchive(dest.parent_path().parent_path(), path);
     std::string err;
     const auto hash=trg::update::Sha256FileHex(path,err);
     for (const auto& p:ssf2t::character::kCharacterPackages) {

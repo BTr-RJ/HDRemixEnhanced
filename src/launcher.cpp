@@ -992,12 +992,14 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               character::kDefaultEnableAkuma, "Off", "On");
     ui.Toggle(character::kAkumaBugFixesLabel, character::kAkumaBugFixesHelp, character::kAkumaBugFixesSetting,
               character::kDefaultAkumaBugFixes, "Off", "On");
-    ui.Toggle(character::kEnableUltraFightersLabel, character::kEnableUltraFightersHelp,
-              character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters, "Off", "On");
-    if (const char* notice = character::CharacterPackageNotice();
-        notice && ui.settings().GetBool(character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters)) {
-      ui.Info(character::kEnableUltraFightersLabel, notice);
-    }
+    const bool evil = character::EvilRyuPackagesReady();
+    const bool violent = character::ViolentKenPackagesReady();
+    ui.Toggle("Enable Evil Ryu", evil ? "Ready" : "Unavailable", character::kEnableEvilRyuSetting,
+              false, "Off", evil ? "On" : "When available");
+    ui.Toggle("Enable Violent Ken", violent ? "Ready" : "Unavailable", character::kEnableViolentKenSetting,
+              false, "Off", violent ? "On" : "When available");
+    if (!evil || !violent)
+      ui.Help("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics.");
     if (ui.settings().GetBool(kOnlineEnabledSetting, kDefaultOnlineEnabled)) {
       ui.Info(kInfiniteTimeLabel, kInfiniteTimeOnlineNotice);
     } else {

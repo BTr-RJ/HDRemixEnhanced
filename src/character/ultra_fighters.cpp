@@ -12,7 +12,17 @@ namespace ssf2t::character {
 REXCVAR_DEFINE_BOOL(ssf2t_enable_ultra_fighters, false, "SSF2T",
                     "Enable Evil Ryu and Violent Ken as selectable fighters");
 
-bool UltraFightersEnabled() { return REXCVAR_GET(ssf2t_enable_ultra_fighters); }
+REXCVAR_DEFINE_BOOL(ssf2t_enable_evil_ryu, false, "SSF2T", "Enable Evil Ryu");
+REXCVAR_DEFINE_BOOL(ssf2t_enable_violent_ken, false, "SSF2T", "Enable Violent Ken");
+
+// A direct launch can precede the first save by the new Marquee.
+bool EvilRyuEnabled() {
+  return REXCVAR_GET(ssf2t_enable_ultra_fighters) || REXCVAR_GET(ssf2t_enable_evil_ryu);
+}
+bool ViolentKenEnabled() {
+  return REXCVAR_GET(ssf2t_enable_ultra_fighters) || REXCVAR_GET(ssf2t_enable_violent_ken);
+}
+bool UltraFightersEnabled() { return EvilRyuEnabled() || ViolentKenEnabled(); }
 
 SecretCells SecretCellsFor(uint8_t game_mode) {
   SecretCellInputs in;
@@ -20,8 +30,8 @@ SecretCells SecretCellsFor(uint8_t game_mode) {
   in.developer_netplay = NetplayTestRole(rex::cvar::GetFlagByName(kNetplayRoleSetting));
   in.akuma_option = AkumaEnabled();
   in.ultra_option = UltraFightersEnabled();
-  in.evil_ryu_packages = EvilRyuPackagesReady();
-  in.violent_ken_packages = ViolentKenPackagesReady();
+  in.evil_ryu_packages = EvilRyuEnabled() && EvilRyuPackagesReady();
+  in.violent_ken_packages = ViolentKenEnabled() && ViolentKenPackagesReady();
   in.violent_ken_gameplay = ViolentKenGameplayReady();
   if (in.online_select) in.negotiated = ActiveOnlineSecrets();
   return ResolveSecretCells(in);

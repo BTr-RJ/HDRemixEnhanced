@@ -107,6 +107,8 @@ std::vector<std::string> GameSettingKeys() {
       ssf2t::character::kEnableAkumaSetting,
       ssf2t::character::kAkumaBugFixesSetting,
       ssf2t::character::kEnableUltraFightersSetting,
+      ssf2t::character::kEnableEvilRyuSetting,
+      ssf2t::character::kEnableViolentKenSetting,
       kNetplayDeterminismSetting,
       kNetplayRoleSetting,
       kNetplayPeerAddressSetting,
@@ -353,6 +355,11 @@ void GameSettings::Capture(const std::filesystem::path& player_file, const std::
   if (saved_["ssf2t_logging"] == "auto")
     saved_["ssf2t_logging"] = saved_["detailed_logging"] == "false" ? "essential" : "detailed";
   pending_ = saved_;
+  if (saved_[character::kEnableUltraFightersSetting] == "true") {
+    pending_[character::kEnableUltraFightersSetting] = "false";
+    pending_[character::kEnableEvilRyuSetting] = "true";
+    pending_[character::kEnableViolentKenSetting] = "true";
+  }
 }
 
 void GameSettings::CaptureLateRegistered() {

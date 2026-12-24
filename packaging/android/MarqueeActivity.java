@@ -81,6 +81,12 @@ public final class MarqueeActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = AndroidOnline.choices(this);
+        if (preferences.contains("ultra")) {
+            boolean both = preferences.getBoolean("ultra", false);
+            preferences.edit().putBoolean("evil_ryu", preferences.getBoolean("evil_ryu", both))
+                .putBoolean("violent_ken", preferences.getBoolean("violent_ken", both))
+                .remove("ultra").apply();
+        }
         gameOptions = new AndroidGameOptions(this);
         updates = new MarqueeUpdates(this, text -> {
             updateStatus = text;
@@ -253,8 +259,9 @@ public final class MarqueeActivity extends Activity {
                 LinearLayout characters = card(content, "Characters");
                 toggle(characters, "Enable Akuma", "enable_akuma", false);
                 toggle(characters, "Akuma bug fixes", "akuma_bug_fixes", false);
-                toggle(characters, "Enable Ultra fighters", "ultra", false);
-                fighterFiles(characters);
+                Switch evil = toggle(characters, "Enable Evil Ryu", "evil_ryu", false);
+                Switch violent = toggle(characters, "Enable Violent Ken", "violent_ken", false);
+                fighterFiles(characters, false, evil, violent);
                 break;
             case INSTALLATION: showInstallation(); break;
             case UPDATES: showUpdates(); break;
@@ -328,13 +335,23 @@ public final class MarqueeActivity extends Activity {
 
     private static final int PICK_FIGHTERS = PICK_MUSIC + 1;
     private String fighterRoot() { return new File(getFilesDir(),"assets/characters").getAbsolutePath(); }
-    private void fighterFiles(LinearLayout parent) {
+    private void fighterFiles(LinearLayout parent, boolean diagnostics, Switch evil, Switch violent) {
         TextView status=body(parent,tr("Working..."));
         io.execute(() -> {
-            String files=AndroidLauncherFiles.fighterStatus(fighterRoot());
-            runOnUiThread(() -> { if(!isDestroyed()) status.setText(files); });
+            boolean[] ready = new boolean[2];
+            String files = AndroidLauncherFiles.fighterStatus(fighterRoot(), ready, diagnostics);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (!diagnostics && (!ready[0] || !ready[1])) {
+                    if (!ready[0]) evil.setText(tr("Enable Evil Ryu")+" · "+tr("When available"));
+                    if (!ready[1]) violent.setText(tr("Enable Violent Ken")+" · "+tr("When available"));
+                    status.setText(files+"\n"+tr("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics."));
+                } else status.setText(files);
+            });
         });
-        body(parent,tr("Copy your required character files here. Enabling the option alone does not install them.")+"\n"+fighterRoot());
+        if (!diagnostics) return;
+        body(parent,fighterRoot());
+        action(parent,"Use a local v0.4.0 ZIP",()->pick(PICK_FIGHTERS));
         action(parent,"Import character files",()->pick(PICK_FIGHTERS));
         body(parent,tr("Online play requires compatible files on both sides."));
     }
@@ -349,7 +366,7 @@ public final class MarqueeActivity extends Activity {
             for(Uri uri:picks) {
                 File file=null;
                 try {
-                    file=AndroidLauncherFiles.stage(getContentResolver(),uri,getCacheDir(),4*1024*1024);
+                    file=AndroidLauncherFiles.stage(getContentResolver(),uri,getCacheDir(),picks.size()==1 ? 35740362 : 4*1024*1024);
                     if(file==null || !AndroidLauncherFiles.importFighter(fighterRoot(),file.getPath())) success=false;
                 } catch(Exception ignored) { success=false; }
                 finally { if(file!=null) file.delete(); }
@@ -659,6 +676,7 @@ public final class MarqueeActivity extends Activity {
 
     private void showAbout() {
         LinearLayout logCard=card(content,"Diagnostics");
+        fighterFiles(logCard, true, null, null);
         choose(logCard, "File logging", new String[]{"Off","Essential","Detailed"},
             new String[]{"off","essential","detailed"}, "log_mode",
             preferences.getBoolean("detailed_logging",true) ? "detailed" : "essential", false);

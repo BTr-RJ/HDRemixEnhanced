@@ -126,6 +126,8 @@ public final class MainActivity extends SDLActivity {
                 {AndroidGameOptions.FIGHT_AREA, "SSF2T_ANDROID_FIGHT_AREA"},
                 {"infinite_time", "SSF2T_ANDROID_TIME"},
                 {"ultra", "SSF2T_ANDROID_ULTRA"},
+                {"evil_ryu", "SSF2T_ANDROID_EVIL_RYU"},
+                {"violent_ken", "SSF2T_ANDROID_VIOLENT_KEN"},
                 {"show_ping", "SSF2T_ANDROID_PING"}}) {
                 Object value = saved.get(entry[0]);
                 if (value == null) android.system.Os.unsetenv(entry[1]);

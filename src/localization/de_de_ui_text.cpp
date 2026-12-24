@@ -1047,6 +1047,11 @@ Invalid file	Ungültige Datei
 Missing	Fehlt
 Open character folder	Charakterordner öffnen
 Import character files	Charakterdateien importieren
+Enable Evil Ryu	Evil Ryu aktivieren
+Enable Violent Ken	Violent Ken aktivieren
+When available	Wenn verfügbar
+Use a local v0.4.0 ZIP	Lokale ZIP-Datei der v0.4.0 verwenden
+Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics.	Ultra-Daten fehlen. XBLA und TU023 enthalten diese Kämpfer nicht. Siehe Info > Diagnose.
 Check character files	Charakterdateien prüfen
 Copy your required character files here. Enabling the option alone does not install them.	Erforderliche Charakterdateien hierher kopieren. Die Option installiert keine Dateien.
 Online play requires compatible files on both sides.	Online brauchen beide Spieler kompatible Dateien.
