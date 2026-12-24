@@ -57,7 +57,14 @@ bool Store(const fs::path& user, const CharacterPackage& item, std::string_view 
   std::error_code ec;
   if (!user.is_absolute()) return false;
   if (!PlainDirectory(user)) {
-    if (!PlainDirectory(user.parent_path())) return false;
+    // On the very first launch neither Data nor user may exist yet. Only
+    // create the selected profile when a verified package is available.
+    const auto root = user.parent_path();
+    if (!PlainDirectory(root)) {
+      if (!PlainDirectory(root.parent_path())) return false;
+      fs::create_directory(root, ec);
+      if (!PlainDirectory(root)) return false;
+    }
     fs::create_directory(user, ec);
     if (!PlainDirectory(user)) return false;
   }
@@ -181,6 +188,11 @@ fs::path ResolveCharacterPackages(const fs::path& user, const fs::path& legacy, 
     const auto base = legacy.parent_path().parent_path();
     const auto prior = base / kReference;
     if (PlainDirectory(prior)) recover(CharacterPackageFolder(prior));
+    // A previously extracted Linux release has its own usr/bin hierarchy.
+    const auto extracted = base / "squashfs-root";
+    if (report.valid < kCharacterPackages.size() && PlainDirectory(extracted) &&
+        PlainDirectory(extracted / "usr") && PlainDirectory(extracted / "usr/bin"))
+      recover(CharacterPackageFolder(extracted / "usr/bin"));
     if (report.valid < kCharacterPackages.size() &&
         ImportCharacterArchive(user, base / (std::string(kReference) + ".zip"))) return folder;
     // An unwritable profile should not hide a valid read-only installation.

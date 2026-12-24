@@ -147,8 +147,27 @@ class MarqueeApp final : public rex::ReXApp {
   void OnPostInitLogging() override {
     LoadPlayerSettings(PlayerSettingsPath(user_data_root()));
     if (!data_.empty()) {
-      character::ResolveCharacterPackages(user_data_root(),
-          character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()), data_ / "game");
+      auto base = rex::filesystem::GetExecutableFolder();
+#ifndef _WIN32
+      // For an independent AppImage, the source next to the user's file
+      // is outside the read-only mount. Extracted and managed launches use
+      // the AppDir. Never derive a destination from APPIMAGE or the cwd.
+      auto root = kit_;
+      if (!ManagedByRecompLauncher()) {
+        if (const char* image = std::getenv("APPIMAGE"); image && std::filesystem::path(image).is_absolute()) {
+          std::error_code ec;
+          const auto actual = std::filesystem::canonical(image, ec);
+          if (!ec && std::filesystem::is_regular_file(actual, ec)) root = actual.parent_path();
+        }
+      }
+      if (root.is_absolute() && root != base) {
+        std::error_code ec;
+        if (std::filesystem::is_directory(character::CharacterPackageFolder(base), ec))
+          character::ResolveCharacterPackages(user_data_root(), character::CharacterPackageFolder(base));
+        base = root;
+      }
+#endif
+      character::ResolveCharacterPackages(user_data_root(), character::CharacterPackageFolder(base), data_ / "game");
     }
     ApplyDetailedLogging();
     InstallSessionLogCleanup();
