@@ -250,11 +250,18 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     }
     localization::SetActiveLanguage(LauncherLanguage());
     launcher_ = std::make_unique<trg::Launcher>(MakeConfig());
-    if (cb_.prepare_runtime && !playable_) launcher_->GoToPage(int(LauncherPage::kInstallation));
-    updater_ = std::make_unique<trg::update::UpdateController>(
-        cb_.runtime_update_config ? cb_.runtime_update_config() : MakeUpdateConfig(PortFolder()));
+    std::error_code startup_ec;
+    if (cb_.prepare_runtime && (!playable_ || std::filesystem::exists(paths_.user_dir/"direct-start.pending", startup_ec))) {
+      launcher_->GoToPage(int(LauncherPage::kInstallation));
+      if (playable_) launcher_->SetStatus(Tr("The last launch did not finish. Try Play or repair the installation."),10);
+    }
     auto_update_ = settings_.Get("ssf2t_auto_update", "true") != "false";
-    if (auto_update_) updater_->StartCheck();
+    if (cb_.startup_check) updater_ = cb_.startup_check();
+    if (!updater_) {
+      updater_ = std::make_unique<trg::update::UpdateController>(
+          cb_.runtime_update_config ? cb_.runtime_update_config() : MakeUpdateConfig(PortFolder()));
+      if (auto_update_ && updater_->Configured()) updater_->StartCheck();
+    }
     if (WindowFullscreen()) {
       restore_when_windowed_ = true;
       RequestFullscreen(false);
@@ -1418,6 +1425,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     MarqueeCard(ui, "##enhanced_game", [&] {
       PageGameplay(ui);
       ui.LauncherVisibilityRow("ssf2t_launcher");
+      if (!settings_.GetBool("ssf2t_launcher", true)) ui.Help("Open Marquee once with --ssf2t_show_launcher=true.");
     });
     MarqueeCard(ui, "##achievements", [&] {
       if (ui.Section("Achievements")) PageAchievements(ui);

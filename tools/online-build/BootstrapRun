@@ -12,7 +12,7 @@ if [ "${RECOMPLAUNCHER:-}" = 1 ] || [ -n "${RECOMPLAUNCHER_DATA:-}" ]; then
     *) echo 'Missing absolute RecompLauncher data path' >&2; exit 2 ;;
   esac
   export RECOMPLAUNCHER=1
-elif [ -z "${1:-}" ]; then
+elif [ -z "${1:-}" ] || [ "$1" = --ssf2t_show_launcher=true ]; then
   # Never use APPDIR for mounted images. Keep an existing XDG installation.
   case "${APPIMAGE:-}" in
     /*) folder=$(dirname -- "$(readlink -f -- "$APPIMAGE")") ;;
@@ -37,9 +37,9 @@ case "${1:-}" in
     unset APPIMAGE APPDIR OWD LD_LIBRARY_PATH
     exec "$active" "$@"
     ;;
-  '')
+  ''|--ssf2t_show_launcher=true)
     if [ -x "$here/usr/bin/HDRemixEnhanced" ]; then
-      exec "$here/usr/bin/HDRemixEnhanced"
+      exec "$here/usr/bin/HDRemixEnhanced" "$@"
     fi
     exec "$here/usr/bin/hdremix-setup-ui" "$here/AppRun" "$data"
     ;;

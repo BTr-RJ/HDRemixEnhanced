@@ -45,6 +45,7 @@ struct LauncherCallbacks {
   std::function<bool()> runtime_ready;
   std::function<bool()> launch_runtime;
   std::function<trg::update::UpdateConfig()> runtime_update_config;
+  std::function<std::unique_ptr<trg::update::UpdateController>()> startup_check;
 };
 
 // `density` is the window's display scale, so text is rasterized for its real pixel size.

@@ -5,6 +5,7 @@
 #include <fstream>
 #include <format>
 #include <sstream>
+#include <thread>
 #include <string_view>
 
 #include <rex/cvar.h>
@@ -21,6 +22,9 @@
 #include "settings.h"
 #include "update_config.h"
 #include "updater/update_platform.h"
+#include "updater/install_transaction.h"
+
+REXCVAR_DEFINE_BOOL(ssf2t_show_launcher, false, "SSF2T", "Open Marquee once without changing the saved startup choice");
 
 namespace ssf2t {
 namespace {
@@ -140,6 +144,50 @@ class MarqueeApp final : public rex::ReXApp {
     LoadPlayerSettings(PlayerSettingsPath(user_data_root()));
   }
 
+  trg::update::UpdateConfig RuntimeUpdate() const {
+    const auto runtime = InstalledProgram(data_);
+    if (runtime.empty()) return {};
+    auto config = MakeUpdateConfig(runtime.parent_path(), runtime);
+    config.restart_arguments = {"--game_data_root=" + Utf8(data_ / "game"),
+                                "--user_data_root=" + Utf8(data_ / "user")};
+    return config;
+  }
+
+  bool CanStartDirectly() {
+    if (data_.empty() || REXCVAR_GET(ssf2t_show_launcher) || settings_.GetBool("ssf2t_launcher", true) ||
+        ShiftHeld() || InstalledProgram(data_).empty() || !SelectGuest(CheckGameFiles(data_ / "game"))) return false;
+    std::error_code ec;
+    if (std::filesystem::exists(data_ / "user/direct-start.pending", ec) || ec ||
+        trg::update::InterruptedInstallPending(InstalledProgram(data_).parent_path())) return false;
+    if (!settings_.GetBool("ssf2t_auto_update", true) || ManagedByRecompLauncher()) return true;
+    using namespace trg::update;
+    check_ = std::make_unique<UpdateController>(RuntimeUpdate());
+    if (!check_->Configured()) return true;
+    check_->StartCheck();
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+    while (check_->snapshot().state == UpdateState::kChecking && std::chrono::steady_clock::now() < end) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      check_->Poll();
+    }
+    // Do not hide an available update. If the network is slow let the UI finish the same check.
+    const auto state = check_->snapshot().state;
+    return state == UpdateState::kNoUpdate || state == UpdateState::kFailed;
+  }
+
+  bool SetupPresentation() override {
+    settings_.Capture(PlayerSettingsPath(user_data_root()), rex::filesystem::GetExecutableFolder() / "ssf2t_hd_remix.toml");
+    if (CanStartDirectly()) {
+      // The child acknowledges startup after it has initialized its runtime. A crash before
+      // that point brings the player back to Installation on the next launch.
+      std::error_code ec;
+      if (std::filesystem::create_directory(data_ / "user/direct-start.pending", ec) && Play()) {
+        direct_ = true;
+        return true;
+      }
+    }
+    return rex::ReXApp::SetupPresentation();
+  }
+
   void OnPreSetup(rex::RuntimeConfig& config) override {
     config.gpu_plugin = "xenos";
     settings_.Capture(PlayerSettingsPath(user_data_root()), rex::filesystem::GetExecutableFolder() / "ssf2t_hd_remix.toml");
@@ -152,6 +200,10 @@ class MarqueeApp final : public rex::ReXApp {
 
   std::optional<rex::PathConfig> OnFinalizePaths(const rex::PathConfig& paths,
                                                  std::function<void(rex::PathConfig)>) override {
+    if (direct_) {
+      app_context().CallInUIThreadDeferred([this] { app_context().QuitFromUIThread(); });
+      return std::nullopt;
+    }
     window()->SetTitle("HD Remix Enhanced");
     ApplyWindowIcon();
     settings_.CaptureLateRegistered();
@@ -182,14 +234,8 @@ class MarqueeApp final : public rex::ReXApp {
       return std::string{};
     };
     callbacks.launch_runtime = [this] { return Play(); };
-    callbacks.runtime_update_config = [this] {
-      const auto runtime = InstalledProgram(data_);
-      if (runtime.empty()) return trg::update::UpdateConfig{};
-      auto config = MakeUpdateConfig(runtime.parent_path(), runtime);
-      config.restart_arguments = {"--game_data_root=" + Utf8(data_ / "game"),
-                                  "--user_data_root=" + Utf8(data_ / "user")};
-      return config;
-    };
+    callbacks.runtime_update_config = [this] { return RuntimeUpdate(); };
+    callbacks.startup_check = [this] { return std::move(check_); };
     callbacks.window_handle = [this] { return window()->GetNativeWindowHandle(); };
     callbacks.window_fullscreen = [this] { return window()->IsFullscreen(); };
     callbacks.set_window_fullscreen = [this](bool fullscreen) { window()->SetFullscreen(fullscreen); };
@@ -224,6 +270,8 @@ class MarqueeApp final : public rex::ReXApp {
 
   const std::filesystem::path data_;
   std::filesystem::path kit_;
+  bool direct_ = false;
+  std::unique_ptr<trg::update::UpdateController> check_;
   GameSettings settings_;
 };
 

@@ -340,6 +340,14 @@ class SuperStreetFighterApp : public rex::ReXApp {
   }
 
   void OnPostSetup() override {
+#ifndef __ANDROID__
+    {
+      std::error_code ec;
+      const auto pending = user_data_root() / "direct-start.pending";
+      if (std::filesystem::is_directory(std::filesystem::symlink_status(pending, ec)))
+        std::filesystem::remove(pending, ec);
+    }
+#endif
     REXLOG_INFO("{}", DescribeInternalRenderResolution(
                           std::max(1, std::atoi(rex::cvar::GetFlagByName("resolution_scale").c_str())),
                           std::atoi(rex::cvar::GetFlagByName("ssf2t_internal_render_scale").c_str()),
