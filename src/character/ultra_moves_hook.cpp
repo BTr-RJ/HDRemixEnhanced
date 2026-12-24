@@ -10,6 +10,7 @@
 #include "character/ultra_audio.h"
 #include "character/ultra_navigation.h"
 #include "character/ultra_fight.h"
+#include "character/ultra_move_storage.h"
 #include "character/violent_ken_actions.h"
 #include "guest_memory.h"
 #include "netplay/fight_snapshot.h"
@@ -72,6 +73,29 @@ REX_EXTERN(tu023_sub_82379B80);
 #endif
 
 namespace ssf2t::character {
+
+using Storage = UltraMoveStorage;
+static_assert(Storage::kEvilActions + kEvilActionBytes <= Storage::kEvilPack);
+static_assert(Storage::kEvilPack + kEvilPackBytes <= Storage::kViolentActions);
+static_assert(Storage::kViolentActions + kViolentActionBytes <= Storage::kViolentPack);
+static_assert(Storage::kViolentPack + kViolentPackBytes <= Storage::kEvilWalk);
+static_assert(Storage::kEvilWalk + kEvilWalkBytes <= Storage::kViolentWalk);
+static_assert(Storage::kViolentWalk + kEvilWalkBytes <= Storage::kStride);
+
+bool ReserveUltraMoveStorage(rex::memory::Memory* memory) {
+  using namespace rex::memory;
+  // AllocRange skips occupied pages. The range fits exactly one contiguous
+  // allocation, so a collision cannot overwrite data or pick a different base.
+  auto* heap = memory ? memory->LookupHeap(Storage::kStart) : nullptr;
+  uint32_t address = 0;
+  if (!heap || !heap->AllocRange(Storage::kStart, Storage::kLastPage, Storage::kSize, Storage::kPage,
+                                  kMemoryAllocationReserve | kMemoryAllocationCommit,
+                                  kMemoryProtectRead | kMemoryProtectWrite, false, &address) ||
+      address != Storage::kStart) return false;
+  memory->Zero(address, Storage::kSize);
+  return true;
+}
+
 namespace {
 
 struct Base013Moves {
@@ -254,28 +278,26 @@ void EndHostMove(uint8_t* base, uint32_t fighter, int side) {
   move.ground = ground;
 }
 
+bool ClassicTable(const uint8_t* base, uint32_t fighter) {
+  return U8(base, fighter + kRuleset) != 0 && U8(base, fighter + kClassicFlag) != 0;
+}
+
 template <typename H>
 uint32_t ActionTableAddress(const uint8_t* base, uint32_t fighter) {
   uint8_t slot = U8(base, fighter + kCharacterSlot);
-  if (U8(base, fighter + kRuleset) != 0 && U8(base, fighter + kClassicFlag) != 0) slot += kClassicSlotOffset;
+  if (ClassicTable(base, fighter)) slot += kClassicSlotOffset;
   return LoadBE32(GuestHost(base, H::kActionTables + uint32_t(slot) * 4), 0);
 }
-
-uint32_t GuestAlloc(uint32_t bytes) { return REX_KERNEL_MEMORY()->SystemHeapAlloc(bytes); }
 
 template <typename H>
 const EvilActionTable* TableFor(uint8_t* base, uint32_t fighter) {
   const uint32_t address = ActionTableAddress<H>(base, fighter);
   if (address < 0x10000 || address >= 0xFFFF0000u) return nullptr;
   auto& tables = GlobalEvilActionTables();
-  for (const EvilActionTable& table : tables) {
-    if (table.table() == address) return &table;
-  }
-  static std::array<uint32_t, 2> memory{};
-  static size_t next = 0;
-  const size_t slot = next++ % tables.size();
-  if (memory[slot] == 0) memory[slot] = GuestAlloc(kEvilActionBytes);
-  if (memory[slot] == 0 || !tables[slot].Build(base, address, memory[slot], kEvilActionBytes)) return nullptr;
+  const bool slot = ClassicTable(base, fighter);
+  if (tables[slot].table() == address) return &tables[slot];
+  const auto target = Storage::Address(slot, Storage::kEvilActions);
+  if (!tables[slot].Build(base, address, target, kEvilActionBytes)) return nullptr;
   return &tables[slot];
 }
 
@@ -283,48 +305,44 @@ const EvilActionTable* TableFor(uint8_t* base, uint32_t fighter) {
 void UseEvilPack(uint8_t* base, uint32_t fighter) {
   static std::array<uint32_t, 2> source{};
   static std::array<uint32_t, 2> memory{};
-  static size_t next = 0;
   const uint32_t pack = LoadBE32(GuestHost(base, fighter + kBoxPack), 0);
   if (pack < 0x10000 || pack >= 0xFFFF0000u || pack == memory[0] || pack == memory[1]) return;
-  for (size_t i = 0; i < source.size(); ++i) {
-    if (source[i] == pack) return GuestStoreBE32(base, fighter + kBoxPack, memory[i]);
+  const bool slot = ClassicTable(base, fighter);
+  if (source[slot] != pack) {
+    memory[slot] = Storage::Address(slot, Storage::kEvilPack);
+    BuildEvilPack(base, pack, memory[slot]);
+    source[slot] = pack;
   }
-  const size_t slot = next++ % source.size();
-  if (memory[slot] == 0) memory[slot] = GuestAlloc(kEvilPackBytes);
-  if (memory[slot] == 0) return;
-  BuildEvilPack(base, pack, memory[slot]);
-  source[slot] = pack;
   GuestStoreBE32(base, fighter + kBoxPack, memory[slot]);
 }
 
 struct WalkRows {
   std::array<uint32_t, 2> source{};
   std::array<uint32_t, 2> memory{};
-  size_t next = 0;
 };
 
 // Walk speeds are read through the fighter's own row pointer, so the carrier keeps the shared table.
-void UseWalkRow(uint8_t* base, uint32_t fighter, WalkRows& rows, int16_t forward, int16_t back) {
+void UseWalkRow(uint8_t* base, uint32_t fighter, WalkRows& rows, Storage::Offset offset,
+                int16_t forward, int16_t back) {
   const uint32_t row = LoadBE32(GuestHost(base, fighter + kWalkRow), 0);
   if (row < 0x10000 || row >= 0xFFFF0000u || row == rows.memory[0] || row == rows.memory[1]) return;
-  for (size_t i = 0; i < rows.source.size(); ++i) {
-    if (rows.source[i] == row) return GuestStoreBE32(base, fighter + kWalkRow, rows.memory[i]);
+  const bool slot = ClassicTable(base, fighter);
+  if (rows.source[slot] != row) {
+    rows.memory[slot] = Storage::Address(slot, offset);
+    if (!BuildWalkRow(base, row, rows.memory[slot], forward, back)) return;
+    rows.source[slot] = row;
   }
-  const size_t slot = rows.next++ % rows.source.size();
-  if (rows.memory[slot] == 0) rows.memory[slot] = GuestAlloc(kEvilWalkBytes);
-  if (rows.memory[slot] == 0 || !BuildWalkRow(base, row, rows.memory[slot], forward, back)) return;
-  rows.source[slot] = row;
   GuestStoreBE32(base, fighter + kWalkRow, rows.memory[slot]);
 }
 
 void UseEvilWalk(uint8_t* base, uint32_t fighter) {
   static WalkRows rows;
-  UseWalkRow(base, fighter, rows, kEvilWalkForward, kEvilWalkBack);
+  UseWalkRow(base, fighter, rows, Storage::kEvilWalk, kEvilWalkForward, kEvilWalkBack);
 }
 
 void UseViolentWalk(uint8_t* base, uint32_t fighter) {
   static WalkRows rows;
-  UseWalkRow(base, fighter, rows, kViolentWalkForward, kViolentWalkBack);
+  UseWalkRow(base, fighter, rows, Storage::kViolentWalk, kViolentWalkForward, kViolentWalkBack);
 }
 
 template <typename H>
@@ -382,14 +400,10 @@ const ViolentActionTable* ViolentTableFor(uint8_t* base, uint32_t fighter) {
   const ViolentKenGameplay* gameplay = LoadedViolentKenGameplay();
   if (!gameplay || address < 0x10000 || address >= 0xFFFF0000u) return nullptr;
   auto& tables = GlobalViolentActionTables();
-  for (const ViolentActionTable& table : tables) {
-    if (table.table() == address) return &table;
-  }
-  static std::array<uint32_t, 2> memory{};
-  static size_t next = 0;
-  const size_t slot = next++ % tables.size();
-  if (memory[slot] == 0) memory[slot] = GuestAlloc(kViolentActionBytes);
-  if (memory[slot] == 0 || !tables[slot].Build(base, address, memory[slot], kViolentActionBytes, *gameplay)) {
+  const bool slot = ClassicTable(base, fighter);
+  if (tables[slot].table() == address) return &tables[slot];
+  const auto target = Storage::Address(slot, Storage::kViolentActions);
+  if (!tables[slot].Build(base, address, target, kViolentActionBytes, *gameplay)) {
     return nullptr;
   }
   return &tables[slot];
@@ -399,18 +413,15 @@ const ViolentActionTable* ViolentTableFor(uint8_t* base, uint32_t fighter) {
 void UseViolentPack(uint8_t* base, uint32_t fighter) {
   static std::array<uint32_t, 2> source{};
   static std::array<uint32_t, 2> memory{};
-  static size_t next = 0;
   const ViolentKenGameplay* gameplay = LoadedViolentKenGameplay();
   const uint32_t pack = LoadBE32(GuestHost(base, fighter + kBoxPack), 0);
   if (!gameplay || pack < 0x10000 || pack >= 0xFFFF0000u || pack == memory[0] || pack == memory[1]) return;
-  for (size_t i = 0; i < source.size(); ++i) {
-    if (source[i] == pack) return GuestStoreBE32(base, fighter + kBoxPack, memory[i]);
+  const bool slot = ClassicTable(base, fighter);
+  if (source[slot] != pack) {
+    memory[slot] = Storage::Address(slot, Storage::kViolentPack);
+    BuildViolentPack(base, pack, memory[slot], *gameplay);
+    source[slot] = pack;
   }
-  const size_t slot = next++ % source.size();
-  if (memory[slot] == 0) memory[slot] = GuestAlloc(kViolentPackBytes);
-  if (memory[slot] == 0) return;
-  BuildViolentPack(base, pack, memory[slot], *gameplay);
-  source[slot] = pack;
   GuestStoreBE32(base, fighter + kBoxPack, memory[slot]);
 }
 
