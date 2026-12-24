@@ -112,6 +112,18 @@ int main(int argc, char** argv) {
     REQUIRE(ResolveCharacterPackages(profile, {}) == local);
     REQUIRE(fs::last_write_time(local / kEvilRyuPaletteFile) == stamp);
     REQUIRE(fs::file_size(local / "keep.txt") == 4);
+    std::ofstream(local / kUltraPortraitFile) << "second damage";
+    REQUIRE(InspectCharacterPackages(ResolveCharacterPackages(profile, prior)).valid == available.valid);
+    REQUIRE(fs::file_size(local / "ultra_portraits.bin.previous") == 3);
+    size_t preserved_again = 0;
+    for (const auto& entry : fs::directory_iterator(local)) {
+      if (entry.path().filename().string().starts_with("ultra_portraits.bin.previous-")) {
+        REQUIRE(fs::file_size(entry.path()) == 13);
+        ++preserved_again;
+        fs::remove(entry.path());
+      }
+    }
+    REQUIRE(preserved_again == 1);
     SetEvilRyuPaletteDirectory(local);
     SetEvilSpriteDirectory(local);
     SetViolentKenDirectory(local);

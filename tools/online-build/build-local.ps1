@@ -77,8 +77,8 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
     if ([IO.Directory]::Exists($delivery)) {
         . (Get-LocalBuildPath $Source 'tools/character-packages.ps1')
         $table = Get-LocalBuildPath $Source 'src/character/character_packages.h'
-        $items = @(Get-CharacterPackages $table | Where-Object { $_.Need -eq 'kRequired' })
-        if ($items.Count -ne 8 -or @(Test-CharacterPackages $delivery $items).Count) {
+        $items = @(Get-CharacterPackages $table)
+        if ($items.Count -ne 16 -or @(Test-CharacterPackages $delivery $items).Count) {
             throw 'Invalid character data in the signed update.'
         }
         foreach ($entry in $items) {

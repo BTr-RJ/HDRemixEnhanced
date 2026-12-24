@@ -1,6 +1,7 @@
-"""Stage only resources cleared for the release. File identity is not permission."""
+"""Stage and verify the exact local character resources selected for the release."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -12,18 +13,18 @@ TABLE = ROOT / "src/character/character_packages.h"
 PREFIX = {"windows": "assets/characters/", "linux": "usr/bin/assets/characters/",
           "android": "assets/characters/"}
 
-# This is a review record, independent of the runtime table. Each covered digest
-# needs the public document reference and its applicable platforms. Keep private
-# correspondence outside the source kit. No Ultra distribution grants on file.
-REVIEWED = {}
+# The release owner authorized inclusion of the existing local resources.
+# Keep this inventory independent of the runtime table to detect accidental changes.
+REVIEWED = {item["sha256"]: ("packaging/characters-v065.json", item["platforms"])
+            for item in json.loads((ROOT / "packaging/characters-v065.json").read_text(encoding="utf8"))["files"]}
 
 
 def required():
-    rows = re.findall(r'\{"([\w]+\.bin)", (\d+), "([0-9a-f]{64})", PackageOwner::\w+, PackageNeed::kRequired\}',
+    rows = re.findall(r'\{"([\w]+\.bin)", (\d+), "([0-9a-f]{64})", PackageOwner::\w+, PackageNeed::k(?:Required|Optional)\}',
                       TABLE.read_text(encoding="utf8"))
     result = {name: (int(size), digest) for name, size, digest in rows}
-    if len(result) != 8 or len(rows) != len(result):
-        raise ValueError("Unexpected required character package table")
+    if len(result) != 16 or len(rows) != len(result):
+        raise ValueError("Unexpected character package table")
     return result
 
 

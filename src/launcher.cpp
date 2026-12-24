@@ -1475,15 +1475,13 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               "ssf2t_show_frame_counter", false, "Hidden", "Shown");
     ui.Toggle(character::kEnableAkumaLabel, character::kEnableAkumaHelp, character::kEnableAkumaSetting,
               character::kDefaultEnableAkuma, "Off", "On");
-    ui.Toggle(character::kAkumaBugFixesLabel, character::kAkumaBugFixesHelp, character::kAkumaBugFixesSetting,
-              character::kDefaultAkumaBugFixes, "Off", "On");
     const auto& fighters = FighterReport();
     ui.Toggle("Enable Evil Ryu", fighters.evil_ryu ? "Ready" : "Unavailable",
               character::kEnableEvilRyuSetting, false, "Off", fighters.evil_ryu ? "On" : "When available");
     ui.Toggle("Enable Violent Ken", fighters.violent_ken ? "Ready" : "Unavailable",
               character::kEnableViolentKenSetting, false, "Off", fighters.violent_ken ? "On" : "When available");
     if (!fighters.evil_ryu || !fighters.violent_ken)
-      ui.Help("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics.");
+      ui.Help("Character repair failed. Reinstall the official package. See About > Diagnostics.");
     ui.Toggle("Classic Arcade player color", "Use the classic color for your fighter in Classic Arcade.",
               "ssf2t_classic_arcade_colour", false, "Off", "On");
     ui.Choice("CPU opponent colors", "Changes the CPU's colors in offline matches.",

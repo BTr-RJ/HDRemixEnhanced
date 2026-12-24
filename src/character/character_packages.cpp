@@ -86,12 +86,15 @@ bool Store(const fs::path& user, const CharacterPackage& item, std::string_view 
   }
   const auto commit = [&] {
     if (!written || CheckCharacterPackage(stage, item) != PackageStatus::kValid) return false;
-    const auto previous = folder / (std::string(item.file) + ".previous");
+    auto previous = folder / (std::string(item.file) + ".previous");
     const bool replace = fs::symlink_status(dest, ec).type() != fs::file_type::not_found;
     if (replace) {
       if (!PlainFile(dest)) return false;
       if (CheckCharacterPackage(folder, item) == PackageStatus::kValid) return true;
-      if (fs::symlink_status(previous, ec).type() != fs::file_type::not_found) return false;
+      if (fs::symlink_status(previous, ec).type() != fs::file_type::not_found) {
+        previous += "-" + stage.filename().string();
+        if (fs::symlink_status(previous, ec).type() != fs::file_type::not_found) return false;
+      }
       fs::rename(dest, previous, ec);
       if (ec) return false;
     }
