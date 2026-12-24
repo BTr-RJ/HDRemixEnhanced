@@ -162,11 +162,19 @@ void TestSecretCellMatrix() {
 
         SecretCellInputs off = in;
         off.akuma_option = off.ultra_option = false;
-        CheckCellsAgree("a disabled option removes the local cells", mode, style, side, off, online, online, online);
+        CheckCellsAgree("a disabled option removes the local cells", mode, style, side, off, false, false, false);
 
         SecretCellInputs broken = in;
         broken.evil_ryu_packages = broken.violent_ken_packages = false;
-        CheckCellsAgree("missing packages remove the local Ultra cells", mode, style, side, broken, true, online, online);
+        CheckCellsAgree("missing packages remove the local Ultra cells", mode, style, side, broken, true, false, false);
+
+        SecretCellInputs partial = in;
+        partial.evil_ryu_packages = false;
+        CheckCellsAgree("missing Evil Ryu assets leave Violent Ken alone", mode, style, side, partial, true, false, true);
+        partial = in;
+        partial.negotiated.violent_ken = false;
+        CheckCellsAgree("a peer without Ken blocks only that online cell", mode, style, side, partial, true, true,
+                        !online);
 
         SecretCellInputs no_gameplay = in;
         no_gameplay.violent_ken_gameplay = false;
