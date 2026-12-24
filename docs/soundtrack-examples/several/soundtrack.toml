@@ -1,0 +1,24 @@
+schema_version = 1
+id = "example_several"
+name = "From title to results"
+
+[tracks.bgm_72]
+file = "title.mp3"
+
+[tracks.bgm_52]
+file = "select.ogg"
+
+[tracks.bgm_67]
+file = "select.ogg"
+
+[tracks.bgm_53]
+file = "versus.wav"
+
+[tracks.bgm_03]
+file = "fight.ogg"
+
+[tracks.bgm_19]
+file = "danger.ogg"
+
+[tracks.bgm_54]
+file = "results.mp3"

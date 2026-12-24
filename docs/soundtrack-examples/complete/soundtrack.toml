@@ -1,0 +1,222 @@
+schema_version = 1
+id = "example_complete"
+name = "All 73 slots"
+
+[tracks.bgm_00]
+file = "track_00.ogg"
+
+[tracks.bgm_01]
+file = "track_01.ogg"
+
+[tracks.bgm_02]
+file = "track_02.ogg"
+
+[tracks.bgm_03]
+file = "track_03.ogg"
+
+[tracks.bgm_04]
+file = "track_04.ogg"
+
+[tracks.bgm_05]
+file = "track_05.ogg"
+
+[tracks.bgm_06]
+file = "track_06.ogg"
+
+[tracks.bgm_07]
+file = "track_07.ogg"
+
+[tracks.bgm_08]
+file = "track_08.ogg"
+
+[tracks.bgm_09]
+file = "track_09.ogg"
+
+[tracks.bgm_10]
+file = "track_10.ogg"
+
+[tracks.bgm_11]
+file = "track_11.ogg"
+
+[tracks.bgm_12]
+file = "track_12.ogg"
+
+[tracks.bgm_13]
+file = "track_13.ogg"
+
+[tracks.bgm_14]
+file = "track_14.ogg"
+
+[tracks.bgm_15]
+file = "track_15.ogg"
+
+[tracks.bgm_16]
+file = "track_16.ogg"
+
+[tracks.bgm_17]
+file = "track_17.ogg"
+
+[tracks.bgm_18]
+file = "track_18.ogg"
+
+[tracks.bgm_19]
+file = "track_19.ogg"
+
+[tracks.bgm_20]
+file = "track_20.ogg"
+
+[tracks.bgm_21]
+file = "track_21.ogg"
+
+[tracks.bgm_22]
+file = "track_22.ogg"
+
+[tracks.bgm_23]
+file = "track_23.ogg"
+
+[tracks.bgm_24]
+file = "track_24.ogg"
+
+[tracks.bgm_25]
+file = "track_25.ogg"
+
+[tracks.bgm_26]
+file = "track_26.ogg"
+
+[tracks.bgm_27]
+file = "track_27.ogg"
+
+[tracks.bgm_28]
+file = "track_28.ogg"
+
+[tracks.bgm_29]
+file = "track_29.ogg"
+
+[tracks.bgm_30]
+file = "track_30.ogg"
+
+[tracks.bgm_31]
+file = "track_31.ogg"
+
+[tracks.bgm_32]
+file = "track_32.ogg"
+
+[tracks.bgm_33]
+file = "track_33.ogg"
+
+[tracks.bgm_34]
+file = "track_34.ogg"
+
+[tracks.bgm_35]
+file = "track_35.ogg"
+
+[tracks.bgm_36]
+file = "track_36.ogg"
+
+[tracks.bgm_37]
+file = "track_37.ogg"
+
+[tracks.bgm_38]
+file = "track_38.ogg"
+
+[tracks.bgm_39]
+file = "track_39.ogg"
+
+[tracks.bgm_40]
+file = "track_40.ogg"
+
+[tracks.bgm_41]
+file = "track_41.ogg"
+
+[tracks.bgm_42]
+file = "track_42.ogg"
+
+[tracks.bgm_43]
+file = "track_43.ogg"
+
+[tracks.bgm_44]
+file = "track_44.ogg"
+
+[tracks.bgm_45]
+file = "track_45.ogg"
+
+[tracks.bgm_46]
+file = "track_46.ogg"
+
+[tracks.bgm_47]
+file = "track_47.ogg"
+
+[tracks.bgm_48]
+file = "track_48.ogg"
+
+[tracks.bgm_49]
+file = "track_49.ogg"
+
+[tracks.bgm_50]
+file = "track_50.ogg"
+
+[tracks.bgm_51]
+file = "track_51.ogg"
+
+[tracks.bgm_52]
+file = "track_52.ogg"
+
+[tracks.bgm_53]
+file = "track_53.ogg"
+
+[tracks.bgm_54]
+file = "track_54.ogg"
+
+[tracks.bgm_55]
+file = "track_55.ogg"
+
+[tracks.bgm_56]
+file = "track_56.ogg"
+
+[tracks.bgm_57]
+file = "track_57.ogg"
+
+[tracks.bgm_58]
+file = "track_58.ogg"
+
+[tracks.bgm_59]
+file = "track_59.ogg"
+
+[tracks.bgm_60]
+file = "track_60.ogg"
+
+[tracks.bgm_61]
+file = "track_61.ogg"
+
+[tracks.bgm_62]
+file = "track_62.ogg"
+
+[tracks.bgm_63]
+file = "track_63.ogg"
+
+[tracks.bgm_64]
+file = "track_64.ogg"
+
+[tracks.bgm_65]
+file = "track_65.ogg"
+
+[tracks.bgm_66]
+file = "track_66.ogg"
+
+[tracks.bgm_67]
+file = "track_67.ogg"
+
+[tracks.bgm_68]
+file = "track_68.ogg"
+
+[tracks.bgm_69]
+file = "track_69.ogg"
+
+[tracks.bgm_70]
+file = "track_70.ogg"
+
+[tracks.bgm_71]
+file = "track_71.ogg"
+
+[tracks.bgm_72]
+file = "track_72.ogg"

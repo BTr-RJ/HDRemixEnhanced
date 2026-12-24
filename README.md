@@ -1,6 +1,6 @@
 # HD Remix Enhanced for Android
 
-**0.63.1 beta.** This patch improves lobby invitations and connection diagnostics.  [Custom Soundtrack guide in English](docs/SOUNDTRACK.md) · [Tutorial em português brasileiro](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
+**0.64 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. [Custom Soundtrack guide in English](docs/SOUNDTRACK.md) · [Tutorial em português brasileiro](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
 
 Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
