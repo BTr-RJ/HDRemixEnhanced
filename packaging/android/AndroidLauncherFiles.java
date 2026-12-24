@@ -24,6 +24,8 @@ final class AndroidLauncherFiles {
 
     static native String fighterStatus(String root);
     static native boolean importFighter(String root,String path);
+    static native String[] events(String root,String id);
+    static native boolean edit(String root,String operation,String pack,int slot,String value,float volume,int begin,int end);
     static native String[] packs(String directory);
     static native String importPack(String directory, String file, String replace);
     static native boolean selectPack(String directory, String id, boolean enabled, float gain);

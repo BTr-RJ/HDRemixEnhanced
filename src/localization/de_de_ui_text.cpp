@@ -996,6 +996,68 @@ Installation status	Installationsstatus
 Checks the installed game files and reuses verified files.	Prüft die installierten Spieldateien und verwendet bestätigte Dateien erneut.
 No file selected	Keine Datei ausgewählt
 Soundtrack changes apply the next time you start the game.	Änderungen am Soundtrack gelten ab dem nächsten Spielstart.
+Create pack	Paket erstellen
+Create and select	Erstellen und auswählen
+Edit pack	Paket bearbeiten
+Close editor	Editor schließen
+Pack name	Paketname
+Rename pack	Paket umbenennen
+Delete pack	Paket löschen
+Delete this pack and its audio?	Dieses Paket samt Audiodateien löschen?
+Export ZIP	ZIP exportieren
+Open exports folder	Exportordner öffnen
+ZIP saved in custom_music/exports.	ZIP in custom_music/exports gespeichert.
+Replace track	Titel ersetzen
+Restore original track	Originaltitel wiederherstellen
+Track volume	Titellautstärke
+Loop start (ms)	Schleifenstart (ms)
+Loop end (ms)	Schleifenende (ms)
+Set both to zero to loop the whole file.	Für die ganze Datei beide Werte auf null setzen.
+Invalid loop	Ungültige Schleife
+Stop preview	Vorschau stoppen
+Save track	Titel speichern
+Track saved.	Titel gespeichert.
+Pack saved.	Paket gespeichert.
+Pack removed.	Paket entfernt.
+Saved	Gespeichert
+Custom	Angepasst
+track	Titel
+Character select	Charakterauswahl
+Fight intro	Kampfbeginn
+Results	Ergebnisse
+Title / menus / lobby	Titel / Menüs / Lobby
+Training	Training
+Build files	Build-Dateien
+Installation data	Installationsdaten
+Generated code	Generierter Code
+Intermediate files	Zwischendateien
+Refresh storage	Neu messen
+Include build tools	Build-Werkzeuge einschließen
+Repair or updates may download the tools again.	Reparaturen oder Updates können die Werkzeuge erneut herunterladen.
+The next build will regenerate these files. Your game and saves stay installed.	Der nächste Build erstellt diese Dateien neu. Spiel und Spielstände bleiben erhalten.
+Shared files are excluded from the estimate.	Gemeinsam genutzte Dateien sind nicht mitgerechnet.
+Confirm cleanup	Bereinigung bestätigen
+Clean build files	Build-Dateien bereinigen
+Cleanup complete.	Bereinigung abgeschlossen.
+Some files are in use. Close the game and try again.	Dateien werden verwendet. Spiel schließen und erneut versuchen.
+Working...	In Bearbeitung...
+Ready	Bereit
+Unavailable	Nicht verfügbar
+Invalid file	Ungültige Datei
+Missing	Fehlt
+Open character folder	Charakterordner öffnen
+Import character files	Charakterdateien importieren
+Check character files	Charakterdateien prüfen
+Copy your required character files here. Enabling the option alone does not install them.	Erforderliche Charakterdateien hierher kopieren. Die Option installiert keine Dateien.
+Online play requires compatible files on both sides.	Online brauchen beide Spieler kompatible Dateien.
+Off discards normal session logs. Crash, setup and update reports may remain.	Bei Aus werden normale Sitzungsprotokolle verworfen. Fehler-, Installations- und Updateberichte können erhalten bleiben.
+The last launch did not finish. Try Play or repair the installation.	Der letzte Start war unvollständig. Erneut starten oder Installation reparieren.
+Open Marquee once with --ssf2t_show_launcher=true.	Marquee einmal mit --ssf2t_show_launcher=true öffnen.
+Clean old logs	Alte Protokolle löschen
+bgm_03 (low health)	bgm_03 (wenig Energie)
+bgm_05 (low health)	bgm_05 (wenig Energie)
+bgm_07 (low health)	bgm_07 (wenig Energie)
+bgm_13 (low health)	bgm_13 (wenig Energie)
 Custom Soundtrack	Eigener Soundtrack
 Custom Music	Eigene Musik
 Soundtrack Pack	Musikpaket

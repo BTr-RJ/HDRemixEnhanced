@@ -996,6 +996,68 @@ Installation status	État de l’installation
 Checks the installed game files and reuses verified files.	Vérifie les fichiers installés du jeu et réutilise ceux qui sont intacts.
 No file selected	Aucun fichier sélectionné
 Soundtrack changes apply the next time you start the game.	Les modifications de la bande-son prendront effet au prochain démarrage du jeu.
+Create pack	Créer un pack
+Create and select	Créer et sélectionner
+Edit pack	Modifier le pack
+Close editor	Fermer l’éditeur
+Pack name	Nom du pack
+Rename pack	Renommer le pack
+Delete pack	Supprimer le pack
+Delete this pack and its audio?	Supprimer ce pack et ses pistes ?
+Export ZIP	Exporter en ZIP
+Open exports folder	Ouvrir le dossier des exports
+ZIP saved in custom_music/exports.	ZIP enregistré dans custom_music/exports.
+Replace track	Remplacer la piste
+Restore original track	Rétablir la piste d’origine
+Track volume	Volume de la piste
+Loop start (ms)	Début de boucle (ms)
+Loop end (ms)	Fin de boucle (ms)
+Set both to zero to loop the whole file.	Mettez les deux valeurs à zéro pour répéter tout le fichier.
+Invalid loop	Boucle non valide
+Stop preview	Arrêter l’écoute
+Save track	Enregistrer la piste
+Track saved.	Piste enregistrée.
+Pack saved.	Pack enregistré.
+Pack removed.	Pack supprimé.
+Saved	Enregistré
+Custom	Personnalisée
+track	piste
+Character select	Choix du personnage
+Fight intro	Début du combat
+Results	Résultats
+Title / menus / lobby	Titre / menus / salon
+Training	Entraînement
+Build files	Fichiers de compilation
+Installation data	Données d’installation
+Generated code	Code généré
+Intermediate files	Fichiers intermédiaires
+Refresh storage	Actualiser la mesure
+Include build tools	Inclure les outils de compilation
+Repair or updates may download the tools again.	Une réparation ou une mise à jour peut télécharger à nouveau les outils.
+The next build will regenerate these files. Your game and saves stay installed.	La prochaine compilation recréera ces fichiers. Le jeu et les sauvegardes sont conservés.
+Shared files are excluded from the estimate.	L’estimation exclut les fichiers partagés.
+Confirm cleanup	Confirmer le nettoyage
+Clean build files	Nettoyer les fichiers de compilation
+Cleanup complete.	Nettoyage terminé.
+Some files are in use. Close the game and try again.	Fichiers en cours d’utilisation. Fermez le jeu et réessayez.
+Working...	Traitement en cours...
+Ready	Prêt
+Unavailable	Indisponible
+Invalid file	Fichier non valide
+Missing	Absent
+Open character folder	Ouvrir le dossier des personnages
+Import character files	Importer les fichiers des personnages
+Check character files	Vérifier les fichiers des personnages
+Copy your required character files here. Enabling the option alone does not install them.	Copiez ici les fichiers requis pour les personnages. L’option ne les installe pas.
+Online play requires compatible files on both sides.	Pour jouer en ligne, les deux joueurs doivent avoir des fichiers compatibles.
+Off discards normal session logs. Crash, setup and update reports may remain.	Désactivé, supprime les journaux courants. Les rapports de panne, d’installation et de mise à jour peuvent rester.
+The last launch did not finish. Try Play or repair the installation.	Le dernier démarrage a échoué. Relancez le jeu ou réparez l’installation.
+Open Marquee once with --ssf2t_show_launcher=true.	Ouvrez Marquee une fois avec --ssf2t_show_launcher=true.
+Clean old logs	Nettoyer les anciens journaux
+bgm_03 (low health)	bgm_03 (santé faible)
+bgm_05 (low health)	bgm_05 (santé faible)
+bgm_07 (low health)	bgm_07 (santé faible)
+bgm_13 (low health)	bgm_13 (santé faible)
 Custom Soundtrack	Bande-son personnalisée
 Custom Music	Musique personnalisée
 Soundtrack Pack	Pack musical

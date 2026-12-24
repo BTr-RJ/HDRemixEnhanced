@@ -115,6 +115,7 @@ public final class MarqueeActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopPreview();
         handler.removeCallbacksAndMessages(null);
         io.shutdownNow();
         updates.close();
@@ -193,6 +194,7 @@ public final class MarqueeActivity extends Activity {
     }
 
     private void drawPage(boolean focus) {
+        stopPreview();
         tabs.removeAllViews();
         for (Page item : Page.values()) {
             Button tab = new Button(this);
@@ -390,6 +392,173 @@ public final class MarqueeActivity extends Activity {
         });
     }
 
+    private static final int PICK_TRACK=PICK_FIGHTERS+1, SAVE_ZIP=PICK_TRACK+1;
+    private int musicSlot=67;
+    private String pickedPack="";
+    private int pickedSlot;
+    private boolean editingMusic;
+    private android.media.MediaPlayer player;
+    private void stopPreview() {
+        if(player!=null) {player.release();player=null;}
+    }
+    @Override protected void onPause() {stopPreview();super.onPause();}
+    private void preview(String file,android.widget.SeekBar volume,int begin,int end) {
+        stopPreview();
+        try {
+            if(begin<0 || (begin!=0 || end!=0) && (end<=begin || end>3600000)) throw new IOException();
+            android.media.MediaPlayer next=new android.media.MediaPlayer();
+            player=next;
+            next.setOnErrorListener((p,w,x)->{ if(player==p) stopPreview(); notifyMusic(false); return true; });
+            next.setDataSource(file);
+            next.setOnPreparedListener(p->{
+                if(player!=p) return;
+                if(end>p.getDuration()) {stopPreview();notifyMusic(false);return;}
+                float v=volume.getProgress()/100f;
+                p.setVolume(v,v);
+                p.setLooping(true);
+                p.start();
+                if(end>0) handler.postDelayed(new Runnable(){
+                    @Override public void run() {
+                        if(player!=p) return;
+                        if(p.getCurrentPosition()>=end-15) p.seekTo(begin,android.media.MediaPlayer.SEEK_CLOSEST);
+                        handler.postDelayed(this,20);
+                    }
+                },20);
+                handler.postDelayed(()->{if(player==p) stopPreview();},30000);
+            });
+            next.prepareAsync();
+        } catch (Exception ex) {stopPreview();notifyMusic(false);}
+    }
+    private void notifyMusic(boolean ok) {
+        runOnUiThread(()->{
+            if(isDestroyed()) return;
+            android.widget.Toast.makeText(this,tr(ok?"Saved":"Invalid soundtrack pack"),0).show();
+            if(ok && page==Page.AUDIO) drawPage(false);
+        });
+    }
+    private void applyMusicEdit(String op,String id,String value,float gain,int begin,int end) {
+        stopPreview();
+        int slot=musicSlot;
+        io.execute(()->notifyMusic(AndroidLauncherFiles.edit(musicRoot(),op,id,slot,value,gain,begin,end)));
+    }
+    private void namePack(String id,String name) {
+        android.widget.EditText input=new android.widget.EditText(this);
+        input.setSingleLine(); input.setText(name); input.selectAll();
+        new android.app.AlertDialog.Builder(this).setTitle(tr("Pack name")).setView(input)
+            .setPositiveButton(android.R.string.ok,(d,i)->{
+                editingMusic=true;
+                applyMusicEdit(id.isEmpty()?"create":"rename",id,input.getText().toString().trim(),1,0,0);
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private android.widget.EditText milliseconds(LinearLayout parent,String hint,String value) {
+        body(parent,tr(hint));
+        android.widget.EditText input=new android.widget.EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine();input.setTextColor(TEXT);input.setText(value);
+        parent.addView(input,rowParams(-1,dp(48)));
+        return input;
+    }
+    private void musicEditor(LinearLayout panel,String id,String name) {
+        action(panel,"Create pack",()->namePack("",""));
+        if(id.isEmpty()) return;
+        action(panel,editingMusic?"Close editor":"Edit pack",()->{editingMusic=!editingMusic; drawPage(false);});
+        if(!editingMusic) return;
+        String[] events=AndroidLauncherFiles.events(musicRoot(),id);
+        if(events==null) return;
+        String[] labels=new String[events.length/5];
+        for(int n=0;n<labels.length;n++) labels[n]=events[n*5];
+        Spinner picker=new Spinner(this);
+        ArrayAdapter<String> choices=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+        choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        picker.setAdapter(choices);
+        picker.setSelection(musicSlot);
+        panel.addView(picker,rowParams(-1,dp(54)));
+        LinearLayout controls=new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(controls,rowParams(-1,-2));
+        onSelect(picker,i->{
+            stopPreview();musicSlot=i;controls.removeAllViews();
+            action(controls,"Replace track",()->{pickedPack=id;pickedSlot=i;pick(PICK_TRACK);});
+            body(controls,"OGG Vorbis / MP3 / WAV");
+            String file=events[i*5+1];
+            if(file.isEmpty()) return;
+            body(controls,new File(file).getName());
+            body(controls,tr("Track volume"));
+            android.widget.SeekBar volume=new android.widget.SeekBar(this);
+            volume.setProgress(Math.round(Float.parseFloat(events[i*5+2])*100));
+            volume.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(android.widget.SeekBar bar,int v,boolean user) {
+                    if(player!=null) player.setVolume(v/100f,v/100f);
+                }
+                public void onStartTrackingTouch(android.widget.SeekBar bar){}
+                public void onStopTrackingTouch(android.widget.SeekBar bar){}
+            });
+            controls.addView(volume,rowParams(-1,dp(48)));
+            android.widget.EditText start=milliseconds(controls,"Loop start (ms)",events[i*5+3]);
+            android.widget.EditText end=milliseconds(controls,"Loop end (ms)",events[i*5+4]);
+            body(controls,tr("Set both to zero to loop the whole file."));
+            action(controls,"Preview",()->{
+                try {preview(file,volume,Integer.parseInt(start.getText().toString()),Integer.parseInt(end.getText().toString()));}
+                catch(NumberFormatException ex){ notifyMusic(false); }
+            });
+            action(controls,"Stop preview",this::stopPreview);
+            action(controls,"Save track",()->{
+                try {applyMusicEdit("track",id,file,volume.getProgress()/100f,
+                       Integer.parseInt(start.getText().toString()),Integer.parseInt(end.getText().toString()));}
+                catch(NumberFormatException ex){ notifyMusic(false); }
+            });
+            action(controls,"Restore original track",()->applyMusicEdit("restore",id,"",1,0,0));
+        });
+        action(panel,"Rename pack",()->namePack(id,name));
+        action(panel,"Export ZIP",()->{
+            pickedPack=id;
+            Intent out=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip")
+                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,id+".zip");
+            startActivityForResult(out,SAVE_ZIP);
+        });
+        action(panel,"Original Soundtrack",()->{
+            editingMusic=false;
+            AndroidLauncherFiles.selectPack(musicRoot(),"",false,Float.parseFloat(AndroidLauncherFiles.packs(musicRoot())[2]));
+            drawPage(false);
+        });
+        action(panel,"Delete pack",()->new android.app.AlertDialog.Builder(this)
+            .setMessage(tr("Delete this pack and its audio?")+" "+name)
+            .setPositiveButton(android.R.string.ok,(d,n)->applyMusicEdit("delete",id,"",1,0,0))
+            .setNegativeButton(android.R.string.cancel,null).show());
+    }
+    private void musicDocument(Uri uri,boolean export) {
+        String pack=pickedPack;
+        int slot=pickedSlot;
+        io.execute(()->{
+            File tmp=null;
+            boolean ok=false;
+            try {
+                if(export) {
+                    tmp=new File(getCacheDir(),java.util.UUID.randomUUID()+".zip");
+                    if(!AndroidLauncherFiles.edit(musicRoot(),"export",pack,slot,tmp.getPath(),1,0,0)) throw new IOException();
+                    try(InputStream input=new java.io.FileInputStream(tmp);
+                        java.io.OutputStream output=getContentResolver().openOutputStream(uri,"wt")) {
+                        if(output==null) throw new IOException();
+                        byte[] buffer=new byte[65536];
+                        for(int n;(n=input.read(buffer))!=-1;) output.write(buffer,0,n);
+                    }
+                    ok=true;
+                } else {
+                    String name=AndroidLauncherFiles.name(getContentResolver(),uri).toLowerCase(Locale.ROOT);
+                    String ext=name.substring(name.lastIndexOf('.'));
+                    if(!ext.equals(".ogg") && !ext.equals(".mp3") && !ext.equals(".wav")) throw new IOException();
+                    tmp=AndroidLauncherFiles.stage(getContentResolver(),uri,getFilesDir(),128L*1024*1024);
+                    File audio=new File(getFilesDir(),java.util.UUID.randomUUID()+ext);
+                    if(tmp==null || !tmp.renameTo(audio)) throw new IOException();
+                    tmp=audio;
+                    ok=AndroidLauncherFiles.edit(musicRoot(),"track",pack,slot,audio.getPath(),1,0,0);
+                }
+            } catch(Exception ignored) { }
+            finally {if(tmp!=null) tmp.delete();}
+            notifyMusic(ok);
+        });
+    }
+
     private void showAudio() {
         LinearLayout music = card(content,"Custom Soundtrack");
         body(music,tr("Soundtrack changes apply the next time you start the game."));
@@ -439,6 +608,7 @@ public final class MarqueeActivity extends Activity {
             save.run();
             drawPage(false);
         });
+        musicEditor(music,current>0?list[current*3]:"",names[current]);
         action(music,"Import Soundtrack Pack",()->pick(PICK_MUSIC));
         action(music,"Refresh Soundtrack Packs",()->drawPage(false));
         toggle(card(content, "Game audio"), "Mute game audio", "audio_mute", false);
@@ -570,6 +740,7 @@ public final class MarqueeActivity extends Activity {
         if(request==PICK_FIGHTERS) { importFighters(data); return; }
         if(data.getData()==null) return;
         Uri uri = data.getData();
+        if(request==PICK_TRACK || request==SAVE_ZIP) {musicDocument(uri,request==SAVE_ZIP);return;}
         if (request == PICK_MUSIC) {
             int grants = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
             importMusic(uri, "", (data.getFlags() & grants) == grants);

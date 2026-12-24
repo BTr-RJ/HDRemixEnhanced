@@ -78,13 +78,67 @@ extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherF
   return entry == entries->end() ? nullptr : env->NewStringUTF(entry->second.c_str());
 }
 
-#include "music/import.h"
+#include "music/editor.h"
+#include "music/decoder.h"
+#undef L
+#undef C
+#undef R
+extern "C" JNIEXPORT jobjectArray JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_events(
+    JNIEnv* env,jclass,jstring directory,jstring id) {
+  using namespace ssf2t::music;
+  try {
+    const auto pack=editor::load(Read(env,directory),Read(env,id));
+    auto result=env->NewObjectArray(slots*5,env->FindClass("java/lang/String"),nullptr);
+    int index=0;
+    auto add=[&](const std::string& value){
+      auto item=env->NewStringUTF(value.c_str());
+      env->SetObjectArrayElement(result,index++,item);
+      env->DeleteLocalRef(item);
+    };
+    for(unsigned i=0;i<slots;i++) {
+      auto it=pack.tracks.find(i);
+      auto t=it==pack.tracks.end()?Track{}:it->second;
+      std::string label=editor::key(i);
+      if (auto hint=editor::hint(i)) label+="  "+ssf2t::Tr(std::string(hint));
+      add(label+" - "+ssf2t::Tr(std::string(t.file.empty()?"Original":"Custom")));
+      add(t.file.string());add(std::to_string(t.volume));add(std::to_string(t.begin));add(std::to_string(t.end));
+    }
+    return result;
+  } catch (...) { return nullptr; }
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_edit(
+    JNIEnv* env,jclass,jstring directory,jstring cmd,jstring pack,jint slot,jstring value,jfloat volume,jint begin,jint end) {
+  using namespace ssf2t::music;
+  try {
+    Path root=Read(env,directory);
+    const auto op=Read(env,cmd),arg=Read(env,value);
+    if (op=="create") {
+      auto id=editor::create(root,arg);
+      return save(root,{true,id,selection(root).gain});
+    }
+    auto p=editor::load(root,Read(env,pack));
+    if (op=="rename") editor::renamePack(p,arg);
+    else if (op=="delete") editor::erasePack(root,p);
+    else if (op=="export") editor::exportZip(p,arg);
+    else if (op=="restore") editor::change(p,slot,{},true);
+    else if (op=="track") {
+      Track track{arg,volume,begin,end};
+      require(begin>=0 && ((!begin && !end) || (begin<end && end<=3600000)));
+      Decoder decoder;
+      float samples[2048];
+      require(decoder.open(track) && decoder.next(samples,2048));
+      editor::change(p,slot,track);
+    } else return false;
+    return true;
+  } catch (...) { return false; }
+}
+
 extern "C" JNIEXPORT jobjectArray JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_packs(
     JNIEnv* env, jclass, jstring directory) {
   using namespace ssf2t::music;
   auto root=Read(env,directory);
   auto selected=selection(root);
-  auto list=scan(root);
+  auto list=scan(root,true);
   auto result=env->NewObjectArray(3+list.size()*3,env->FindClass("java/lang/String"),nullptr);
   int index=0;
   auto add=[&](const std::string& s) {
