@@ -66,6 +66,19 @@ struct CharacterPackageReport {
   bool violent_ken = false;
 };
 
+// Prefer the persistent player folder across updates. Never mix two partial sets.
+inline std::filesystem::path ResolveCharacterPackages(const std::filesystem::path& user,
+                                                       const std::filesystem::path& legacy) {
+  auto local = user / "assets/characters";
+  std::error_code ec;
+  for (const auto& p : kCharacterPackages)
+    if (std::filesystem::is_regular_file(local / p.file,ec)) return local;
+  for (const auto& p : kCharacterPackages)
+    if (std::filesystem::is_regular_file(legacy / p.file,ec)) return legacy;
+  return local;
+}
+CharacterPackageReport InspectCharacterPackages(const std::filesystem::path& folder);
+
 // Checks the installed packages and fixes the result for this run; a fighter is unavailable until it has been called.
 CharacterPackageReport ValidateCharacterPackages(const std::filesystem::path& folder);
 bool EvilRyuPackagesReady();

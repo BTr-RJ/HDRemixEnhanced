@@ -3,6 +3,7 @@ set(_marquee_sources
     src/marquee_main.cpp
     src/active_log.cpp
     src/character/character_setting_flags.cpp
+    src/character/character_packages.cpp
     src/crash_report.cpp
     src/diagnostics.cpp
     src/file_picker.cpp

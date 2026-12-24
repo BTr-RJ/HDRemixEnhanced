@@ -1441,7 +1441,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ui.Combo(kLanguageLabel, kLanguageHelp, kLanguageSetting, kDefaultLanguage, languages);
   }
 
-  static void PageGameplay(trg::Ui& ui) {
+  void PageGameplay(trg::Ui& ui) {
     ui.Heading("Game");
     ui.Toggle("Skip intro", "Start directly at the title screen", "ssf2t_skip_intro", false, "Off", "On");
     ui.Toggle("Frame rate in title", "Shows the game's frame rate in the window title: Super Street Fighter II Turbo HD Remix | FPS: 60.00",
@@ -1459,12 +1459,9 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ui.Choice("CPU opponent colors", "Changes the CPU's colors in offline matches.",
               "ssf2t_cpu_palette", "remix", {{"remix", "HD Remix Default"},
               {"classic", "Classic SFII Colors"}, {"random", "Random Colors"}});
-#ifndef SSF2T_STANDALONE_MARQUEE
-    if (const char* notice = character::CharacterPackageNotice();
-        notice && ui.settings().GetBool(character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters)) {
-      ui.Info(character::kEnableUltraFightersLabel, notice);
+    if (ui.settings().GetBool(character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters)) {
+      ShowFighterFiles(ui);
     }
-#endif
     if (ui.settings().GetBool(kOnlineEnabledSetting, kDefaultOnlineEnabled)) {
       ui.Info(kInfiniteTimeLabel, kInfiniteTimeOnlineNotice);
     } else {
@@ -1486,6 +1483,46 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
         PlayerNameRow(ui, player);
       }
     }
+  }
+
+  std::optional<character::CharacterPackageReport> fighter_report_;
+  std::filesystem::path fighter_folder_;
+  void ShowFighterFiles(trg::Ui& ui) {
+    using namespace character;
+    if (!fighter_report_) {
+      auto legacy = CharacterPackageFolder(rex::filesystem::GetExecutableFolder());
+#ifdef _WIN32
+      if (cb_.runtime_ready) {
+        const auto runtime = paths_.user_dir.parent_path()/"runtime";
+        std::string slot;
+        if (std::getline(std::ifstream(runtime/"active"),slot) && slot.size()==32 &&
+            slot.find_first_not_of("0123456789abcdef")==slot.npos) legacy=CharacterPackageFolder(runtime/slot);
+      }
+#endif
+      fighter_folder_=ResolveCharacterPackages(paths_.user_dir,legacy);
+      fighter_report_=InspectCharacterPackages(fighter_folder_);
+    }
+    const auto& report=*fighter_report_;
+    ui.Info("Evil Ryu",Tr(report.evil_ryu ? "Ready" : "Unavailable"));
+    ui.Info("Violent Ken",Tr(report.violent_ken ? "Ready" : "Unavailable"));
+    ui.EndRows();
+    if (!report.evil_ryu || !report.violent_ken) {
+      ui.Help("Copy your required character files here. Enabling the option alone does not install them.");
+      for (size_t i=0;i<kCharacterPackages.size();++i) {
+        auto& package=kCharacterPackages[i];
+        if (package.need==PackageNeed::kRequired && report.statuses[i]!=PackageStatus::kValid)
+          ImGui::TextWrapped("%s - %s",package.file.data(),
+                             Tr(report.statuses[i]==PackageStatus::kMissing ? "Missing" : "Invalid file"));
+      }
+    }
+    ImGui::TextWrapped("%s",Utf8(fighter_folder_).c_str());
+    if (ImGui::Button(Tr("Open character folder"))) {
+      std::error_code ec;
+      std::filesystem::create_directories(fighter_folder_,ec);
+      if (!ec) trg::OpenInFileManager(Utf8(fighter_folder_));
+    }
+    if (ImGui::Button(Tr("Check character files"))) fighter_report_.reset();
+    ui.Help("Online play requires compatible files on both sides.");
   }
 
   void PageEnhanced(trg::Ui& ui) {

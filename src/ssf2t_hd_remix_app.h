@@ -434,7 +434,8 @@ class SuperStreetFighterApp : public rex::ReXApp {
   std::optional<trg::update::UpdateLock> play_lock_;
   // Before the launcher: its Online page and the online service ask which fighters this install can offer.
   void SetUpCharacterPackages() {
-    const std::filesystem::path packages = character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder());
+    const auto packages = character::ResolveCharacterPackages(user_data_root(),
+        character::CharacterPackageFolder(rex::filesystem::GetExecutableFolder()));
     character::SetEvilRyuPaletteDirectory(packages);
     character::SetEvilSpriteDirectory(packages);
     character::SetEvilAudioDirectory(packages);
