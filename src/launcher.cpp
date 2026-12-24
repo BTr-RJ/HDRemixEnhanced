@@ -1466,6 +1466,8 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               character::kDefaultAkumaBugFixes, "Off", "On");
     ui.Toggle(character::kEnableUltraFightersLabel, character::kEnableUltraFightersHelp,
               character::kEnableUltraFightersSetting, character::kDefaultEnableUltraFighters, "Off", "On");
+    ui.Toggle("Classic Arcade player color", "Use the classic color for your fighter in Classic Arcade.",
+              "ssf2t_classic_arcade_colour", false, "Off", "On");
     ui.Choice("CPU opponent colors", "Changes the CPU's colors in offline matches.",
               "ssf2t_cpu_palette", "remix", {{"remix", "HD Remix Default"},
               {"classic", "Classic SFII Colors"}, {"random", "Random Colors"}});
