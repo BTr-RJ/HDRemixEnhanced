@@ -66,6 +66,22 @@ int main(int argc, char** argv) {
     const auto prior = fs::absolute(argv[1]);
     const auto available = InspectCharacterPackages(prior);
     REQUIRE(available.evil_ryu && available.violent_ken);
+    const auto adjacent = root / "squashfs-root/usr/bin/assets/characters";
+    fs::create_directories(adjacent);
+    fs::copy_file(prior / kEvilRyuPaletteFile, adjacent / kEvilRyuPaletteFile);
+    const auto first = root / "Data/user";
+    const auto recovered = ResolveCharacterPackages(first, CharacterPackageFolder(root));
+    REQUIRE(recovered == CharacterPackageFolder(first));
+    REQUIRE(InspectCharacterPackages(recovered).valid == 1);
+    REQUIRE(fs::is_regular_file(adjacent / kEvilRyuPaletteFile));
+    fs::remove(adjacent / kEvilRyuPaletteFile);
+    fs::remove(recovered / kEvilRyuPaletteFile);
+    for (auto path : {recovered, adjacent}) {
+      while (path != root) {
+        REQUIRE(fs::remove(path));
+        path = path.parent_path();
+      }
+    }
     fs::create_directories(local);
     fs::copy_file(prior / kEvilRyuPaletteFile, local / kEvilRyuPaletteFile);
     const auto stamp = fs::last_write_time(local / kEvilRyuPaletteFile);
