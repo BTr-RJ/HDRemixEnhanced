@@ -71,6 +71,8 @@ struct CharacterPackageReport {
 std::filesystem::path ResolveCharacterPackages(const std::filesystem::path& user,
                                                const std::filesystem::path& legacy,
                                                const std::filesystem::path& game = {});
+// A platform asset stream can only install a known package with the exact digest.
+bool InstallCharacterBytes(const std::filesystem::path& user, std::string_view name, std::string_view bytes);
 bool ImportCharacterArchive(const std::filesystem::path& user, const std::filesystem::path& archive);
 
 CharacterPackageReport InspectCharacterPackages(const std::filesystem::path& folder);

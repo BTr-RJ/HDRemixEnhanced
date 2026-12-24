@@ -83,6 +83,12 @@ if ($EosChannel -eq 'live') {
         }
         $VersionCode = $major * 1000000 + $minor * 1000 + $patch
     }
+    if ($apkVersion -eq '0.65.0') {
+        if (!$TitleUpdate -or $VersionCode -ne 65000) { throw 'Android 0.65 requires TU023 and versionCode 65000.' }
+        $characterTool = Join-Path $root 'tools/release/character_delivery.py'
+        & python $characterTool review android
+        if ($LASTEXITCODE) { throw 'The Android release lacks character distribution coverage.' }
+    }
     if ($apkVersion -eq '0.51.0' -and $VersionCode -le 50000) {
         throw 'The v0.51 Android versionCode must be greater than the public v0.50 versionCode.'
     }
@@ -144,6 +150,10 @@ if ($TitleUpdate) {
         [IO.File]::WriteAllText((Join-Path $assets.FullName 'eos-live-client.json'),
             ($distributionClient | ConvertTo-Json -Compress))
     }
+    if ($apkVersion -eq '0.65.0') {
+        & python $characterTool stage android $work
+        if ($LASTEXITCODE) { throw 'Could not stage verified Android character resources.' }
+    }
     $assetArguments = @('-A', $assets.FullName)
     $src = Join-Path $root 'src'
     $launcher = Join-Path $work 'libssf2t_android_launcher.so'
@@ -159,7 +169,7 @@ if ($TitleUpdate) {
     Invoke-BuildTool (Join-Path $ndkLlvm 'bin\clang++.exe') (@('--target=aarch64-linux-android30', '-std=c++23',
         '-O2', '-shared', '-fPIC', '-DSSF2T_REQUIRE_TITLE_UPDATE=1', '-Wl,--no-undefined',
         '-Wl,-soname,libssf2t_android_launcher.so', "-I$src", "-I$musicIncludes", $miniz, (Join-Path $packaging 'launcher_native.cpp')) +
-        $nativeSources + @('-o', $launcher))
+        $nativeSources + @('-landroid', '-o', $launcher))
     $libraries += $launcher
 }
 $sdlJava = Join-Path $rex 'thirdparty\sdl3\android-project\app\src\main\java'
@@ -242,6 +252,10 @@ try {
     }
 } finally { $archive.Dispose() }
 Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f', '-P', '16', '4', $unsigned, $aligned)
+if ($apkVersion -eq '0.65.0') {
+    & python $characterTool verify android $aligned
+    if ($LASTEXITCODE) { throw 'The aligned APK failed character verification.' }
+}
 $signer = Join-Path $buildTools 'lib\apksigner.jar'
 Invoke-BuildTool $java @('-jar', $signer, 'sign', '--ks', (Join-Path $out 'apk\debug.keystore'), '--ks-key-alias', 'androiddebugkey',
     '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', $apk, $aligned)

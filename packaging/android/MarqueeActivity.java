@@ -98,8 +98,8 @@ public final class MarqueeActivity extends Activity {
         if (state != null) page = Page.values()[state.getInt("page", 0)];
         AndroidLauncherFiles.setLanguage(preferences.getString("launcher_language", "en-US"));
         buildShell();
-        drawPage(false);
         checkGame();
+        drawPage(false);
         loadHeaderArt();
         if (preferences.getBoolean("automatic_updates", true) && updates.configured()) updates.check();
     }
@@ -806,7 +806,7 @@ public final class MarqueeActivity extends Activity {
 
     private void checkGame() {
         io.execute(() -> {
-            int state = AndroidLauncherFiles.check(gameDir().getPath());
+            int state = AndroidLauncherFiles.check(gameDir().getPath(), getAssets());
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 gameState = state;
@@ -865,7 +865,7 @@ public final class MarqueeActivity extends Activity {
                 if (base != null) base.delete();
                 if (patch != null) patch.delete();
             }
-            final int state = AndroidLauncherFiles.check(gameDir().getPath());
+            final int state = AndroidLauncherFiles.check(gameDir().getPath(), getAssets());
             final String message = result;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;

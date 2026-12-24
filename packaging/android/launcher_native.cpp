@@ -1,4 +1,6 @@
 #include <jni.h>
+#include <android/asset_manager_jni.h>
+#include <memory>
 
 #include <string>
 
@@ -33,9 +35,25 @@ extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherF
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_check(
-    JNIEnv* env, jclass, jstring data) {
+    JNIEnv* env, jclass, jstring data, jobject assets) {
+  using namespace ssf2t::character;
   const std::filesystem::path game = Read(env, data);
-  ssf2t::character::ResolveCharacterPackages(game.parent_path(), {}, game);
+  const auto user = game.parent_path();
+  const auto folder = ResolveCharacterPackages(user, {}, game);
+  // This runs on the installer's I/O worker before Play becomes available.
+  // No storage permissions, original documents or ZIP staging are needed.
+  if (auto* manager = assets ? AAssetManager_fromJava(env, assets) : nullptr) {
+    for (const auto& item : kCharacterPackages) {
+      if (item.need != PackageNeed::kRequired || CheckCharacterPackage(folder, item) == PackageStatus::kValid)
+        continue;
+      const auto key = "characters/" + std::string(item.file);
+      std::unique_ptr<AAsset, decltype(&AAsset_close)> asset(
+          AAssetManager_open(manager, key.c_str(), AASSET_MODE_BUFFER), AAsset_close);
+      if (!asset || AAsset_getLength64(asset.get()) != static_cast<off64_t>(item.size)) continue;
+      if (const auto* buffer = static_cast<const char*>(AAsset_getBuffer(asset.get())))
+        InstallCharacterBytes(user, item.file, std::string_view(buffer, item.size));
+    }
+  }
   const auto result = ssf2t::CheckGameFiles(game);
   const auto guest = ssf2t::SelectGuest(result, {true, true});
   if (guest == ssf2t::GuestVersion::kTitleUpdate023) return 1;

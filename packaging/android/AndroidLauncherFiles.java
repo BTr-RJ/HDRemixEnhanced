@@ -31,7 +31,7 @@ final class AndroidLauncherFiles {
     static native boolean selectPack(String directory, String id, boolean enabled, float gain);
     static native void setLanguage(String language);
     static native String translate(String label);
-    static native int check(String directory);
+    static native int check(String directory, android.content.res.AssetManager assets);
     static native String install(String directory, String game, String update, InstallListener listener);
     static native String verifiedDigest(String sums, String signature, String key, String apk);
 
