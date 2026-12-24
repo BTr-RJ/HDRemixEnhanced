@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.63.1 beta.** This patch improves lobby invitations and connection diagnostics. After a Casual rotation, the game confirms the new pair before the match starts, including over Relay. Update all participants to 0.63.1. Fresh writable desktop installations default to Portable. Existing Standard installations retain their data location. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.64 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
@@ -21,17 +21,25 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.63.1 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.63.1).
+**v0.64 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.64.0).
 
-See the [0.63.1 patch notes](docs/RELEASE-NOTES-v0.63.1.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.63.1.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
+See the [0.64 release notes](docs/RELEASE-NOTES-v0.64.0.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.64.0.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
 
 The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
+
+## Starting and maintaining a desktop installation
+
+Fresh independent installs default to Portable. Standard keeps its existing location. To start the game directly, open **Enhanced → Show this launcher**, choose **Off** and save. Hold Shift on Windows or add `--ssf2t_show_launcher=true` to the Windows executable or Linux AppImage for a single launch. Android starts in Marquee.
+
+**Installation → Build files** estimates how much space is recoverable. Clean generated files and objects after a successful installation. **Include build tools** saves more space. The next repair or update may download tools and compile again. Keep the launcher, game and user data. Under RecompLauncher, use its managed installation and updater.
+
+**Enhanced** shows the status of each optional fighter and the required local files. Use the character folder shown on screen. A requested fighter also needs compatible files on both clients for online play. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs. Operating system reports are independent.
 
 ## Custom Soundtrack
 
 [Change one song or build a pack](docs/SOUNDTRACK.md) · [Trocar uma música ou criar um pack](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
 
-Open **Audio & Voice → Custom Soundtrack** in Marquee to import a ZIP and select your pack. Use **Original Soundtrack** to switch back. Changes take effect the next time you start the game.
+Open **Audio & Voice → Create pack** or select an existing pack and choose **Edit pack**. Choose a song, **Replace track**, **Preview**, then **Save track**. Restart the game to hear your changes. Original game audio and personal music stay on your device.
 
 No Marquee, abra **Áudio e voz → Trilha sonora personalizada** para importar o ZIP e selecionar seu pack. Para voltar, escolha **Trilha sonora original**. A troca vale na próxima abertura do jogo.
 

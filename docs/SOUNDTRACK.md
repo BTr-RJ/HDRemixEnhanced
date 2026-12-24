@@ -1,12 +1,30 @@
-# Custom Soundtrack · HD Remix Enhanced v0.63
+# Custom Soundtrack · HD Remix Enhanced v0.64
 
 **English** · [Português brasileiro](SOUNDTRACK.pt-BR.md) · [All 73 music IDs](SOUNDTRACK-IDS.md) · [Pack folders](#pack-folders)
 
-**Already have a pack ZIP?** [Skip to importing it](#import-and-play). To change just the title music, start with the first example.
+## Replace a song in Marquee
+
+1. Open **Audio & Voice → Custom Soundtrack**. Choose **Create pack**, type a name, then choose **Create and select** or **OK**. To change a pack you already have, select it under **Soundtrack Pack** and choose **Edit pack**.
+
+![Windows Marquee with My Mix in the Pack name field](images/soundtrack-064/create.png)
+
+2. Open the event list. For the character selection screen choose **bgm_67 Character select**. Choose **Replace track** and pick your OGG Vorbis, MP3 or WAV. On Android, select the file in the system picker. The editor saves a local copy in the pack so you can move or share it.
+3. Use **Preview** and **Stop preview** to check your choice. Adjust **Track volume**. Leave both loop fields at zero for the full song, or enter a start and a later end in milliseconds within the track. Choose **Save track** to keep your settings.
+4. **Custom** marks a replacement. Everything still marked **Original** plays normally. One song is enough. Repeat step 2 for more songs. Enable **Custom Music**, select the pack, and press **Save** on desktop. Android saves the selection automatically. Start the game again to hear changes in play.
+
+![Windows Marquee with the character select replacement, volume and loop controls](images/soundtrack-064/edit.png)
+
+5. To undo one change, choose its event and **Restore original track**. To hear the entire original score, select **Original Soundtrack**. You can switch back to any installed pack. **Delete pack** removes it after confirmation.
+6. To share your pack, select **Export ZIP**. Use **Open exports folder** on desktop or choose the destination on Android. Only share music you created or have permission to distribute.
+7. To install a shared ZIP, choose **Import Soundtrack Pack**, pick the ZIP, confirm if you want to replace an existing pack, then select it. The same ZIP works on Windows, Linux and Android. Keep your own originals outside the pack if you plan to edit or delete it.
+
+![Android system picker result with just Character select customized](images/soundtrack-064/android.png)
+
+The rest of this guide covers the optional manual format and packs made with v0.63. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for the original suggestion.
 
 A pack is a folder with your music and a text file called `soundtrack.toml`. This file, also called a manifest, tells the game when to play each song. Only one pack is active at a time. Everything you leave out keeps the game's original music. Your choices stay on your device, including during online play.
 
-## Change one song without editing a file
+## Optional manual example for the title screen
 
 1. Create a folder called `my_title`. Put your own MP3 in it and name it `title.mp3`. Keep the actual format. Renaming a WAV to MP3 does not convert it.
 2. Open the [one-song example](soundtrack-examples/one/soundtrack.toml). Click **Download raw file** in GitHub's file toolbar. Save it in the same folder as `soundtrack.toml`. You can also copy the text below into a plain text editor.
@@ -22,7 +40,6 @@ name = "Title only"
 file = "title.mp3"
 ```
 
-**Want a different MP3 later?** Replace `title.mp3` in your working folder, rebuild the ZIP and import it again. Keep the same pack ID and confirm replacement. The v0.63 launcher manages whole packs. It has no individual song picker or preview player.
 
 ## Import and play
 
