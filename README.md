@@ -4,7 +4,7 @@
 
 Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
-**0.65 development** adds [individual fighter preferences and local recovery](docs/ULTRA-PLAYER-SETUP.md). The public 0.64 release still uses a combined Ultra switch.
+**0.65 development** adds [individual fighter preferences and local recovery](docs/ULTRA-PLAYER-SETUP.md). The public 0.64 release still uses a combined Ultra switch. Select **Enhanced** to set preferences and **About → Diagnostics** to check availability in the development build. A clean setup with only XBLA and TU023 still lacks the additional Ultra data. There is no public 0.65 package yet.
 
 This branch contains the Android ARM64 source and packaging tools for HD Remix Enhanced by BTr-RJ.
 Read the [project README](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/README.md),
