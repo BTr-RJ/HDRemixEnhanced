@@ -11,6 +11,9 @@
 #include <spdlog/sinks/base_sink.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 
+REXCVAR_DEFINE_STRING(ssf2t_logging, "auto", "SSF2T", "File logging level")
+    .allowed({"auto", "off", "essential", "detailed"});
+
 REXCVAR_DEFINE_BOOL(detailed_logging, true, "SSF2T",
                     "Keep logs for normal sessions (crash logs are always preserved)")
     .allowed({"true", "false"});
@@ -226,7 +229,9 @@ bool ShouldLogInMinimalMode(spdlog::level::level_enum level, std::string_view ca
 }
 
 bool DetailedLoggingEnabled() {
-  return rex::cvar::GetFlagByName("detailed_logging") != "false";
+  const auto level = rex::cvar::GetFlagByName("ssf2t_logging");
+  if (level == "off" || level == "essential") return false;
+  return level == "detailed" || rex::cvar::GetFlagByName("detailed_logging") != "false";
 }
 
 void ApplyDetailedLogging() {

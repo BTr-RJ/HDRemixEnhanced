@@ -1058,6 +1058,14 @@ bgm_03 (low health)	bgm_03 (santé faible)
 bgm_05 (low health)	bgm_05 (santé faible)
 bgm_07 (low health)	bgm_07 (santé faible)
 bgm_13 (low health)	bgm_13 (santé faible)
+Classic Arcade player color	Couleur du joueur en Classic Arcade
+Use the classic color for your fighter in Classic Arcade.	Utilisez la couleur classique de votre combattant en Classic Arcade.
+File logging	Journalisation sur disque
+Essential	Essentiel
+Detailed	Détaillé
+Applies on next launch.	Prend effet au prochain lancement.
+Off writes no project logs. The system may keep its own reports.	Désactivé empêche les journaux du projet. Le système peut conserver ses propres rapports.
+Essential keeps failures and setup reports. Detailed also keeps session logs.	Essentiel conserve les rapports d’erreur et d’installation. Détaillé conserve aussi les journaux des sessions.
 Custom Soundtrack	Bande-son personnalisée
 Custom Music	Musique personnalisée
 Soundtrack Pack	Pack musical

@@ -116,6 +116,7 @@ public final class MainActivity extends SDLActivity {
                 {MarqueeActivity.GAME_LANGUAGE, "SSF2T_ANDROID_LANG"},
                 {"audio_mute", "SSF2T_ANDROID_MUTE"},
                 {"detailed_logging", "SSF2T_ANDROID_LOGS"},
+                {"log_mode", "SSF2T_ANDROID_LOG_MODE"},
                 {"skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
                 {"enable_akuma", "SSF2T_ANDROID_AKUMA"},
                 {"akuma_bug_fixes", "SSF2T_ANDROID_AKUMA_FIXES"},
@@ -300,7 +301,7 @@ public final class MainActivity extends SDLActivity {
         java.util.List<String> arguments = new java.util.ArrayList<>(java.util.Arrays.asList(
             "--game_data_root=" + game.getAbsolutePath(),
             "--user_data_root=" + getFilesDir().getAbsolutePath(),
-            "--log_file=" + new File(getFilesDir(), "boot.log").getAbsolutePath(),
+            "--log_file=" + ("off".equals(AndroidOnline.choices(this).getString("log_mode", "")) ? "/dev/null" : new File(getFilesDir(), "boot.log").getAbsolutePath()),
             "--gpu_plugin=xenos",
             "--vulkan_android_driver_dir=" + getApplicationInfo().nativeLibraryDir,
             "--vulkan_require_vertex_pipeline_stores_and_atomics=false",

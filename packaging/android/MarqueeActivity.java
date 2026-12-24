@@ -659,8 +659,12 @@ public final class MarqueeActivity extends Activity {
 
     private void showAbout() {
         LinearLayout logCard=card(content,"Diagnostics");
-        toggle(logCard,"Detailed logging","detailed_logging",true);
-        body(logCard,tr("Off discards normal session logs. Crash, setup and update reports may remain."));
+        choose(logCard, "File logging", new String[]{"Off","Essential","Detailed"},
+            new String[]{"off","essential","detailed"}, "log_mode",
+            preferences.getBoolean("detailed_logging",true) ? "detailed" : "essential", false);
+        body(logCard,tr("Applies on next launch."));
+        body(logCard,tr("Off writes no project logs. The system may keep its own reports."));
+        body(logCard,tr("Essential keeps failures and setup reports. Detailed also keeps session logs."));
         action(logCard,"Clean old logs",()->io.execute(()->{
             File[] files=getFilesDir().listFiles();
             if(files==null) return;

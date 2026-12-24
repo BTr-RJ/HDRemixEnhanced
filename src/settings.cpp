@@ -128,6 +128,7 @@ std::vector<std::string> GameSettingKeys() {
       "ssf2t_show_render_resolution",
       "ssf2t_show_frame_counter",
       "detailed_logging",
+      "ssf2t_logging",
       "mnk_mode",
   };
   for (const KeyboardAction& action : kKeyboardActions) {
@@ -292,6 +293,31 @@ std::string GameStateName(GameFiles state) {
 
 }  // namespace
 
+// ReXGlue opens its sink before LoadPlayerSettings. An empty path requests a numbered file.
+bool ConfigureLogDestination(const std::filesystem::path& path) {
+  bool off = false;
+#if defined(__ANDROID__)
+  const char* level = std::getenv("SSF2T_ANDROID_LOG_MODE");
+  off = level && std::string_view(level) == "off";
+#else
+  try { off = ConfigValue(toml::parse_file(Utf8(path)), "ssf2t_logging") == "off"; }
+  catch (const toml::parse_error&) {}
+#endif
+#if defined(_WIN32)
+  _putenv_s("HDREMIX_NO_LOG_FILES", off ? "1" : "");
+  constexpr auto sink = "NUL";
+#else
+  if (off) setenv("HDREMIX_NO_LOG_FILES", "1", 1);
+  else unsetenv("HDREMIX_NO_LOG_FILES");
+  constexpr auto sink = "/dev/null";
+#endif
+  if (off) {
+    rex::cvar::SetFlagFromCommandLine("log_file", sink);
+    rex::cvar::SetFlagFromCommandLine("log_level", "off");
+  }
+  return off;
+}
+
 void LoadPlayerSettings(const std::filesystem::path& path) {
   std::error_code ec;
   if (!std::filesystem::exists(path, ec)) {
@@ -324,6 +350,8 @@ void GameSettings::Capture(const std::filesystem::path& player_file, const std::
       unregistered_.insert(key);
     }
   }
+  if (saved_["ssf2t_logging"] == "auto")
+    saved_["ssf2t_logging"] = saved_["detailed_logging"] == "false" ? "essential" : "detailed";
   pending_ = saved_;
 }
 

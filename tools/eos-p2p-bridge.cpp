@@ -21,6 +21,16 @@
 #include <eos_leaderboards.h>
 #include <eos_lobby.h>
 #include <eos_logging.h>
+#include <cstdlib>
+#include <filesystem>
+static std::filesystem::path LogTarget(const std::filesystem::path& own) {
+  if (!std::getenv("HDREMIX_NO_LOG_FILES")) return own / "eos.log";
+#ifdef _WIN32
+  return "NUL";
+#else
+  return "/dev/null";
+#endif
+}
 #include <eos_p2p.h>
 #include <eos_sdk.h>
 #include <eos_stats.h>
@@ -455,7 +465,7 @@ std::atomic<bool> g_overlay_show_requested = false;
 class EosBridge {
  public:
   EosBridge(fs::path own, fs::path peer, uint16_t game_port, std::string_view socket_name)
-      : own_(std::move(own)), peer_(std::move(peer)), game_port_(game_port), log_(own_ / "eos.log") {
+      : own_(std::move(own)), peer_(std::move(peer)), game_port_(game_port), log_(LogTarget(own_)) {
     socket_id_.ApiVersion = EOS_P2P_SOCKETID_API_LATEST;
     if (!socket_name.empty() && socket_name.size() < sizeof(socket_id_.SocketName))
       std::memcpy(socket_id_.SocketName, socket_name.data(), socket_name.size());
@@ -3687,6 +3697,7 @@ class EosBridge {
   const fs::path own_, peer_;
   const uint16_t game_port_;
   std::ofstream log_;
+
   LocalUdp udp_;
   bool initialized_ = false, failed_ = false, published_id_ = false;
   EOS_HPlatform platform_ = nullptr;
@@ -3877,7 +3888,7 @@ extern "C" __declspec(dllexport) bool Ssf2tEosStart() {
         service.SetPlatformStartup(startup);
         service.Run(bridge);
       } catch (...) {
-        std::ofstream(own / "eos.log", std::ios::app) << "error=native bridge worker failed\n";
+        std::ofstream(LogTarget(own), std::ios::app) << "error=native bridge worker failed\n";
       }
       WSACleanup();
     });

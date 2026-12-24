@@ -91,6 +91,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
       paths.game_data_root = DefaultGameDataRoot();
     }
     ChooseUserData(paths, port_folder);
+    if (ConfigureLogDestination(PlayerSettingsPath(paths.user_data_root))) return;
     if (const auto inherited = TakeInheritedSessionLog({port_folder / "logs", paths.user_data_root / "logs"})) {
       rex::cvar::SetFlagFromCommandLine("log_file", Utf8(*inherited));
       InstallCrashReports();
@@ -116,7 +117,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
 
   void OnPostInitLogging() override {
     InitializeProcessUptime();
-    InstallCrashReports();
+    if (!std::getenv("HDREMIX_NO_LOG_FILES")) InstallCrashReports();
     const UserDataMessage message = DescribeUserData(user_data_);
     if (message.warning) {
       REXLOG_WARN("{}", message.text);
@@ -128,6 +129,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     for (const auto& [setting, environment] : {
              std::pair{"ssf2t_language", "SSF2T_ANDROID_LANG"},
              std::pair{"audio_mute", "SSF2T_ANDROID_MUTE"},
+             std::pair{"ssf2t_logging", "SSF2T_ANDROID_LOG_MODE"},
              std::pair{"detailed_logging", "SSF2T_ANDROID_LOGS"},
              std::pair{"ssf2t_skip_intro", "SSF2T_ANDROID_SKIP_INTRO"},
              std::pair{"ssf2t_enable_akuma", "SSF2T_ANDROID_AKUMA"},
