@@ -151,7 +151,7 @@ if ($TitleUpdate) {
     $miniz = Join-Path $work 'music-miniz.o'
     Invoke-BuildTool (Join-Path $ndkLlvm 'bin/clang.exe') @('--target=aarch64-linux-android30','-O2','-fPIC','-c',
         (Join-Path $src 'updater/third_party/miniz/miniz.c'), '-o', $miniz)
-    $nativeSources = @('game_files.cpp', 'stfs.cpp', 'updater\sha256.cpp', 'updater\update_paths.cpp', 'updater\ed25519.cpp',
+    $nativeSources = @('character\character_packages.cpp', 'game_files.cpp', 'stfs.cpp', 'updater\sha256.cpp', 'updater\update_paths.cpp', 'updater\ed25519.cpp',
         'updater\release_signature.cpp', 'localization\ui_text.cpp', 'localization\game_text.cpp',
         'localization\pt_br_game_text.cpp', 'localization\pt_br_ui_text.cpp', 'localization\fr_fr_ui_text.cpp',
         'localization\de_de_ui_text.cpp', 'localization\es_es_ui_text.cpp', 'localization\it_it_ui_text.cpp') |

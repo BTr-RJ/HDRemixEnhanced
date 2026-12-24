@@ -22,6 +22,8 @@ final class AndroidLauncherFiles {
         boolean progress(long done, long total);
     }
 
+    static native String fighterStatus(String root);
+    static native boolean importFighter(String root,String path);
     static native String[] packs(String directory);
     static native String importPack(String directory, String file, String replace);
     static native boolean selectPack(String directory, String id, boolean enabled, float gain);

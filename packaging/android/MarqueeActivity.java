@@ -251,6 +251,7 @@ public final class MarqueeActivity extends Activity {
                 toggle(characters, "Enable Akuma", "enable_akuma", false);
                 toggle(characters, "Akuma bug fixes", "akuma_bug_fixes", false);
                 toggle(characters, "Enable Ultra fighters", "ultra", false);
+                fighterFiles(characters);
                 break;
             case INSTALLATION: showInstallation(); break;
             case UPDATES: showUpdates(); break;
@@ -322,6 +323,42 @@ public final class MarqueeActivity extends Activity {
         if (EosBridgeHost.isRunning()) watchAccount();
     }
 
+    private static final int PICK_FIGHTERS = PICK_MUSIC + 1;
+    private String fighterRoot() { return new File(getFilesDir(),"assets/characters").getAbsolutePath(); }
+    private void fighterFiles(LinearLayout parent) {
+        TextView status=body(parent,tr("Working..."));
+        io.execute(() -> {
+            String files=AndroidLauncherFiles.fighterStatus(fighterRoot());
+            runOnUiThread(() -> { if(!isDestroyed()) status.setText(files); });
+        });
+        body(parent,tr("Copy your required character files here. Enabling the option alone does not install them.")+"\n"+fighterRoot());
+        action(parent,"Import character files",()->pick(PICK_FIGHTERS));
+        body(parent,tr("Online play requires compatible files on both sides."));
+    }
+    private void importFighters(Intent data) {
+        java.util.List<Uri> picks=new java.util.ArrayList<>();
+        if(data.getClipData()!=null) {
+            android.content.ClipData clip=data.getClipData();
+            for(int i=0;i<Math.min(16,clip.getItemCount());i++) picks.add(clip.getItemAt(i).getUri());
+        } else if(data.getData()!=null) picks.add(data.getData());
+        io.execute(()->{
+            boolean success=!picks.isEmpty();
+            for(Uri uri:picks) {
+                File file=null;
+                try {
+                    file=AndroidLauncherFiles.stage(getContentResolver(),uri,getCacheDir(),4*1024*1024);
+                    if(file==null || !AndroidLauncherFiles.importFighter(fighterRoot(),file.getPath())) success=false;
+                } catch(Exception ignored) { success=false; }
+                finally { if(file!=null) file.delete(); }
+            }
+            boolean done=success;
+            runOnUiThread(()->{
+                if(isDestroyed()) return;
+                if(!done) android.widget.Toast.makeText(this,tr("Invalid file"),1).show();
+                drawPage(false);
+            });
+        });
+    }
     private String musicRoot() { return new File(getFilesDir(), "custom_music").getAbsolutePath(); }
 
     private void importMusic(Uri uri, String replace, boolean persistable) {
@@ -502,6 +539,7 @@ public final class MarqueeActivity extends Activity {
         intent.setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        if(request==PICK_FIGHTERS) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
         startActivityForResult(intent, request);
     }
 
@@ -511,7 +549,9 @@ public final class MarqueeActivity extends Activity {
             updates.installIfAllowed();
             return;
         }
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null) return;
+        if(request==PICK_FIGHTERS) { importFighters(data); return; }
+        if(data.getData()==null) return;
         Uri uri = data.getData();
         if (request == PICK_MUSIC) {
             int grants = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;

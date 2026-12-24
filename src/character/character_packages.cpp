@@ -52,7 +52,7 @@ bool CharacterRequiredPackagesValid(std::span<const CharacterPackage> table, std
   return true;
 }
 
-CharacterPackageReport ValidateCharacterPackages(const std::filesystem::path& folder) {
+CharacterPackageReport InspectCharacterPackages(const std::filesystem::path& folder) {
   CharacterPackageReport report;
   for (size_t index = 0; index < kCharacterPackages.size(); ++index) {
     report.statuses[index] = CheckCharacterPackage(folder, kCharacterPackages[index]);
@@ -60,6 +60,11 @@ CharacterPackageReport ValidateCharacterPackages(const std::filesystem::path& fo
   }
   report.evil_ryu = CharacterRequiredPackagesValid(kCharacterPackages, report.statuses, PackageOwner::kEvilRyu);
   report.violent_ken = CharacterRequiredPackagesValid(kCharacterPackages, report.statuses, PackageOwner::kViolentKen);
+  return report;
+}
+
+CharacterPackageReport ValidateCharacterPackages(const std::filesystem::path& folder) {
+  auto report = InspectCharacterPackages(folder);
   g_evil_ryu_ready.store(report.evil_ryu, std::memory_order_relaxed);
   g_violent_ken_ready.store(report.violent_ken, std::memory_order_relaxed);
   return report;

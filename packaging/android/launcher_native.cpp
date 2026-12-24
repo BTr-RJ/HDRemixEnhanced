@@ -3,6 +3,7 @@
 #include <string>
 
 #include "game_files.h"
+#include "character/character_packages.h"
 #include "localization/active_language.h"
 #include "localization/ui_text.h"
 #include "updater/release_signature.h"
@@ -102,6 +103,35 @@ extern "C" JNIEXPORT jobjectArray JNICALL Java_org_ssf2t_hdremix_dev_AndroidLaun
     add(std::to_string(p.tracks.size())+" | "+std::to_string(p.bytes/1024)+" KiB  "+p.author+"  "+p.version+" "+p.description);
   }
   return result;
+}
+extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_fighterStatus(
+    JNIEnv* env,jclass,jstring directory) {
+  using namespace ssf2t::character;
+  const auto report=InspectCharacterPackages(Read(env,directory));
+  std::string text="Evil Ryu - "+ssf2t::Tr(std::string(report.evil_ryu?"Ready":"Unavailable"))+
+    "\nViolent Ken - "+ssf2t::Tr(std::string(report.violent_ken?"Ready":"Unavailable"));
+  for (size_t i=0;i<kCharacterPackages.size();++i) {
+    auto& p=kCharacterPackages[i];
+    if (p.need==PackageNeed::kRequired && report.statuses[i]!=PackageStatus::kValid)
+      text+="\n"+std::string(p.file)+" - "+ssf2t::Tr(std::string(report.statuses[i]==PackageStatus::kMissing?"Missing":"Invalid file"));
+  }
+  return env->NewStringUTF(text.c_str());
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_importFighter(
+    JNIEnv* env,jclass,jstring directory,jstring source) {
+  namespace fs=std::filesystem;
+  try {
+    const fs::path path=Read(env,source), dest=Read(env,directory);
+    std::string err;
+    const auto hash=trg::update::Sha256FileHex(path,err);
+    for (const auto& p:ssf2t::character::kCharacterPackages) {
+      if (p.size!=fs::file_size(path) || trg::update::NormalizeSha256(hash)!=p.sha256) continue;
+      fs::create_directories(dest);
+      fs::rename(path,dest/p.file);
+      return true;
+    }
+  } catch (...) {}
+  return false;
 }
 extern "C" JNIEXPORT jstring JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFiles_importPack(
     JNIEnv* env,jclass,jstring directory,jstring file,jstring replace) {
