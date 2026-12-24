@@ -1,5 +1,6 @@
 #include "launcher.h"
 #include "music/import.h"
+#include "build_cleanup.h"
 #include <future>
 
 #include <algorithm>
@@ -280,6 +281,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     PollCopy();
     if (done_) return;
 #endif
+    PollMaintenance();
     PollInstall();
     PollFilePicker();
     PollUpdate();
@@ -432,6 +434,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   }
 
   bool InstallBusy() const {
+    if (cleanup_.valid()) return true;
 #ifdef _WIN32
     if (copy_.running()) return true;
 #endif
@@ -877,6 +880,63 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
 #endif
 
 
+  std::future<maintenance::Usage> cleanup_;
+  maintenance::Usage space_{};
+  maintenance::Action action_{};
+  bool full_clean_=false, confirm_clean_=false, view_cleanup_=false;
+  const char* clean_message_=nullptr;
+
+  void MeasureBuild(maintenance::Action action) {
+    if (cleanup_.valid()) return;
+    action_=action;
+    cleanup_=std::async(std::launch::async,[root=paths_.game_dir.parent_path(),action] {
+      try { return maintenance::Inspect(root,action); }
+      catch (...) { maintenance::Usage failed; failed.incomplete=true; return failed; }
+    });
+  }
+  void PollMaintenance() {
+    if (!cleanup_.valid() || cleanup_.wait_for(std::chrono::seconds(0))!=std::future_status::ready) return;
+    auto report=cleanup_.get();
+    if (action_==maintenance::Action::Scan) space_=report;
+    else {
+      clean_message_=report.incomplete ? "Some files are in use. Close the game and try again." : "Cleanup complete.";
+      MeasureBuild(maintenance::Action::Scan);
+    }
+  }
+  void BuildFiles(trg::Ui& ui) {
+    using maintenance::Action;
+    MarqueeCard(ui,"##build_files",[&] {
+      MarqueeLabel(ui,"Build files");
+      if (cleanup_.valid()) { ui.Help("Working..."); return; }
+      auto amount=[](uintmax_t n) { char b[48]; std::snprintf(b,sizeof b,"%.1f MiB",double(n)/1048576.);return std::string(b); };
+      ui.Info("Installation data",amount(space_.total).c_str());
+      ui.Info("Generated code",amount(space_.generated).c_str());
+      ui.Info("Intermediate files",amount(space_.objects).c_str());
+      ui.Info("Build tools",amount(space_.tools).c_str());
+      if (clean_message_) ui.Help(clean_message_);
+      if (space_.incomplete) ui.Help("Some files are in use. Close the game and try again.");
+      if (ImGui::Button(Tr("Refresh storage"))) { clean_message_=nullptr; MeasureBuild(Action::Scan); }
+      if (ManagedByRecompLauncher()) { ui.Help("RecompLauncher installs the updates of this copy."); return; }
+      ImGui::BeginDisabled(!playable_ || InstallBusy() || updater_->Busy() ||
+          updater_->snapshot().state==trg::update::UpdateState::kReadyToRestart);
+      if (!confirm_clean_) ImGui::Checkbox(Tr("Include build tools"), &full_clean_);
+      ui.Help(full_clean_ ? "Repair or updates may download the tools again." :
+                            "The next build will regenerate these files. Your game and saves stay installed.");
+      ui.Info("Recoverable",amount(space_.Reclaimable(full_clean_)).c_str());
+      if (space_.shared_objects || space_.shared_tools) ui.Help("Shared files are excluded from the estimate.");
+      if (confirm_clean_) {
+        if (ImGui::Button(Tr("Confirm cleanup"))) {
+          confirm_clean_=false;
+          MeasureBuild(full_clean_ ? Action::All : Action::Objects);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(Tr("Cancel"))) confirm_clean_=false;
+      } else if ((space_.generated || space_.objects || (full_clean_ && space_.tools)) &&
+                 ImGui::Button(Tr("Clean build files"))) confirm_clean_=true;
+      ImGui::EndDisabled();
+    });
+  }
+
   void PageInstallation(trg::Ui& ui) {
 #ifdef _WIN32
     ImGui::BeginDisabled(copy_.running() || install_.running());
@@ -887,6 +947,14 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ImGui::EndDisabled();
     if (show_storage_) { StoragePage(ui); return; }
 #endif
+    if (cb_.prepare_runtime) {
+      if (ImGui::Button(Tr(view_cleanup_ ? "Back to installation" : "Build files"))) {
+        view_cleanup_=!view_cleanup_;
+        confirm_clean_=false;
+        if (view_cleanup_) { MeasureBuild(maintenance::Action::Scan); clean_message_=nullptr; }
+      }
+      if (view_cleanup_) { BuildFiles(ui); return; }
+    }
     const auto status = [&] {
       MarqueeCard(ui, "##install_status", [&] { DrawInstallationStatus(ui); });
       MarqueeCard(ui, "##repair_description", [&] {

@@ -174,4 +174,8 @@ else
   printf '%s\n' "$version" > "$data/runtime/.ready.new"
   mv -Tf -- "$data/runtime/.ready.new" "$data/runtime/$version.ready"
 fi
+# Remove only the verified download owned by this cache. Never remove a companion file.
+if [[ "$archive" == "$work/focal-$digest.tar.gz" && -f "$archive" && ! -L "$archive" && -f "$tools/.ready" ]]; then
+  rm -f -- "$archive" || :
+fi
 progress 1.0 'Build ready'

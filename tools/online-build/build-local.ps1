@@ -287,6 +287,16 @@ try {
             if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
         } catch { $transcript.WriteLine("Could not reclaim $archive.") }
     }
+    # The signed redistributable is recoverable through the pinned installer on repair.
+    if ($install -and !$ManagedSetup -and $eosChannel -eq 'live') {
+        try {
+            $file = Get-LocalBuildPath $work 'EpicOnlineServicesInstaller.exe'
+            if ([IO.File]::Exists($file) -and (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq
+                '702e2e143af2d973712f44a7381663edb45aa58f15331fe42e4c09c1655295a4') {
+                [IO.File]::Delete($file)
+            }
+        } catch { $transcript.WriteLine('Could not reclaim the verified installer.') }
+    }
     Write-BuildProgress 1.0 'Build ready'
 } catch {
     $failure = $_.Exception.Message
