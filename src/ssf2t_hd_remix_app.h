@@ -58,6 +58,8 @@
 #include "launcher.h"
 #include "log_filter.h"
 #include "log_path.h"
+#include "bootstrap_refresh.h"
+#include "update_config.h"
 #include "modal_dialog.h"
 #include "overlay_rules.h"
 #include "platform.h"
@@ -201,6 +203,10 @@ class SuperStreetFighterApp : public rex::ReXApp {
       REXLOG_ERROR("Update recovery could not start: {}", error);
     }
 #endif
+    if (!ManagedByRecompLauncher() && user_data_root().filename()=="user" &&
+        !bootstrap::Refresh(user_data_root().parent_path())) {
+      REXLOG_WARN("External launcher update deferred. Start the updated runtime to retry.");
+    }
     game_settings_.Capture(PlayerSettingsPath(user_data_root()), shipped_config_);
     show_launcher_ = ShouldShowLauncher(game_data_root());
     if (show_launcher_) {

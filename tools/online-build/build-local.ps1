@@ -32,6 +32,68 @@ function Write-AtomicText([string]$Path, [string]$Text) {
     else { [IO.File]::Move($temp, $Path) }
 }
 
+# Older standalone clients stage only the runtime. Pin the exact delta in the new
+# runtime and consume it on first launch, after the player has accepted the update.
+function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Catalog) {
+    if (!$StageDirectory -or $ManagedSetup -or $env:RECOMPLAUNCHER -or $env:RECOMPLAUNCHER_DATA) { return }
+    $parent = (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$PID" -Property ParentProcessId).ParentProcessId
+    $program = (Get-Process -Id $parent -ErrorAction Stop).Path
+    if ([IO.Path]::GetFileName($program) -ne 'HDRemixEnhanced.exe') { return }
+    $dir = Split-Path -LiteralPath $program
+    if ($dir -match '[\r\n]' -or $dir.StartsWith('\\') -or $dir -eq $Kit) { return }
+    $baseline = [ordered]@{
+        'build-kit.json' = '0791c71596284196756ca5a7f1028bfd971c0ed06560706efc8069492566d76b'
+        'build-local.ps1' = 'ef8b8b327b8f84956a7d444ea25b9aa2a7d1f39ca951bae28914774f98f96961'
+        'recomplauncher.json' = '18ea306540e283f510bf23e4c26a254e8da7d97765fd3cc8e8daca348883d3d5'
+        'HDRemixEnhanced.exe' = 'fa7cac05156f79866d1bff50fa827345ebf193a19a49fbb24faa3ec7ea6ccb92'
+    }
+    foreach ($item in $baseline.Keys) {
+        $file = Get-LocalBuildPath $dir $item
+        if (![IO.File]::Exists($file) -or (Get-FileHash -LiteralPath $file).Hash -ne $baseline[$item]) { return }
+    }
+    $prior = @{}
+    foreach ($row in (Get-Content -LiteralPath (Join-Path $dir 'build-kit.json') -Raw | ConvertFrom-Json).files) {
+        $prior[$row.path] = $row.sha256
+    }
+    $delta = [ordered]@{}
+    foreach ($row in $Catalog.files) {
+        if ($prior[$row.path] -eq $row.sha256) { continue }
+        $key = "source/$($row.path)"
+        $delta[$key] = if ($prior.ContainsKey($row.path)) { $prior[$row.path] } else { '0' * 64 }
+    }
+    foreach ($item in $baseline.Keys) { $delta[$item] = $baseline[$item] }
+    $records = @($dir)
+    foreach ($item in $delta.Keys) {
+        $hash = (Get-FileHash -LiteralPath (Get-LocalBuildPath $Kit $item)).Hash.ToLowerInvariant()
+        $records += "$($delta[$item].ToLowerInvariant()) $hash $item"
+    }
+    $text = ($records -join "`n") + "`n"
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $pin = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    $folder = Get-LocalBuildPath $Work "bootstrap-$pin"
+    [void][IO.Directory]::CreateDirectory($folder)
+    $i = 0
+    foreach ($item in $delta.Keys) {
+        $dst = Get-LocalBuildPath $folder "$i"
+        $src = Get-LocalBuildPath $Kit $item
+        if (![IO.File]::Exists($dst)) { [IO.File]::Copy($src, $dst) }
+        if ((Get-FileHash -LiteralPath $dst).Hash -ne (Get-FileHash -LiteralPath $src).Hash) { throw 'Incomplete launcher update.' }
+        ++$i
+    }
+    $plan = Get-LocalBuildPath $folder 'plan'
+    if (![IO.File]::Exists($plan)) {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+        $stream = [IO.File]::Open($plan, 'CreateNew', 'Write', 'None')
+        try { $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
+    }
+    if ((Get-FileHash -LiteralPath $plan).Hash -ne $pin) { throw 'Launcher update plan mismatch.' }
+    $header = Get-LocalBuildPath $Source 'src/bootstrap_pin.h'
+    $new = "$header.$([guid]::NewGuid().ToString('N'))"
+    [IO.File]::WriteAllText($new, "#define HDREMIX_BOOTSTRAP_PIN `"$pin`"`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::Replace($new, $header, [NullString]::Value)
+}
+
 function Sync-LocalBuildSource([string]$Kit, [string]$Work, $Catalog) {
     $list = Join-Path $Work 'files.json'
     $previous = if ([IO.File]::Exists($list)) { [IO.File]::ReadAllText($list) | ConvertFrom-Json }
@@ -173,6 +235,7 @@ try {
     Write-BuildProgress 0.11 'Verifying port sources and build dependencies'
     Sync-LocalBuildSource $kit $work $catalog
     $source = Join-Path $work 'source'
+    Set-LauncherRefresh $source $work $kit $catalog
     $game = Join-Path $DataRoot 'game'
     $cmakeBuild = Join-Path $work 'cmake'
     $tools = Get-LocalBuildTools (Join-Path $work 'tools') -AllowInstall:$AllowToolInstall

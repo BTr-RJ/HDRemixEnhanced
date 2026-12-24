@@ -13,6 +13,11 @@ fi
 source=/work/source
 mkdir -p "$source"
 rsync -rlpc --delete --exclude '/generated/' --exclude '/out/' /kit/source/ "$source/"
+if [[ "${BOOTSTRAP_PIN:-}" =~ ^[a-f0-9]{64}$ ]]; then
+  header="$(mktemp "$source/src/bootstrap_pin.XXXXXXXX")"
+  printf '#define HDREMIX_BOOTSTRAP_PIN "%s"\n' "$BOOTSTRAP_PIN" >"$header"
+  mv -Tf -- "$header" "$source/src/bootstrap_pin.h"
+fi
 sdk="$source/tools/rexglue/linux-amd64"
 generator="$sdk/bin/rexglue"
 generator_sum="$(sha256sum "$generator" | cut -d ' ' -f1)"

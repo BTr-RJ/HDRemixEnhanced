@@ -139,7 +139,39 @@ fi
 staging="$(mktemp -d "$work/stage.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
 export PROOT_TMP_DIR="$staging"
-build=(/usr/bin/env -i HOME=/work LANG=C.UTF-8 PATH=/opt/cmake/bin:/usr/local/bin:/usr/bin:/bin
+# Only an independently running, identified 0.63.1 launcher can nominate its own file.
+# An extracted SDK installation has no external AppImage to update.
+pin=
+stage_launcher() {
+  local old=4dd8eef492c9194ad7195e2625b1b4b3225d1dc783efa24a93562fbc6a664415
+  local prior= image=${APPIMAGE:-} pid=$PPID next plan dir entry exe
+  [[ -n "$output" && -z "${RECOMPLAUNCHER:-}${RECOMPLAUNCHER_DATA:-}" && -f "$image" ]] || return 0
+  for _ in 1 2 3; do
+    exe="$(readlink "/proc/$pid/exe" || :)"
+    if [[ "$exe" == */usr/bin/HDRemixEnhanced ]]; then
+      while IFS= read -r -d '' entry; do
+        if [[ "$entry" == APPIMAGE=/* ]]; then prior=${entry#APPIMAGE=}; break; fi
+      done < "/proc/$pid/environ"
+      break
+    fi
+    pid="$(awk '/^PPid:/ {print $2}' "/proc/$pid/status" 2>/dev/null || :)"
+    [[ "$pid" =~ ^[1-9][0-9]*$ ]] || break
+  done
+  [[ "$prior" == /*.AppImage && "$prior" != *$'\n'* && -f "$prior" && ! -L "$prior" && "$prior" != "$image" ]] || return 0
+  [[ "$(sha256sum -- "$prior" | cut -d' ' -f1)" == "$old" ]] || return 0
+  next="$(sha256sum -- "$image" | cut -d' ' -f1)"
+  plan="$(printf '%s\n%s %s %s' "$(dirname "$prior")" "$old" "$next" "${prior##*/}")"
+  pin="$(printf '%s\n' "$plan" | sha256sum | cut -d' ' -f1)"
+  dir="$work/bootstrap-$pin"
+  [[ ! -L "$dir" ]] || fail 'Invalid launcher update folder.'
+  mkdir -p -m700 -- "$dir"
+  if [[ ! -e "$dir/0" ]]; then cp -n --reflink=auto -- "$image" "$dir/0"; fi
+  if [[ ! -e "$dir/plan" ]]; then (set -C; printf '%s\n' "$plan" >"$dir/plan"); fi
+  [[ ! -L "$dir/0" && ! -L "$dir/plan" && "$(sha256sum "$dir/0" | cut -d' ' -f1)" == "$next" &&
+      "$(sha256sum "$dir/plan" | cut -d' ' -f1)" == "$pin" ]] || fail 'Incomplete launcher update.'
+}
+stage_launcher
+build=(/usr/bin/env -i BOOTSTRAP_PIN="$pin" HOME=/work LANG=C.UTF-8 PATH=/opt/cmake/bin:/usr/local/bin:/usr/bin:/bin
        HDREMIX_NO_LOG_FILES="${HDREMIX_NO_LOG_FILES:-}" /bin/bash /kit/build-linux-core.sh "$version")
 if command -v unshare >/dev/null && command -v curl >/dev/null &&
     unshare --user --map-root-user --map-auto --mount true 2>/dev/null; then
