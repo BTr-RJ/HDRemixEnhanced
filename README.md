@@ -33,7 +33,7 @@ Fresh independent installs default to Portable. Standard keeps its existing loca
 
 **Installation → Build files** estimates how much space is recoverable. Clean generated files and objects after a successful installation. **Include build tools** saves more space. The next repair or update may download tools and compile again. Keep the launcher, game and user data. Under RecompLauncher, use its managed installation and updater.
 
-**Enhanced** shows the status of each optional fighter and the required local files. Use the character folder shown on screen. A requested fighter also needs compatible files on both clients for online play. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs. Operating system reports are independent.
+**0.65 development** adds [individual fighter preferences and local recovery](docs/ULTRA-PLAYER-SETUP.md). The public 0.64 release still uses a combined Ultra switch. A requested fighter also needs compatible files on both clients for online play. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs. Operating system reports are independent.
 
 ## Custom Soundtrack
 
