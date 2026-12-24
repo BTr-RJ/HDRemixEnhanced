@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 #include "character/character_packages.h"
@@ -25,6 +26,9 @@ int main(int argc, char** argv) {
   REQUIRE(fs::create_directory(root));
   const auto profile = root / "user";
   const auto local = CharacterPackageFolder(profile);
+  REQUIRE(!InstallCharacterBytes(profile, "../evil_ryu_palette.bin", "bad"));
+  REQUIRE(!InstallCharacterBytes(profile, "unknown.bin", "bad"));
+  REQUIRE(!InstallCharacterBytes(profile, kEvilRyuPaletteFile, "bad"));
   auto fresh = InspectCharacterPackages(ResolveCharacterPackages(profile, {}, root / "game"));
   REQUIRE(!fresh.evil_ryu && !fresh.violent_ken && !fs::exists(local));
   const auto old = root / "runtime" / "0123456789abcdef0123456789abcdef";
@@ -83,7 +87,11 @@ int main(int argc, char** argv) {
       }
     }
     fs::create_directories(local);
-    fs::copy_file(prior / kEvilRyuPaletteFile, local / kEvilRyuPaletteFile);
+    std::ifstream bytes(prior / kEvilRyuPaletteFile, std::ios::binary);
+    const std::string payload((std::istreambuf_iterator<char>(bytes)), {});
+    REQUIRE(!payload.empty());
+    REQUIRE(!InstallCharacterBytes(profile, "../evil_ryu_palette.bin", payload));
+    REQUIRE(InstallCharacterBytes(profile, kEvilRyuPaletteFile, payload));
     const auto stamp = fs::last_write_time(local / kEvilRyuPaletteFile);
     std::ofstream(local / kUltraPortraitFile) << "old";
     std::ofstream(local / "keep.txt") << "keep";

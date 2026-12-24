@@ -873,6 +873,7 @@ endif()
 # ssf2t-setup: installs the player's game package and Title Update #1 without the launcher window (RecompLauncher's
 # setup step, recomplauncher.json "prepare").
 add_executable(ssf2t-setup src/setup_main.cpp src/game_files.cpp src/stfs.cpp src/localization/game_text.cpp
+    src/character/character_packages.cpp src/updater/third_party/miniz/miniz.c
     src/updater/sha256.cpp src/updater/update_paths.cpp
     src/localization/pt_br_game_text.cpp src/localization/pt_br_ui_text.cpp src/localization/fr_fr_ui_text.cpp src/localization/de_de_ui_text.cpp src/localization/it_it_ui_text.cpp src/localization/es_es_ui_text.cpp src/localization/ui_text.cpp)
 target_include_directories(ssf2t-setup PRIVATE src)

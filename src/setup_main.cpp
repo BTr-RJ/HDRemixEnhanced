@@ -1,5 +1,5 @@
 // ssf2t-setup: installs the player's own game package and Title Update #1 without the launcher window, for
-// RecompLauncher's setup step (recomplauncher.json "prepare") and for scripts. It writes only <install>/game.
+// RecompLauncher's setup step (recomplauncher.json "prepare") and for scripts. Game files use <install>/game. Verified character data uses <install>/user.
 //
 //   ssf2t-setup [--game <package>] [--title-update <package>] [--install <folder>]
 //
@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "game_files.h"
+#include "character/character_packages.h"
 
 #include <vector>
 
@@ -91,6 +92,9 @@ int Install(const std::filesystem::path& game_dir, const GameInstallSources& sou
   };
   const InstallResult result = InstallGameFiles(game_dir, sources, hooks);
   if (result.ok()) {
+    // Also run for an unchanged TU023. A repair or update can bypass Marquee.
+    const auto root = std::filesystem::absolute(game_dir).lexically_normal().parent_path();
+    character::ResolveCharacterPackages(root / "user", character::CharacterPackageFolder(ProgramFolder()), game_dir);
     Progress(1.0, result.files == 0 ? "Already built" : "Game files ready");
     return 0;
   }

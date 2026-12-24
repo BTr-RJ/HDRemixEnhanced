@@ -116,6 +116,12 @@ bool CopyKnown(const fs::path& user, const fs::path& file, const CharacterPackag
 
 }  // namespace
 
+bool InstallCharacterBytes(const fs::path& user, std::string_view name, std::string_view bytes) {
+  for (const auto& item : kCharacterPackages)
+    if (name == item.file) return Store(user, item, bytes);
+  return false;
+}
+
 bool ImportCharacterArchive(const fs::path& user, const fs::path& archive) {
   // A player-supplied release only. No networking, execution or general extraction.
   constexpr size_t size = 35740362;
