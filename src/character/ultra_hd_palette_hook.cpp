@@ -608,8 +608,8 @@ REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
   using namespace ssf2t::character;
   auto portraits = [&] { DrawPortraits<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_82179EF8); };
-  // Presentation 5 calls 821791A8, which indexes both portrait palette rows by colour.
-  if (ssf2t::netplay::GuestMemory{base}.U32(kPresentationMode) != 5) return portraits();
+  // TU023's VS pass (821788C8) uses each fighter's +0x3B1 colour, unlike the win screen.
+  if (ssf2t::netplay::GuestMemory{base}.U32(kPresentationMode) != 3) return portraits();
   DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
                                          REXCVAR_GET(ssf2t_classic_arcade_colour), true, portraits);
 }
