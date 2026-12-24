@@ -1,10 +1,10 @@
 # HD Remix Enhanced for Android
 
-**0.64 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. [Custom Soundtrack guide in English](docs/SOUNDTRACK.md) · [Tutorial em português brasileiro](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
+**0.65 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. [Custom Soundtrack guide in English](docs/SOUNDTRACK.md) · [Tutorial em português brasileiro](docs/SOUNDTRACK.pt-BR.md) · [73 music IDs / IDs musicais](docs/SOUNDTRACK-IDS.md)
 
 Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
-**0.65 development** adds [individual fighter preferences and local recovery](docs/ULTRA-PLAYER-SETUP.md). The public 0.64 release still uses a combined Ultra switch. Select **Enhanced** to set preferences and **About → Diagnostics** to check availability in the development build. A clean setup with only XBLA and TU023 still lacks the additional Ultra data. There is no public 0.65 package yet.
+**0.65 includes Evil Ryu and Violent Ken.** Supply only XBLA and TU023. Enable each fighter in **Enhanced**. The APK installs and repairs the included resources automatically with SHA-256 verification. [Fighter guide](docs/ULTRA-PLAYER-SETUP.md).
 
 This branch contains the Android ARM64 source and packaging tools for HD Remix Enhanced by BTr-RJ.
 Read the [project README](https://github.com/BTr-RJ/HDRemixEnhanced/blob/main/README.md),

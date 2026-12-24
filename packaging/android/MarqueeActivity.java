@@ -258,7 +258,6 @@ public final class MarqueeActivity extends Activity {
                     new String[]{"remix", "classic", "random"}, "cpu_palette", "remix", false);
                 LinearLayout characters = card(content, "Characters");
                 toggle(characters, "Enable Akuma", "enable_akuma", false);
-                toggle(characters, "Akuma bug fixes", "akuma_bug_fixes", false);
                 Switch evil = toggle(characters, "Enable Evil Ryu", "evil_ryu", false);
                 Switch violent = toggle(characters, "Enable Violent Ken", "violent_ken", false);
                 fighterFiles(characters, false, evil, violent);
@@ -338,6 +337,7 @@ public final class MarqueeActivity extends Activity {
     private void fighterFiles(LinearLayout parent, boolean diagnostics, Switch evil, Switch violent) {
         TextView status=body(parent,tr("Working..."));
         io.execute(() -> {
+            AndroidLauncherFiles.check(new File(getFilesDir(), "game").getAbsolutePath(), getAssets());
             boolean[] ready = new boolean[2];
             String files = AndroidLauncherFiles.fighterStatus(fighterRoot(), ready, diagnostics);
             runOnUiThread(() -> {
@@ -345,7 +345,7 @@ public final class MarqueeActivity extends Activity {
                 if (!diagnostics && (!ready[0] || !ready[1])) {
                     if (!ready[0]) evil.setText(tr("Enable Evil Ryu")+" · "+tr("When available"));
                     if (!ready[1]) violent.setText(tr("Enable Violent Ken")+" · "+tr("When available"));
-                    status.setText(files+"\n"+tr("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics."));
+                    status.setText(files+"\n"+tr("Character repair failed. Reinstall the official package. See About > Diagnostics."));
                 } else status.setText(files);
             });
         });

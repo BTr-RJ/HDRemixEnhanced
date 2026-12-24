@@ -990,8 +990,6 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
               "ssf2t_show_frame_counter", false, "Hidden", "Shown");
     ui.Toggle(character::kEnableAkumaLabel, character::kEnableAkumaHelp, character::kEnableAkumaSetting,
               character::kDefaultEnableAkuma, "Off", "On");
-    ui.Toggle(character::kAkumaBugFixesLabel, character::kAkumaBugFixesHelp, character::kAkumaBugFixesSetting,
-              character::kDefaultAkumaBugFixes, "Off", "On");
     const bool evil = character::EvilRyuPackagesReady();
     const bool violent = character::ViolentKenPackagesReady();
     ui.Toggle("Enable Evil Ryu", evil ? "Ready" : "Unavailable", character::kEnableEvilRyuSetting,
@@ -999,7 +997,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
     ui.Toggle("Enable Violent Ken", violent ? "Ready" : "Unavailable", character::kEnableViolentKenSetting,
               false, "Off", violent ? "On" : "When available");
     if (!evil || !violent)
-      ui.Help("Missing Ultra data. XBLA and TU023 alone do not include these fighters. See About > Diagnostics.");
+      ui.Help("Character repair failed. Reinstall the official package. See About > Diagnostics.");
     if (ui.settings().GetBool(kOnlineEnabledSetting, kDefaultOnlineEnabled)) {
       ui.Info(kInfiniteTimeLabel, kInfiniteTimeOnlineNotice);
     } else {

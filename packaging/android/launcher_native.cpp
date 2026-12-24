@@ -44,7 +44,7 @@ extern "C" JNIEXPORT jint JNICALL Java_org_ssf2t_hdremix_dev_AndroidLauncherFile
   // No storage permissions, original documents or ZIP staging are needed.
   if (auto* manager = assets ? AAssetManager_fromJava(env, assets) : nullptr) {
     for (const auto& item : kCharacterPackages) {
-      if (item.need != PackageNeed::kRequired || CheckCharacterPackage(folder, item) == PackageStatus::kValid)
+      if (CheckCharacterPackage(folder, item) == PackageStatus::kValid)
         continue;
       const auto key = "characters/" + std::string(item.file);
       std::unique_ptr<AAsset, decltype(&AAsset_close)> asset(
