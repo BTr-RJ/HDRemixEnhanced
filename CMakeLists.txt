@@ -534,6 +534,12 @@ target_compile_options(ssf2t_save_state_input_tests PRIVATE -UNDEBUG)
 add_dependencies(ssf2t_runtime_tests ssf2t_save_state_input_tests)
 add_test(NAME ssf2t_save_state_input_tests COMMAND ssf2t_save_state_input_tests)
 
+add_executable(ssf2t_save_state_guest_input_tests EXCLUDE_FROM_ALL tests/save_state_guest_input_tests.cpp)
+target_include_directories(ssf2t_save_state_guest_input_tests PRIVATE src)
+target_compile_options(ssf2t_save_state_guest_input_tests PRIVATE -UNDEBUG)
+add_dependencies(ssf2t_runtime_tests ssf2t_save_state_guest_input_tests)
+add_test(NAME ssf2t_save_state_guest_input_tests COMMAND ssf2t_save_state_guest_input_tests)
+
 add_executable(ssf2t_akuma_setting_tests EXCLUDE_FROM_ALL tests/akuma_setting_tests.cpp
     src/character/akuma_select.cpp src/character/akuma_portrait.cpp src/updater/third_party/miniz/miniz.c)
 target_include_directories(ssf2t_akuma_setting_tests PRIVATE src "${SSF2T_SDK_DIR}/include" "${_trg_dir}/include")
