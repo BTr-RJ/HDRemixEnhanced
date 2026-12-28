@@ -6,4 +6,6 @@
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".TouchGestureInstrumentation"
         android:targetPackage="org.ssf2t.hdremix.touchtest" android:functionalTest="true" />
+    <instrumentation android:name=".TouchNativeInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
 </manifest>

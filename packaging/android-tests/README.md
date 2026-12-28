@@ -19,3 +19,13 @@ do not interpret its instrumentation exit code as a gameplay assertion.
 
 Build with the existing Android SDK and sign with the authorized matching
 test certificate; never put a signing key or player preferences in Git.
+
+`TouchNativeInstrumentation` constructs the installed non-preview view and
+sends synthetic multi-pointer events. A test-only JNI observer reads the
+installed core's held mask under its existing mutex. It refuses any core
+whose SHA-256 or JNI offset differs from the recorded development build.
+It uses the production `updateTouch` implementation and changes no preferences.
+The observer and its fixed offsets must never enter a production package.
+Its 27 assertions cover individual attacks, diagonal combinations, independent
+pointer release, the floating stick, cancellation and a relocated button.
+This is a view/JNI contract test, not a measurement of guest input latency.

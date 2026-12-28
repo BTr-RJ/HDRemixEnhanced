@@ -33,6 +33,11 @@ when settings are applied, not in the fight input loop.
   identical after a new process and the subsequent update.
 - The gear was re-enabled from Marquee. Training accepted the relocated X;
   a short recording shows its punch and the existing LB/RB attacks.
+- The installed non-preview view and production JNI passed 27 native mask
+  assertions: six attacks, diagonal combinations, three simultaneous attacks,
+  independent pointer releases, floating stick, cancellation and relocated X.
+  The test-only observer is bound to the verified development core and adds
+  no code or allocations to production gameplay.
 - A physical controller was not available. Hardware auto-hide is not claimed
   as newly verified. The integrated crossplay/performance campaign remains
   separate from these control checks.
