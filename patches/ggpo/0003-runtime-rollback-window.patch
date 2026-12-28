@@ -1,51 +1,49 @@
 diff --git a/src/include/ggponet.h b/src/include/ggponet.h
+index bbcd487..b8bfc32 100644
 --- a/src/include/ggponet.h
 +++ b/src/include/ggponet.h
-@@ -43,6 +43,8 @@
+@@ -46,6 +46,8 @@ extern "C" {
  
  #define GGPO_MAX_PLAYERS                  4
  #define GGPO_MAX_PREDICTION_FRAMES        8
-+/* Largest window ggpo_set_max_prediction_frames accepts. */
-+#define GGPO_MAX_ROLLBACK_WINDOW          12
++/* Enhanced extension: fixed before the first frame, default remains 8. */
++#define GGPO_MAX_ROLLBACK_WINDOW         12
  #define GGPO_MAX_SPECTATORS              32
+ /* Since 1.1.0: the largest frame delay ggpo_set_max_frame_delay accepts, and
+  * the bound a peer's first input frame is checked against. */
+@@ -515,6 +517,9 @@ GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_confirmed_input_callback(GGPOSession *
+ GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_max_frame_delay(GGPOSession *,
+                                                         int max_frame_delay);
  
- #define GGPO_SPECTATOR_INPUT_INTERVAL     4
-@@ -445,6 +447,14 @@
-                                                     int frame_delay);
- 
- /*
-+ * ggpo_set_max_prediction_frames --
-+ *
-+ * Rollback window of this peer, 1 to GGPO_MAX_ROLLBACK_WINDOW. The default is GGPO_MAX_PREDICTION_FRAMES.
-+ * Call it right after ggpo_start_session; it is refused once a frame has run.
-+ */
++/* Enhanced extension: 1..12, only before the first frame; P2P sessions only. */
 +GGPO_API GGPOErrorCode GGPO_CALL ggpo_set_max_prediction_frames(GGPOSession *, int frames);
 +
-+/*
+ /*
   * ggpo_idle --
   * Should be called periodically by your application to give GGPO.net
-  * a chance to do some work.  Most packet transmissions and rollbacks occur
 diff --git a/src/lib/ggpo/backends/backend.h b/src/lib/ggpo/backends/backend.h
+index b645514..f61c4d5 100644
 --- a/src/lib/ggpo/backends/backend.h
 +++ b/src/lib/ggpo/backends/backend.h
-@@ -24,6 +24,7 @@
+@@ -23,6 +23,7 @@ struct GGPOSession {
     virtual GGPOErrorCode Logv(const char *fmt, va_list list) { ::Logv(fmt, list); return GGPO_OK; }
  
     virtual GGPOErrorCode SetFrameDelay(GGPOPlayerHandle player, int delay) { return GGPO_ERRORCODE_UNSUPPORTED; }
 +   virtual GGPOErrorCode SetMaxPredictionFrames(int frames) { return GGPO_ERRORCODE_UNSUPPORTED; }
+    virtual GGPOErrorCode SetConfirmedInputCallback(GGPOConfirmedInputCallback, void *) { return GGPO_ERRORCODE_UNSUPPORTED; }
+    virtual GGPOErrorCode SetMaxFrameDelay(int max_delay) { return GGPO_ERRORCODE_UNSUPPORTED; }
     virtual GGPOErrorCode SetDisconnectTimeout(int timeout) { return GGPO_ERRORCODE_UNSUPPORTED; }
-    virtual GGPOErrorCode SetDisconnectNotifyStart(int timeout) { return GGPO_ERRORCODE_UNSUPPORTED; }
- };
 diff --git a/src/lib/ggpo/backends/p2p.cpp b/src/lib/ggpo/backends/p2p.cpp
+index cea5dd7..0142f16 100644
 --- a/src/lib/ggpo/backends/p2p.cpp
 +++ b/src/lib/ggpo/backends/p2p.cpp
-@@ -535,6 +535,17 @@
+@@ -724,6 +724,16 @@ Peer2PeerBackend::GetNetworkStats(GGPONetworkStats *stats, GGPOPlayerHandle play
+    return GGPO_OK;
  }
  
- GGPOErrorCode
++GGPOErrorCode
 +Peer2PeerBackend::SetMaxPredictionFrames(int frames)
 +{
-+   /* Only before the first frame: the window never changes during a game. */
 +   if (frames < 1 || frames > MAX_PREDICTION_CAPACITY || _sync.GetFrameCount() != 0) {
 +      return GGPO_ERRORCODE_INVALID_REQUEST;
 +   }
@@ -53,30 +51,29 @@ diff --git a/src/lib/ggpo/backends/p2p.cpp b/src/lib/ggpo/backends/p2p.cpp
 +   return GGPO_OK;
 +}
 +
-+GGPOErrorCode
+ GGPOErrorCode
  Peer2PeerBackend::SetFrameDelay(GGPOPlayerHandle player, int delay) 
  { 
-    int queue;
 diff --git a/src/lib/ggpo/backends/p2p.h b/src/lib/ggpo/backends/p2p.h
+index a80dfd1..60edfd5 100644
 --- a/src/lib/ggpo/backends/p2p.h
 +++ b/src/lib/ggpo/backends/p2p.h
-@@ -30,6 +30,7 @@
+@@ -30,6 +30,7 @@ public:
     virtual GGPOErrorCode DisconnectPlayer(GGPOPlayerHandle handle);
     virtual GGPOErrorCode GetNetworkStats(GGPONetworkStats *stats, GGPOPlayerHandle handle);
     virtual GGPOErrorCode SetFrameDelay(GGPOPlayerHandle player, int delay);
 +   virtual GGPOErrorCode SetMaxPredictionFrames(int frames);
+    virtual GGPOErrorCode SetConfirmedInputCallback(GGPOConfirmedInputCallback callback, void *context);
+    virtual GGPOErrorCode SetMaxFrameDelay(int max_delay);
     virtual GGPOErrorCode SetDisconnectTimeout(int timeout);
-    virtual GGPOErrorCode SetDisconnectNotifyStart(int timeout);
- 
 diff --git a/src/lib/ggpo/main.cpp b/src/lib/ggpo/main.cpp
+index 4c68da0..094df14 100644
 --- a/src/lib/ggpo/main.cpp
 +++ b/src/lib/ggpo/main.cpp
-@@ -67,6 +67,15 @@
- {
-    *ggpo = (GGPOSession *)new SyncTestBackend(cb, game, frames, num_players);
-    return GGPO_OK;
-+}
-+
+@@ -118,6 +118,15 @@ ggpo_set_max_frame_delay(GGPOSession *ggpo, int max_frame_delay)
+    return ggpo->SetMaxFrameDelay(max_frame_delay);
+ }
+ 
 +GGPOErrorCode
 +ggpo_set_max_prediction_frames(GGPOSession *ggpo, int frames)
 +{
@@ -84,21 +81,24 @@ diff --git a/src/lib/ggpo/main.cpp b/src/lib/ggpo/main.cpp
 +      return GGPO_ERRORCODE_INVALID_SESSION;
 +   }
 +   return ggpo->SetMaxPredictionFrames(frames);
- }
- 
++}
++
  GGPOErrorCode
+ ggpo_idle(GGPOSession *ggpo, int timeout)
+ {
 diff --git a/src/lib/ggpo/sync.h b/src/lib/ggpo/sync.h
+index 7f34996..5d6f08a 100644
 --- a/src/lib/ggpo/sync.h
 +++ b/src/lib/ggpo/sync.h
 @@ -16,6 +16,7 @@
  #include "network/udp_msg.h"
  
  #define MAX_PREDICTION_FRAMES    8
-+#define MAX_PREDICTION_CAPACITY 12   /* saved states are kept for this many */
++#define MAX_PREDICTION_CAPACITY 12
  
  class SyncTestBackend;
  
-@@ -43,6 +44,7 @@
+@@ -43,6 +44,7 @@ public:
     virtual ~Sync();
  
     void Init(Config &config);
@@ -106,7 +106,7 @@ diff --git a/src/lib/ggpo/sync.h b/src/lib/ggpo/sync.h
  
     void SetLastConfirmedFrame(int frame);
     void SetFrameDelay(int queue, int delay);
-@@ -71,7 +73,7 @@
+@@ -80,7 +82,7 @@ protected:
        SavedFrame() : buf(NULL), cbuf(0), frame(-1), checksum(0) { }
     };
     struct SavedState {

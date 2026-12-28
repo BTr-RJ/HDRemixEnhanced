@@ -20,6 +20,7 @@
 #include "netplay/determinism.h"
 #include "netplay/frame_stats.h"
 #include "netplay/guest_netplay.h"
+#include "netplay/ggpo_diagnostics.h"
 #include "netplay/rand_trace.h"
 #include "netplay/session.h"
 #include "netplay/spectator_replay.h"
@@ -45,6 +46,7 @@ class GgpoLive {
     if (session_) {
       active_ = this;
       ggpo_close_session(session_);
+      session_ = nullptr;
       active_ = nullptr;
       if (trace_events_.is_open()) trace_events_ << "end " << frame_ << '\n';
       REXLOG_INFO("EOS GGPO fight closed frames={} restores={} replay={} checksums={} mismatches={} waits={}",
@@ -66,6 +68,9 @@ class GgpoLive {
     // The default profile keeps this PC's SSF2T_INPUT_DELAY override; the others fix the delay for both peers.
     delay_ = profile.input_delay == kDefaultNetProfile.input_delay ? LocalInputDelay() : int(profile.input_delay);
     window_ = int(profile.rollback_frames);
+    static_assert(sizeof(InputWord) <= 18 && kPlayers * sizeof(InputWord) <= 18);
+    if (delay_ < 0 || delay_ > 3 || (window_ != 8 && window_ != 12)) return false;
+    InstallGgpoDiagnostics();
     if (const char* enabled = std::getenv("SSF2T_EOS_RANKED_TRACE"); enabled && std::strcmp(enabled, "1") == 0) {
       if (const char* dir = std::getenv("SSF2T_EOS_MENU_CONTROL")) {
         const auto prefix = std::filesystem::path(dir) / ("ranked-fight-" + std::to_string(++trace_sequence_));
@@ -96,6 +101,8 @@ class GgpoLive {
     char game[] = "ssf2t-base013";
     if (!Check(ggpo_start_session(&session_, &callbacks, game, kPlayers, sizeof(InputWord), local), "start"))
       return false;
+    // Fix the ceiling to this session's chosen profile; no dynamic delay.
+    if (!Check(ggpo_set_max_frame_delay(session_, delay_), "set frame delay ceiling")) return false;
     if ((capture_dir && *capture_dir) || (stream_dir && *stream_dir)) BeginCapture(capture_dir, stream_dir, match);
     // The default window is GGPO's own: no call, as before. A larger one needs patches/ggpo.
     if (window_ != GGPO_MAX_PREDICTION_FRAMES) {
@@ -171,6 +178,7 @@ class GgpoLive {
 
   bool ResultReady() const { return running_ && !failed_ && mismatches_ == 0 && compared_ > 0; }
   bool Desynced() const { return mismatches_ > 0; }  // a checksum of the two simulations differed: Ranked scores nothing
+  bool Disconnected() const { return disconnected_; }
 
   static void TraceTaskSelection(PPCContext& ctx, uint8_t* guest, PPCFunc* original) {
     auto* fight = active_;
@@ -596,8 +604,14 @@ class GgpoLive {
       active_->owed_ = event->u.timesync.frames_ahead;
       REXLOG_INFO("EOS GGPO timesync frame={} frames_ahead={}", active_->frame_, active_->owed_);
     } else if (event->code == GGPO_EVENTCODE_DISCONNECTED_FROM_PEER) {
+      active_->disconnected_ = true;
       active_->failed_ = true;
-      REXLOG_ERROR("EOS GGPO peer disconnected");
+      REXLOG_WARN("EOS GGPO peer disconnected frame={} player={}", active_->frame_, event->u.disconnected.player);
+    } else if (event->code == GGPO_EVENTCODE_CONNECTION_INTERRUPTED) {
+      REXLOG_WARN("EOS GGPO connection interrupted frame={} timeout_ms={}",
+                  active_->frame_, event->u.connection_interrupted.disconnect_timeout);
+    } else if (event->code == GGPO_EVENTCODE_CONNECTION_RESUMED) {
+      REXLOG_INFO("EOS GGPO connection resumed frame={}", active_->frame_);
     }
     return true;
   }
@@ -614,7 +628,7 @@ class GgpoLive {
   uint32_t restores_ = 0, replays_ = 0, compared_ = 0, mismatches_ = 0, waits_ = 0;
   int owed_ = 0, since_wait_ = 0;
   uint32_t load_waits_ = 0;
-  bool failed_ = false, running_ = false;
+  bool failed_ = false, running_ = false, disconnected_ = false;
   std::vector<uint8_t> blob_;
   uint8_t secrets_ = 0;
   std::optional<uint32_t> selection_word_;

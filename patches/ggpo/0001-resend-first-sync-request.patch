@@ -1,8 +1,8 @@
 diff --git a/src/lib/ggpo/network/udp_proto.cpp b/src/lib/ggpo/network/udp_proto.cpp
-index 7557741..bb2148c 100644
+index 4d7ae6d..52395f8 100644
 --- a/src/lib/ggpo/network/udp_proto.cpp
 +++ b/src/lib/ggpo/network/udp_proto.cpp
-@@ -400,6 +400,7 @@ UdpProtocol::Synchronize()
+@@ -595,6 +595,7 @@ UdpProtocol::Synchronize()
     if (_udp) {
        _current_state = Syncing;
        _state.sync.roundtrips_remaining = NUM_SYNC_PACKETS;
@@ -10,7 +10,7 @@ index 7557741..bb2148c 100644
        SendSyncRequest();
     }
  }
-@@ -487,6 +488,15 @@ UdpProtocol::OnSyncRequest(UdpMsg *msg, int len)
+@@ -687,6 +688,15 @@ UdpProtocol::OnSyncRequest(UdpMsg *msg, int len)
     UdpMsg *reply = new UdpMsg(UdpMsg::SyncReply);
     reply->u.sync_reply.random_reply = msg->u.sync_request.random_request;
     SendMsg(reply);
@@ -27,10 +27,10 @@ index 7557741..bb2148c 100644
  }
  
 diff --git a/src/lib/ggpo/network/udp_proto.h b/src/lib/ggpo/network/udp_proto.h
-index d7a2c98..86086eb 100644
+index b24d6e5..29e52cf 100644
 --- a/src/lib/ggpo/network/udp_proto.h
 +++ b/src/lib/ggpo/network/udp_proto.h
-@@ -157,6 +157,7 @@ protected:
+@@ -183,6 +183,7 @@ protected:
     UdpMsg::connect_status _peer_connect_status[UDP_MSG_MAX_PLAYERS];
  
     State          _current_state;
