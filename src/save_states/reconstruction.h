@@ -7,8 +7,9 @@
 namespace ssf2t::save_states {
 
 // Guest-thread state machine. Storage and UI do not apply guest memory.
-// The caller supplies authoritative online state and owns the session lock
-// across a frame; context checks alone do not arbitrate a concurrent join.
+// The caller supplies authoritative online state and owns an exclusive session
+// reservation across a frame; do not hold a service mutex through guest calls.
+// Context checks alone do not arbitrate a concurrent join.
 class Reconstruction {
  public:
   enum class State { kReady, kRunning, kComplete, kReleased, kCancelled, kFailed };
