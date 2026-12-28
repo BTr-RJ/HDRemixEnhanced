@@ -33,15 +33,27 @@ local para o PR é `v070/pr67-110`; os patches específicos do Enhanced estão e
 distribuição são aplicados na ordem retry, callback e janela; sua reprodução
 foi comparada byte a byte aos oito arquivos de biblioteca modificados.
 
-Evidências atuais: biblioteca e runtime do jogo compilados em Windows x64 e
-Android ARM64; seis contratos direcionados passaram no Windows após as adaptações.
-Antes dessas adaptações locais, 13 contratos nativos passaram no Moto, incluindo
-3.000 quadros, 375 passos de rollback e igualdade dos estados no teste do PR #67.
+Evidências atuais: biblioteca e núcleo do jogo compilados em Windows x64,
+Linux x64 e Android ARM64. O Linux reutiliza o ambiente glibc 2.31; a maior
+versão exigida pelo executável do jogo é GLIBC_2.29. Foram reaproveitados 823
+objetos e recompilados 51 na primeira integração Linux.
+
+Seis contratos direcionados passaram no Windows após as adaptações. O teste
+de retenção de snapshots também passou depois de percorrer o anel completo de
+14 posições, mantendo as verificações originais e acrescentando contagem exata
+das liberações por quadro. No Linux, 69/72 contratos passaram inicialmente;
+os três restantes passaram em repetições direcionadas: retenção no ambiente
+glibc 2.31, regras de CI e servidor demonstrativo com Python/Git já existentes
+no host (os do Focal eram antigos). O demonstrativo continua fora do produto.
+
+Após as adaptações locais, o Moto executou cinco contratos direcionados:
+retenção/restauração, despedida, protocolo, perfis 0/8–1/8–2/8–3/12 e inputs
+confirmados. Este último completou 3.000 quadros e 375 passos de rollback,
+com igualdade dos estados. Os registros identificam o SHA-256 de cada binário.
 Isso não substitui crossplay, benchmark do jogo ou homologação final. Três contratos
 CMake upstream falharam no ambiente Windows Ninja/Clang GNU: configuração padrão
 Debug e colisão de nomes na compilação simultânea shared/static. O build utilizado
 pelo Enhanced é explicitamente Release e estático.
 
-Pendentes: Linux glibc 2.31, nova execução física Android após as adaptações locais,
-comparação com v0.65, pares de crossplay, Relay, perdas de rede, revanche, espectadores,
+Pendentes: comparação com v0.65, pares de crossplay, Relay, perdas de rede, revanche, espectadores,
 compatibilidade mista e atualização assinada. Não anunciar compatibilidade por inferência.
