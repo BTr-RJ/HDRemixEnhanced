@@ -5,6 +5,7 @@
 // Run: ssf2t_online_service_tests
 
 #include <algorithm>
+#include <barrier>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -1086,11 +1087,13 @@ void TestAfterADisconnectThePlayerCanPlayAgain() {
   CHECK(!rig.service->Assignment() && !rig.service->Peer() && !rig.service->snapshot().match);
   rig.service->LeaveMatch();
   CHECK(rig.Count("match.leave") == 1);
+  rig.Reply("match.leave"); // The next session starts only after confirmed teardown.
 
   const int hosts = rig.Count("pm.host");
   rig.service->HostPlayerMatch({{"rounds", 2}});
   CHECK(rig.Count("pm.host") == hosts + 1);
   rig.service->CancelPlayerMatch();
+  rig.Reply("pm.cancel");
 
   rig.service->SetPlayerMatchSearch(true);
   rig.Tick(3.0);
@@ -1489,6 +1492,7 @@ void TestRelayFramesOfOtherMatchesAreIgnored() {
   CHECK(udp.socket.traffic().relay_rejected == 1);
 
   rig.service->LeaveMatch();
+  rig.Reply("match.leave");
   CreateRelayMatch(rig, "m3", kRelayToken + 1);
   Discover(rig, udp);
   FallBackToRelay(rig);
@@ -1612,6 +1616,7 @@ void TestEveryMatchAfterARelayMatchStartsClean() {
   CHECK(udp.socket.Send(ssf2t::netplay::kRelayPeer, kLobbyNine.data(), kLobbyNine.size()));
   rig.Feed("{\"ev\":\"relay.closed\",\"match\":\"m1\",\"reason\":\"rate_limit\"}");
   CHECK(!rig.service->snapshot().match);
+  rig.Reply("match.leave");
 
   CreateRelayMatch(rig, "m5", kRelayToken + 5);
   CHECK(!rig.service->Assignment() && !udp.socket.relay_selected());
@@ -1621,6 +1626,7 @@ void TestEveryMatchAfterARelayMatchStartsClean() {
   FallBackToRelay(rig);
   CHECK(rig.service->Assignment() && rig.service->Assignment()->relay && rig.service->Assignment()->generation == 2);
   rig.service->LeaveMatch();
+  rig.Reply("match.leave");
 
   const size_t frames = rig.Last().binary.size();
   CreateRelayMatch(rig, "m6", kRelayToken + 6);
@@ -2710,6 +2716,7 @@ void TestDisconnectReconnectAndLeaveClearTheNegotiatedState() {
   rig.service->LeaveMatch();
   CHECK(!rig.service->SecretEffective().Any());
   CHECK(!rig.service->snapshot().secret.peer);
+  rig.Reply("match.leave");
 
   StartSecretMatch(rig, "m3", "host", SecretJson(Caps(false, true), {false, true}));
   CHECK(!rig.service->SecretEffective().akuma && rig.service->SecretEffective().evil_ryu);
@@ -3097,7 +3104,87 @@ void TestLobbyRequestsNeverCarryPrivateData() {
   for (const std::string& line : rig.logs) CHECK(!Contains(line, kToken));
 }
 
+void TestExternalSessionReservations() {
+  using Source = OnlineService::ExternalSession;
+  Rig rig;
+  for (auto source : {Source::kGuestMenu, Source::kSocialRoom, Source::kInvitation, Source::kTournament}) {
+    CHECK(rig.service->ReserveExternalSession(source));
+    CHECK(!rig.service->TryBeginOfflineOperation());
+    rig.service->ObserveExternalSession(source, false);
+    const auto token = rig.service->TryBeginOfflineOperation();
+    CHECK(token && rig.service->OfflineOperationValid(token));
+    CHECK(!rig.service->ReserveExternalSession(source));
+    CHECK(rig.service->OfflineOperationValid(token));
+    rig.service->ObserveExternalSession(source, true); // Unsolicited/late bridge state.
+    CHECK(!rig.service->OfflineOperationValid(token) && rig.service->OfflineOperationActive());
+    rig.service->ObserveExternalSession(source, false);
+    CHECK(!rig.service->OfflineOperationValid(token)); // Interruption is latched.
+    rig.service->EndOfflineOperation(token);
+  }
+  CHECK(!rig.service->ReserveExternalSession(Source(255)));
+}
+
+void TestOfflineOperationExcludesSessionCreation() {
+  Rig rig;
+  rig.SignIn();
+  const auto token = rig.service->TryBeginOfflineOperation();
+  CHECK(token && rig.service->OfflineOperationActive());
+  CHECK(rig.service->SignedIn()); // Presence is independent of a game session.
+  CHECK(!rig.service->TryBeginOfflineOperation());
+  rig.service->HostPlayerMatch({{"rounds", 2}});
+  rig.service->SetPlayerMatchSearch(true);
+  CHECK(!rig.service->AskPlayerMatchSearch().pending);
+  PlayerMatchAd ad; ad.session = kSession; ad.slots = 6;
+  const auto generation = rig.service->AcceptedInviteGeneration();
+  rig.service->AddKnownRoom(ad);
+  CHECK(rig.service->AcceptedInviteGeneration() == generation);
+  CHECK(!rig.service->JoinPlayerMatch(kSession));
+  CHECK(rig.service->PrepareRoomSwitch(true) == OnlineService::SwitchResult::kUnavailable);
+  CHECK(rig.Count("pm.host") == 0 && rig.Count("pm.search") == 0 && rig.Count("pm.join") == 0);
+  rig.Feed("{\"ev\":\"match.created\"," + MatchBody("m1", "join", kGuestBase013, kFriendB, "Rival") + "}");
+  CHECK(!rig.service->Peer() && !rig.service->Assignment() && rig.Count("match.leave") == 1);
+  rig.service->EndOfflineOperation(token + 1);
+  CHECK(rig.service->OfflineOperationActive());
+  rig.service->EndOfflineOperation(token);
+  CHECK(!rig.service->OfflineOperationActive());
+  CHECK(!rig.service->TryBeginOfflineOperation()); // Leave acknowledgement is still pending.
+  rig.Reply("match.leave");
+  const auto second = rig.service->TryBeginOfflineOperation();
+  CHECK(second && second != token);
+  rig.service->EndOfflineOperation(token);
+  CHECK(rig.service->OfflineOperationActive());
+  rig.service->EndOfflineOperation(second);
+  rig.service->HostPlayerMatch({{"rounds", 2}});
+  CHECK(rig.Count("pm.host") == 1 && !rig.service->TryBeginOfflineOperation());
+
+  Rig searching; searching.SignIn();
+  searching.service->SetPlayerMatchSearch(true);
+  CHECK(!searching.service->TryBeginOfflineOperation());
+  Rig joining; joining.SignIn(); joining.service->AddKnownRoom(ad);
+  CHECK(joining.service->JoinPlayerMatch(kSession) && !joining.service->TryBeginOfflineOperation());
+  joining.Reply("pm.join", {}, "room_member");
+  CHECK(joining.service->WaitingInPlayerMatch() && !joining.service->TryBeginOfflineOperation());
+  Rig playing; playing.SignIn(); playing.Feed("{\"ev\":\"match.created\"," + MatchBody("m1", "host", kGuestBase013, kFriendB, "Rival") + "}");
+  CHECK(!playing.service->TryBeginOfflineOperation());
+  Rig connecting; connecting.service->SetNetplayLink(NetplayLink::kConnecting, {});
+  CHECK(!connecting.service->TryBeginOfflineOperation());
+
+  // The service mutex arbitrates the race, not a prior UI snapshot.
+  for (int iteration = 0; iteration < 100; ++iteration) {
+    Rig racing; racing.SignIn();
+    std::barrier start(2);
+    uint64_t acquired = 0;
+    std::thread restore([&] { start.arrive_and_wait(); acquired = racing.service->TryBeginOfflineOperation(); });
+    std::thread host([&] { start.arrive_and_wait(); racing.service->HostPlayerMatch({{"rounds", 2}}); });
+    restore.join(); host.join();
+    CHECK((acquired != 0) != (racing.Count("pm.host") != 0));
+    racing.service->EndOfflineOperation(acquired);
+  }
+}
+
 int main() {
+  TestExternalSessionReservations();
+  TestOfflineOperationExcludesSessionCreation();
   std::printf("online service tests\n");
   TestHelloAdvertisesWhatThisBuildSupportsAndWhatIsOn();
   TestEveryOnOffCombinationIsDeterministic();

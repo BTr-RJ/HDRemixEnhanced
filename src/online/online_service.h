@@ -259,6 +259,21 @@ class OnlineService {
   std::optional<NetplayAssignment> Assignment() const;
   const std::string& url() const { return config_.url; }
 
+  // Excludes session creation for an offline reconstruction. Sign-in/presence
+  // may stay connected. The caller must also exclude guest and social-room
+  // transitions; this lease covers this service, not the entire application.
+  // Zero means busy. An old token cannot release a later operation.
+  uint64_t TryBeginOfflineOperation();
+  void EndOfflineOperation(uint64_t token);
+  bool OfflineOperationActive() const;
+  enum class ExternalSession : uint8_t { kGuestMenu, kSocialRoom, kInvitation, kTournament };
+  // Reserve before sending a command from another online subsystem. Publish
+  // observed lifetime changes separately; a late arrival invalidates a restore.
+  bool ReserveExternalSession(ExternalSession source);
+  void ObserveExternalSession(ExternalSession source, bool active);
+  bool OfflineOperationValid(uint64_t token) const;
+
+
  private:
   enum class Step { kIdle, kOpening, kGreeting, kOnline };
   enum class Purpose {
@@ -342,6 +357,9 @@ class OnlineService {
   ServiceConfig config_;
   mutable std::mutex mutex_;
   UserSettings settings_;
+  uint64_t offline_operation_ = 0, offline_sequence_ = 0;
+  uint8_t external_sessions_ = 0;
+  bool offline_interrupted_ = false;
   Identity identity_;
   bool identity_loaded_ = false;
 
