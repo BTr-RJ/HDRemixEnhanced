@@ -11,7 +11,7 @@ namespace ssf2t::save_states {
 // across a frame; context checks alone do not arbitrate a concurrent join.
 class Reconstruction {
  public:
-  enum class State { kReady, kRunning, kComplete, kCancelled, kFailed };
+  enum class State { kReady, kRunning, kComplete, kReleased, kCancelled, kFailed };
   explicit Reconstruction(Archive archive) : archive_(std::move(archive)), reader_(archive_.input_journal) {}
   Reconstruction(const Reconstruction&) = delete;
   Reconstruction& operator=(const Reconstruction&) = delete;
@@ -71,6 +71,11 @@ class Reconstruction {
   State state() const { return state_; }
   uint32_t frame() const { return frame_; }
   const Metadata& metadata() const { return archive_.metadata; }
+  std::optional<Archive> ReleaseCompleted() {
+    if (state_ != State::kComplete) return {};
+    state_ = State::kReleased;
+    return std::move(archive_);
+  }
  private:
   bool Fail() { if (state_ != State::kCancelled) state_ = State::kFailed; return false; }
   Archive archive_;
@@ -92,6 +97,31 @@ class Recorder {
   void Begin(Metadata identity, const std::array<uint32_t, 33>& random) {
     identity_ = std::move(identity); random_ = random;
     inputs_.Reset(); barriers_.clear(); checkpoints_.clear(); fault_ = initial_ = false; begun_ = true;
+  }
+  // Called only after verified reconstruction, before resuming live input.
+  // Keep the verified prefix so another Save/Load can span multiple restores.
+  bool Resume(const Archive& archive, const Metadata& current, const Context& context) {
+    if (!Allowed(context) || !Compatible(archive.metadata, current) ||
+        !archive.metadata.frames || archive.metadata.frames >= kMaxFrames || archive.checkpoints.empty() ||
+        archive.checkpoints.size() > checkpoints_.capacity() || archive.asset_barriers.size() > barriers_.capacity() ||
+        archive.checkpoints.back().frame != archive.metadata.frames ||
+        archive.checkpoints.back().state != archive.metadata.final_state) return false;
+    uint32_t previous = 0;
+    for (const auto& checkpoint : archive.checkpoints) {
+      if (checkpoint.frame <= previous || checkpoint.frame > archive.metadata.frames) return false;
+      previous = checkpoint.frame;
+    }
+    previous = 0;
+    for (const auto frame : archive.asset_barriers) {
+      if (frame <= previous || frame > archive.metadata.frames) return false;
+      previous = frame;
+    }
+    if (!inputs_.Resume(archive.input_journal, archive.metadata.frames)) return false;
+    identity_ = archive.metadata; random_ = archive.random_state;
+    barriers_.assign(archive.asset_barriers.begin(), archive.asset_barriers.end());
+    checkpoints_.assign(archive.checkpoints.begin(), archive.checkpoints.end());
+    fault_ = false; initial_ = begun_ = true;
+    return true;
   }
   bool Input(const FrameInput& input, const Context& context) {
     if (!begun_ || fault_ || !Allowed(context) || inputs_.frames() == kMaxFrames || !inputs_.Append(input)) return Fail();

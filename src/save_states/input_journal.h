@@ -34,6 +34,7 @@ class InputWriter {
  public:
   explicit InputWriter(size_t capacity) { bytes_.reserve(capacity); limit_ = capacity; }
   void Reset() { bytes_.clear(); previous_ = {}; frames_ = 0; fault_ = false; }
+  bool Resume(std::span<const uint8_t> journal, uint32_t frames);
   bool Append(const FrameInput& input) {
     if (!ValidInput(input) || fault_) return fault_ = true, false;
     std::array<uint8_t, 1 + kInputFields * 6> pending{};
@@ -113,5 +114,18 @@ inline bool ValidJournal(std::span<const uint8_t> bytes, uint32_t frames) {
   FrameInput frame;
   for (uint32_t index = 0; index < frames; ++index) if (!reader.Next(frame)) return false;
   return reader.done();
+}
+
+// Validates into local state first. A rejected import preserves the active
+// recording. The reserved buffer remains bounded and Append still never grows.
+inline bool InputWriter::Resume(std::span<const uint8_t> journal, uint32_t frames) {
+  if (!frames || journal.empty() || journal.size() > limit_) return false;
+  InputReader reader(journal);
+  FrameInput last{};
+  for (uint32_t frame = 0; frame < frames; ++frame) if (!reader.Next(last)) return false;
+  if (!reader.done()) return false;
+  bytes_.assign(journal.begin(), journal.end());
+  previous_ = last; frames_ = frames; fault_ = false;
+  return true;
 }
 }  // namespace ssf2t::save_states
