@@ -535,6 +535,12 @@ struct PlayerMatchHooks {
   // lifetime follows the session (leave, delete, peer timeout) instead.
   static void SetInOnlineZone(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const bool entering = ctx.r3.u32 != 0;
+    using Source = ssf2t::online::OnlineService::ExternalSession;
+    if (entering && !ssf2t::Online().ReserveExternalSession(Source::kGuestMenu)) {
+      ctx.r3.u64 = 0;
+      return;
+    }
+    if (!entering) ssf2t::Online().ObserveExternalSession(Source::kGuestMenu, false);
     bool ranked = false;
     const bool tournament = ctx.r3.u32 == ssf2t::kTournamentZone && std::string_view(G::kName) == "tu023";
     ssf2t::SetTournamentMenuActive(tournament);

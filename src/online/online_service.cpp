@@ -32,6 +32,54 @@ OnlineService::OnlineService(ServiceConfig config) : config_(std::move(config)) 
 
 OnlineService::~OnlineService() = default;
 
+uint64_t OnlineService::TryBeginOfflineOperation() {
+  std::lock_guard lock(mutex_);
+  if (offline_operation_ || external_sessions_ || hosting_ || !hosting_session_.empty() || searching_ || joining_ ||
+      in_waiting_room_ || match_ || peer_ || assignment_ || link_ != NetplayLink::kNone || leaving_) return 0;
+  for (const auto& [seq, request] : pending_) {
+    if (request.purpose != Purpose::kHello && request.purpose != Purpose::kSecretUpdate) return 0;
+  }
+  if (++offline_sequence_ == 0) ++offline_sequence_;
+  offline_interrupted_ = false;
+  return offline_operation_ = offline_sequence_;
+}
+
+void OnlineService::EndOfflineOperation(uint64_t token) {
+  std::lock_guard lock(mutex_);
+  if (token && token == offline_operation_) offline_operation_ = 0;
+}
+
+bool OnlineService::OfflineOperationActive() const {
+  std::lock_guard lock(mutex_);
+  return offline_operation_ != 0;
+}
+
+bool OnlineService::ReserveExternalSession(ExternalSession source) {
+  const auto bit = uint8_t(source);
+  if (bit > uint8_t(ExternalSession::kTournament)) return false;
+  std::lock_guard lock(mutex_);
+  if (offline_operation_) return false;
+  external_sessions_ |= uint8_t(1u << bit);
+  return true;
+}
+
+void OnlineService::ObserveExternalSession(ExternalSession source, bool active) {
+  const auto bit = uint8_t(source);
+  if (bit > uint8_t(ExternalSession::kTournament)) return;
+  std::lock_guard lock(mutex_);
+  if (active) {
+    external_sessions_ |= uint8_t(1u << bit);
+    if (offline_operation_) offline_interrupted_ = true;
+  } else {
+    external_sessions_ &= uint8_t(~(1u << bit));
+  }
+}
+
+bool OnlineService::OfflineOperationValid(uint64_t token) const {
+  std::lock_guard lock(mutex_);
+  return token && offline_operation_ == token && !offline_interrupted_;
+}
+
 void OnlineService::SetGuest(const std::string& guest, int build) {
   std::lock_guard<std::mutex> lock(mutex_);
   config_.guest = guest;
@@ -338,7 +386,7 @@ void OnlineService::SendPlayerMatchHost() {
 void OnlineService::HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSlots slots) {
   if (!slots.Valid()) return;
   std::lock_guard<std::mutex> lock(mutex_);
-  if (match_) return;
+  if (offline_operation_ || match_) return;
   const bool fresh = !hosting_;
   hosting_ = rules;
   hosting_slots_ = slots;
@@ -373,7 +421,7 @@ void OnlineService::SetPlayerMatchSearch(bool on) {
 }
 
 void OnlineService::BeginPlayerMatchSearch() {
-  if (searching_) return;
+  if (offline_operation_ || searching_) return;
   searching_ = true;
   ++search_epoch_;
   next_search_ = 0;
@@ -402,6 +450,7 @@ bool OnlineService::PlayerMatchSearchInFlight(double* sent_at) const {
 
 OnlineService::PlayerMatchSearchWait OnlineService::AskPlayerMatchSearch() {
   std::lock_guard<std::mutex> lock(mutex_);
+  if (offline_operation_) return {search_epoch_, false};
   BeginPlayerMatchSearch();
   PlayerMatchSearchWait wait;
   wait.epoch = search_epoch_;
@@ -443,6 +492,7 @@ std::vector<PlayerMatchAd> OnlineService::PlayerMatchResults() const {
 // assignment to disappear. Keep the destination outside search results until then.
 OnlineService::SwitchResult OnlineService::PrepareRoomSwitch(bool confirmed) {
   std::lock_guard<std::mutex> lock(mutex_);
+  if (offline_operation_) return SwitchResult::kUnavailable;
   if (!Connected()) return SwitchResult::kUnavailable;
   if (joining_ || link_ == NetplayLink::kFighting) return SwitchResult::kWaiting;
   if ((match_ || in_waiting_room_) && !confirmed) return SwitchResult::kConfirm;
@@ -476,7 +526,7 @@ OnlineService::SwitchResult OnlineService::PrepareRoomSwitch(bool confirmed) {
 
 void OnlineService::AddKnownRoom(const PlayerMatchAd& ad) {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (match_ || joining_) return;
+  if (offline_operation_ || match_ || joining_) return;
   results_.clear();
   results_.push_back(ad);
   ++invite_generation_;
@@ -492,7 +542,7 @@ bool OnlineService::JoinPlayerMatch(const std::string& session) {
   std::lock_guard<std::mutex> lock(mutex_);
   const bool known = std::any_of(results_.begin(), results_.end(),
                                  [&](const PlayerMatchAd& ad) { return ad.session == session; });
-  if (!Connected() || !known || match_ || joining_) {
+  if (offline_operation_ || !Connected() || !known || match_ || joining_) {
     Log("player_match join refused session=" + session);
     return false;
   }
@@ -553,6 +603,12 @@ OnlineProfile OnlineService::Profile() const {
 }
 
 void OnlineService::OnMatchStarted(const MatchInfo& info) {
+  if (offline_operation_) {
+    // A delayed bridge event cannot acquire the simulation during a restore.
+    Send(Purpose::kLeave, [&info](int seq) { return EncodeMatchLeave(seq, info.match); });
+    Log("online match refused during offline reconstruction");
+    return;
+  }
   if (!GuestsCompatible(info.guest, info.build, config_.guest, config_.build)) {
     Log("online match refused: game versions differ");
     Send(Purpose::kLeave, [&info](int seq) { return EncodeMatchLeave(seq, info.match); });

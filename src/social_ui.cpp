@@ -54,7 +54,9 @@ rex::ui::Window* g_key_window = nullptr;
 std::atomic<bool> g_lobby_visible = false;
 std::atomic<bool> g_match_playing = false;
 std::atomic<bool> g_spectating = false;
-bool UnsafeToSwitch() { return g_match_playing.load() || g_spectating.load(); }
+bool UnsafeToSwitch() {
+  return g_match_playing.load() || g_spectating.load() || Online().OfflineOperationActive();
+}
 #if defined(_WIN32)
 std::atomic<uint16_t> g_menu_pad_buttons{0};
 #endif
@@ -67,6 +69,7 @@ std::atomic_int g_tournament_action = 0;
 unsigned g_tournament_sent = 1;
 unsigned g_tournament_received = 1;
 bool g_tournament_dialog = false;
+bool g_tournament_pending = false;
 std::optional<online::PlayerMatchAd> g_deferred_tournament_join;
 
 enum class SocialPanel { kNone, kFriends, kVoice, kInvite };
@@ -341,6 +344,7 @@ void PumpRoomSwitch() {
 
 void RequestRoom(const char* op, const std::string& id, InputSource source) {
   if (g_switch || !g_joins.empty() || UnsafeToSwitch()) return;
+  if (!Online().ReserveExternalSession(online::OnlineService::ExternalSession::kInvitation)) return;
   const int seq = g_client->Send(op, id);
   if (seq) g_joins.push_back({seq, source});
   else Say(Describe("error"));
@@ -419,8 +423,11 @@ class InvitePrompt final : public ModalDialog {
 };
 
 bool TournamentCommand(std::string_view command) {
+  if (!Online().ReserveExternalSession(online::OnlineService::ExternalSession::kTournament)) return false;
+  g_tournament_pending = true;
   const char* folder = EosTournamentMenuDirectory();
   if (!folder || !online::EosMenuMailbox(folder).Send("tournament-request", command, g_tournament_sent)) {
+    g_tournament_pending = false;
     Say(Tr("Epic could not do that."));
     return false;
   }
@@ -622,6 +629,7 @@ void PumpTournamentUi() {
         (view->room != g_tournament.room || (g_tournament.busy && !view->busy)))
       g_show_tournament.store(true);
     g_tournament = *view;
+    g_tournament_pending = false;
   }
   if (g_tournament.return_to_bracket) {
     if (const auto peer = Online().Peer(); peer && peer->tournament && !g_match_playing.load()) {
@@ -866,6 +874,21 @@ void PostOverlayKey(WPARAM key) {
 }
 #endif
 
+// UI-thread observations complement the service's own session/queue state.
+// Publish on every return, including modal and overlay early exits.
+struct PublishSocialSession {
+  ~PublishSocialSession() {
+    using Source = online::OnlineService::ExternalSession;
+    Online().ObserveExternalSession(Source::kSocialRoom,
+        (g_casual_room && g_casual_room->InRoom()) || !g_client->Voice().lobby.empty() ||
+        g_lobby_visible.load() || g_match_playing.load() || g_spectating.load());
+    Online().ObserveExternalSession(Source::kInvitation,
+        !g_joins.empty() || g_switch.has_value() || g_deferred_tournament_join.has_value());
+    Online().ObserveExternalSession(Source::kTournament,
+        g_tournament_menu.load() || g_tournament_pending || !g_tournament.room.empty() || g_tournament.busy);
+  }
+};
+
 // Polls the bridge, answers the requests that open rooms and opens the prompt once per invitation.
 class SocialWatcher final : public rex::ui::ImGuiDialog {
  public:
@@ -873,6 +896,7 @@ class SocialWatcher final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO&) override {
+    const PublishSocialSession publish;
 #if defined(_WIN32)
     const bool overlay_captured = online::DesktopEosInputCaptured();
     if (overlay_captured) PumpOverlayGamepad();
