@@ -33,6 +33,7 @@ inline bool ValidInput(const FrameInput& frame) {
 class InputWriter {
  public:
   explicit InputWriter(size_t capacity) { bytes_.reserve(capacity); limit_ = capacity; }
+  void Reset() { bytes_.clear(); previous_ = {}; frames_ = 0; fault_ = false; }
   bool Append(const FrameInput& input) {
     if (!ValidInput(input) || fault_) return fault_ = true, false;
     std::array<uint8_t, 1 + kInputFields * 6> pending{};
