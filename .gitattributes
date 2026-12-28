@@ -16,3 +16,6 @@ packaging/linux/* text eol=lf
 patches/appimage-runtime/* text eol=lf
 # The TRG Launcher patches are applied to a build-tree copy; keep them byte-stable across checkouts.
 patches/trg-launcher/* text eol=lf
+
+# GGPO source patches must apply identically on Windows and Linux.
+patches/ggpo/* text eol=lf
