@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.ssf2t.hdremix.touchtest">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <application android:label="HD Remix control validation" android:debuggable="true" />
+    <instrumentation android:name=".TouchEditorInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
+    <instrumentation android:name=".TouchGestureInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.touchtest" android:functionalTest="true" />
+</manifest>

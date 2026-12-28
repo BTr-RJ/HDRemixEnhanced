@@ -28,6 +28,7 @@ public final class MainActivity extends SDLActivity {
     private static final int GAME_OUTPUT_HEIGHT = 720;
     private TouchPad touchPad;
     private AndroidGameOptions gameOptions;
+    private Button settingsButton;
     private InputManager inputManager;
     // Touch controls are hidden while a physical gamepad is connected.
     private final InputManager.InputDeviceListener deviceListener =
@@ -147,6 +148,7 @@ public final class MainActivity extends SDLActivity {
 
     private void addSettingsButton() {
         Button settings = new Button(this);
+        settingsButton = settings;
         settings.setText("\u2699");
         settings.setContentDescription("Android settings");
         settings.setFocusable(false);
@@ -170,6 +172,7 @@ public final class MainActivity extends SDLActivity {
         }));
         mLayout.addView(settings, position);
         settings.requestApplyInsets();
+        settings.setVisibility(gameOptions.showSettingsIcon() ? View.VISIBLE : View.GONE);
     }
 
     private static boolean hasPhysicalGamepad() {
@@ -189,6 +192,7 @@ public final class MainActivity extends SDLActivity {
     }
 
     private void updateTouchVisibility() {
+        if (settingsButton != null) settingsButton.setVisibility(gameOptions.showSettingsIcon() ? View.VISIBLE : View.GONE);
         if (touchPad == null) {
             return;
         }

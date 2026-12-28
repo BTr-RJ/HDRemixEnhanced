@@ -1091,6 +1091,13 @@ Repair and recovery	Reparatur und Wiederherstellung
 Akuma, Evil Ryu and Violent Ken are in an Online Match only when both players have them on. Turn them on in Enhanced.	Akuma, Evil Ryu und Violent Ken sind im Online-Match nur verfügbar, wenn beide Spieler sie unter Erweiterungen aktiviert haben.
 Mute game audio	Spielton stummschalten
 Silence the game without changing voice chat.	Schaltet den Spielton stumm, ohne den Sprachchat zu ändern.
+Show settings icon during play	Einstellungssymbol im Spiel anzeigen
+Edit control layout	Steuerungslayout bearbeiten
+Drag each control. Select a control to resize it.	Verschiebe die Bedienelemente. Wähle eines aus, um seine Größe zu ändern.
+Select a control	Bedienelement auswählen
+Selected control size	Größe des gewählten Bedienelements
+Restore default layout	Standardlayout wiederherstellen
+Arcade stick	Arcade-Stick
 )DEDE";
 
 }  // namespace ssf2t::localization

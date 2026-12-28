@@ -60,6 +60,19 @@ final class AndroidGameOptions {
         return preferences.getBoolean("hide_with_gamepad", true);
     }
 
+    boolean showSettingsIcon() { return preferences.getBoolean("show_settings_icon", true); }
+    TouchLayout individualLayout() { return TouchLayout.decode(preferences.getString("touch_layout_v1", null)); }
+    void resetTouchDefaults(SharedPreferences.Editor edit) {
+        for (int i = 0; i < TOUCH_KEYS.length; ++i) edit.putInt(TOUCH_KEYS[i], TOUCH_DEFAULT[i]);
+        edit.putBoolean("left_handed", false);
+    }
+    private void addLayoutEditor(LinearLayout content, UnaryOperator<String> translate, Runnable saved) {
+        android.widget.Button button = new android.widget.Button(content.getContext());
+        button.setText(translate.apply("Edit control layout"));
+        button.setOnClickListener(view -> TouchLayoutEditor.show(content.getContext(), this, preferences, translate, saved));
+        content.addView(button);
+    }
+
     static boolean stretch(SharedPreferences choices) {
         return "stretch".equals(choices.getString(PRESENTATION, "letterbox"));
     }
@@ -86,6 +99,11 @@ final class AndroidGameOptions {
     }
 
     void controlsPage(LinearLayout content, UnaryOperator<String> translate) {
+        addSwitch(content, translate.apply("Show settings icon during play"), showSettingsIcon())
+            .setOnCheckedChangeListener((view, enabled) -> preferences.edit().putBoolean("show_settings_icon", enabled).apply());
+        addLayoutEditor(content, translate, () -> {
+            content.removeAllViews(); controlsPage(content, translate);
+        });
         for (int index = 0; index < TOUCH_KEYS.length; ++index) {
             String key = TOUCH_KEYS[index];
             addSlider(content, translate.apply(TOUCH_LABELS[index]), TOUCH_MIN[index], TOUCH_MAX[index],
@@ -119,6 +137,7 @@ final class AndroidGameOptions {
     void applyTouch(TouchPad pad) {
         pad.applyLayout(touchValue(0), touchValue(1), touchValue(2), touchValue(3), touchValue(4),
             preferences.getBoolean("left_handed", false));
+        pad.setIndividualLayout(individualLayout());
     }
 
     void appendGraphicsArguments(List<String> args) {
@@ -181,6 +200,12 @@ final class AndroidGameOptions {
         }
         Switch leftHanded = addSwitch(content, "Left-handed layout", preferences.getBoolean("left_handed", false));
         Switch autoHide = addSwitch(content, "Hide touch controls with a physical controller", hideWithGamepad());
+        Switch settingsIcon = addSwitch(content, AndroidLauncherFiles.translate("Show settings icon during play"), showSettingsIcon());
+        addLayoutEditor(content, AndroidLauncherFiles::translate, () -> {
+            for (int i = 0; i < sliders.length; ++i) sliders[i].setProgress(touchValue(i));
+            leftHanded.setChecked(preferences.getBoolean("left_handed", false));
+            updated.run();
+        });
         new AlertDialog.Builder(context)
             .setTitle("Android settings")
             .setView(scroll)
@@ -193,7 +218,8 @@ final class AndroidGameOptions {
                     .putInt("effect", effect.getSelectedItemPosition())
                     .putInt("present", present.getSelectedItemPosition())
                     .putBoolean("left_handed", leftHanded.isChecked())
-                    .putBoolean("hide_with_gamepad", autoHide.isChecked());
+                    .putBoolean("hide_with_gamepad", autoHide.isChecked())
+                    .putBoolean("show_settings_icon", settingsIcon.isChecked());
                 for (int index = 0; index < sliders.length; ++index) {
                     edit.putInt(TOUCH_KEYS[index], sliders[index].getProgress());
                 }

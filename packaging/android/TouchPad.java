@@ -29,12 +29,55 @@ final class TouchPad extends View {
     private int insetLeft,insetTop,insetRight,insetBottom;
     private float controlScale = 1f, horizontalOffset, stickLift, buttonLift, opacity = 1f;
     private boolean leftHanded;
+    private final boolean preview;
+    private TouchLayout individual = new TouchLayout();
+    private int selected = -1, editPointer = -1;
+    private float dragX, dragY;
+    private java.util.function.IntConsumer selectionChanged;
 
     TouchPad(Context context) {
+        this(context, false);
+    }
+
+    TouchPad(Context context, boolean preview) {
         super(context); setFocusable(false);
+        this.preview = preview;
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));
         setContentDescription("Eight-way arcade stick and six action buttons");
+    }
+
+    void setIndividualLayout(TouchLayout layout) {
+        cancelTouches();
+        individual = layout;
+        layoutControls(getWidth(), getHeight());
+    }
+
+    void setSelectionListener(java.util.function.IntConsumer listener) { selectionChanged = listener; }
+    int selectedControl() { return selected; }
+    int selectedSize() { return selected < 0 ? 100 : Math.round(individual.scale[selected] * 100); }
+    String selectedLabel() { return selected < 0 ? "Select a control" : selected == TouchLayout.STICK
+        ? "Arcade stick" : control(selected).label; }
+    void resizeSelected(int percent) {
+        if (selected < 0) return;
+        rememberPosition(selected);
+        individual.scale[selected] = Math.max(.6f, Math.min(1.6f, percent / 100f));
+        layoutControls(getWidth(), getHeight());
+    }
+    private Button control(int index) { return index < 6 ? actions[index] : index == 6 ? start : back; }
+    private static float clamp(float value, float low, float high) { return Math.max(low, Math.min(high, value)); }
+    private void rememberPosition(int index) {
+        if (individual.custom[index]) return;
+        float px = index == TouchLayout.STICK ? homePadX : control(index).x;
+        float py = index == TouchLayout.STICK ? homePadY : control(index).y;
+        storePosition(index, px, py);
+    }
+    private void storePosition(int index, float px, float py) {
+        float width = getWidth() - insetLeft - insetRight, height = getHeight() - insetTop - insetBottom;
+        if (width <= 0 || height <= 0) return;
+        individual.custom[index] = true;
+        individual.x[index] = clamp((mirrorX(px, insetLeft + width / 2) - insetLeft) / width, 0, 1);
+        individual.y[index] = clamp((py - insetTop) / height, 0, 1);
     }
 
     void applyLayout(int size, int horizontal, int stickHeight, int buttonsHeight, int transparency,
@@ -84,7 +127,25 @@ final class TouchPad extends View {
         float top=insetTop+margin+24f*density;
         start.place(w/2f+radius*1.55f,top,radius*1.28f,radius*.52f);
         back.place(w/2f-radius*1.55f,top,start.halfWidth,start.halfHeight);
-        start.minHalfTarget=back.minHalfTarget=24f*density;invalidate();
+        start.minHalfTarget=back.minHalfTarget=24f*density;
+        for (int i = 0; i < TouchLayout.COUNT; ++i) {
+            if (!individual.custom[i]) continue;
+            float cx = mirrorX(insetLeft + individual.x[i] * safeWidth, middle);
+            float cy = insetTop + individual.y[i] * safeHeight;
+            if (i == TouchLayout.STICK) {
+                padRadius = Math.min(padRadius * individual.scale[i], Math.min(safeWidth, safeHeight) / 2);
+                homePadX = clamp(cx, insetLeft + padRadius, w - insetRight - padRadius);
+                homePadY = clamp(cy, insetTop + padRadius, h - insetBottom - padRadius);
+                if (directionPointer == -1) { padX = homePadX; padY = homePadY; }
+            } else {
+                Button b = control(i);
+                float bw = Math.min(Math.max(24f * density, b.halfWidth * individual.scale[i]), safeWidth / 2);
+                float bh = Math.min(Math.max(24f * density, b.halfHeight * individual.scale[i]), safeHeight / 2);
+                b.place(clamp(cx, insetLeft + bw, w - insetRight - bw),
+                    clamp(cy, insetTop + bh, h - insetBottom - bh), bw, bh);
+            }
+        }
+        invalidate();
     }
 
     private float mirrorX(float x, float middle) {
@@ -114,6 +175,14 @@ final class TouchPad extends View {
         }
         paint.setStyle(Paint.Style.FILL);paintColor(directionPointer==-1?0xA0111820:0xD74378AB);
         canvas.drawCircle(padX+stickX,padY+stickY,padRadius*.27f,paint);
+        if (preview && selected >= 0) {
+            float cx = selected == TouchLayout.STICK ? homePadX : control(selected).x;
+            float cy = selected == TouchLayout.STICK ? homePadY : control(selected).y;
+            float hw = selected == TouchLayout.STICK ? padRadius : control(selected).halfWidth;
+            float hh = selected == TouchLayout.STICK ? padRadius : control(selected).halfHeight;
+            paint.setColor(0xFFFFCC55); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(4f);
+            canvas.drawRect(cx - hw - 4, cy - hh - 4, cx + hw + 4, cy + hh + 4, paint);
+        }
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1f,radius*.035f));paintColor(0xC8E6EDF7);
         canvas.drawCircle(padX+stickX,padY+stickY,padRadius*.27f,paint);
     }
@@ -132,6 +201,7 @@ final class TouchPad extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        if (preview) return editTouch(event);
         int action=event.getActionMasked();
         if(action==MotionEvent.ACTION_CANCEL){cancelTouches();return true;}
         if (action == MotionEvent.ACTION_DOWN &&
@@ -172,7 +242,8 @@ final class TouchPad extends View {
             int index=event.getActionIndex(),id=event.getPointerId(index);
             float x=event.getX(index),y=event.getY(index);
             boolean onStickSide = (x < (getWidth() + insetLeft - insetRight) / 2f) != leftHanded;
-            if(directionPointer==-1&&onStickSide&&buttonsAt(x,y)==0){
+            boolean onStick = Math.hypot(x-homePadX,y-homePadY) <= padRadius;
+            if(directionPointer==-1&&(onStickSide||onStick)&&buttonsAt(x,y)==0){
                 directionPointer=id;
                 // The visible pad responds to taps; elsewhere on the left,
                 // the first touch anchors a neutral floating stick.
@@ -216,8 +287,38 @@ final class TouchPad extends View {
             uiPointer = -1;
             uiExclusive = false;
         }
-        MainActivity.updateTouch(0,true);held=0;directionPointer=-1;actionPointers.clear();
+        if (!preview) MainActivity.updateTouch(0,true);
+        held=0;directionPointer=-1;actionPointers.clear();
         stickX=stickY=0f;padX=homePadX;padY=homePadY;invalidate();
+    }
+    private boolean editTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            selected = -1;
+            float x = event.getX(), y = event.getY();
+            for (int i = 0; i < TouchLayout.STICK; ++i) {
+                if (control(i).hit(x, y)) { selected = i; break; }
+            }
+            if (selected < 0 && Math.hypot(x-homePadX, y-homePadY) <= padRadius)
+                selected = TouchLayout.STICK;
+            editPointer = selected < 0 ? -1 : event.getPointerId(0);
+            if (selected >= 0) {
+                dragX = x - (selected == TouchLayout.STICK ? homePadX : control(selected).x);
+                dragY = y - (selected == TouchLayout.STICK ? homePadY : control(selected).y);
+            }
+            if (selectionChanged != null) selectionChanged.accept(selected);
+            invalidate();
+        } else if (action == MotionEvent.ACTION_MOVE && editPointer >= 0) {
+            int index = event.findPointerIndex(editPointer);
+            if (index >= 0) {
+                storePosition(selected, event.getX(index) - dragX, event.getY(index) - dragY);
+                layoutControls(getWidth(), getHeight());
+            }
+        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP ||
+                (action == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.getActionIndex()) == editPointer)) {
+            editPointer = -1;
+        }
+        return true;
     }
     private int buttonsAt(float x,float y){
         if(start.hit(x,y))return START;if(back.hit(x,y))return BACK;
