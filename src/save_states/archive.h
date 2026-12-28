@@ -11,7 +11,7 @@
 namespace ssf2t::save_states {
 
 using Digest = std::array<uint8_t, 32>;
-inline constexpr uint32_t kFormatVersion = 1;
+inline constexpr uint32_t kFormatVersion = 2;
 inline constexpr uint32_t kSlotCount = 10;  // slot 0 is Quick Save
 inline constexpr uint32_t kMaxFrames = 6 * 60 * 60 * 60;
 inline constexpr size_t kMaxFileBytes = 16 * 1024 * 1024;
@@ -44,16 +44,6 @@ struct Metadata {
   friend bool operator==(const Metadata&, const Metadata&) = default;
 };
 
-struct InputRun {
-  uint32_t frames = 0;
-  std::array<uint16_t, 2> buttons{};
-  friend bool operator==(const InputRun&, const InputRun&) = default;
-};
-struct RepeatCorrection {
-  uint32_t frame = 0;
-  std::array<uint16_t, 2> counters{};
-  friend bool operator==(const RepeatCorrection&, const RepeatCorrection&) = default;
-};
 struct Checkpoint {
   uint32_t frame = 0;
   Digest state{};
@@ -65,8 +55,7 @@ struct Checkpoint {
 struct Archive {
   Metadata metadata;
   std::array<uint32_t, 33> random_state{};
-  std::vector<InputRun> inputs;
-  std::vector<RepeatCorrection> repeats;
+  std::vector<uint8_t> input_journal;  // input_journal.h, validated typed scalar deltas
   std::vector<uint32_t> asset_barriers;
   std::vector<Checkpoint> checkpoints;
   friend bool operator==(const Archive&, const Archive&) = default;

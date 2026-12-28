@@ -6,10 +6,13 @@ still in development. This is not a release acceptance report.
 
 ## Storage contract
 
-The format contains metadata, an initial random-generator state, run-length
-encoded inputs, repeat-counter corrections, asset barriers and state digests.
+Format revision 2 contains metadata, an initial random-generator state,
+typed input deltas, asset barriers and state digests. The input journal covers
+72 named control fields using canonical variable-length integers. Recording
+reserves its capacity once; appending a frame never grows that allocation.
 It contains no memory dump, native pointer, account data, online result or
-achievement record. All integers have explicit widths and big-endian encoding.
+achievement record. Header integers have explicit widths and big-endian encoding;
+input deltas use canonical unsigned base-128 encoding.
 The trailing SHA-256 covers the header and payload; lengths and ordered frame
 indices are validated before using the records. Files are bounded to 16 MiB.
 
@@ -33,7 +36,8 @@ is not enabled or advertised merely because the file codec is portable.
 ## Evidence and remaining work
 
 Archive tests passed on Windows x64, Linux x64 in glibc 2.31 and the Moto Edge
-50 Pro ARM64. The 496-byte test vector is identical on all three. Tests cover
+50 Pro ARM64. The revision-2 4,060-byte test vector is identical on all three;
+the earlier revision-1 496-byte vector remains historical evidence. Tests cover
 every truncation boundary, modified content, unsupported versions, invalid
 lengths/frame ordering, incompatible metadata, online-context denial, ten
 independent slots and persistent rereading. Windows additionally tests an
@@ -45,9 +49,15 @@ A bounded diagnostic executable, separate from the release, found that
 fresh Arcade initialization can be identical across processes. Input-only
 reconstruction diverged at asynchronous asset completion. Controlling the VS
 release produced 26 matching guest checksums, but the full state retained a
-repeat-counter difference. A later case with movement and attacks still
-diverged; decoded input timing is under investigation. No checks were removed
-or weakened, and this diagnostic is not the permanent file format.
+repeat-counter difference. Recording decoded input timing resolved that
+diagnostic divergence: 1,201 frames including movement and attacks reproduced
+26/26 guest checksums and full-state hashes in a fresh process. Replacing the
+874,328-byte diagnostic input capture with a 2,459-byte typed journal preserved
+those results. Input-journal tests also passed on all three platforms. No checks
+were removed or weakened. Diagnostic snapshots are not the permanent format.
+
+This proof still uses a controlled VS asset barrier and manual Arcade entry.
+It does not prove automatic reconstruction of a complete saved campaign.
 
 Still required: verified campaign reconstruction after process restart,
 runtime online exclusion, achievement/result protection, safe cancellation,

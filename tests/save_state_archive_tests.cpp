@@ -1,4 +1,5 @@
 #include "save_states/archive.h"
+#include "save_states/input_journal.h"
 #include "updater/sha256.h"
 
 #include <cassert>
@@ -28,8 +29,14 @@ Archive Fixture() {
   a.metadata.game.fill(0x12); a.metadata.implementation.fill(0x34);
   a.metadata.configuration.fill(0x56); a.metadata.initial_state.fill(0x78); a.metadata.final_state.fill(0x9a);
   a.random_state[0] = 0x12345678; a.random_state[32] = 7;
-  a.inputs = {{119, {0, 0}}, {12, {0x1000, 0}}, {1070, {0, 0}}};
-  a.repeats = {{630, {0, 4}}, {1201, {1, 3}}};
+  InputWriter journal(16384);
+  FrameInput frame{};
+  for (unsigned tick = 1; tick <= a.metadata.frames; ++tick) {
+    frame[1] = tick >= 120 && tick < 132 ? 0x1000 : 0;
+    frame[14] = tick % 17;
+    assert(journal.Append(frame));
+  }
+  a.input_journal.assign(journal.bytes().begin(), journal.bytes().end());
   a.asset_barriers = {600};
   a.checkpoints = {{601, a.metadata.initial_state}, {1201, a.metadata.final_state}};
   return a;
@@ -44,25 +51,25 @@ int main(int argc, char** argv) {
   std::string error;
   const auto a = Fixture();
   auto bytes = Encode(a, error);
-  assert(error.empty() && bytes.size() == 496);
+  assert(error.empty() && bytes.size() == 344 + a.input_journal.size() + 4 + 72 + 32);
   assert(Decode(bytes, error) == a && error.empty());
-  assert(bytes[332] == 0 && bytes[335] == 3);  // three RLE input runs, big endian
+  assert(bytes[336] == 0 && bytes[339] == 1);  // one asset barrier, big endian
   assert(bytes[200] == 0x12 && bytes[203] == 0x78);  // RNG word, big endian
   for (size_t length = 0; length < bytes.size(); ++length)
     assert(!Decode(std::span(bytes).first(length), error));
   for (size_t at : {size_t(0), size_t(39), size_t(350), bytes.size() - 1}) {
     auto broken = bytes; broken[at] ^= 1; assert(!Decode(broken, error));
   }
-  auto wrong_version = bytes; wrong_version[11] = 2; Resign(wrong_version);
+  auto wrong_version = bytes; wrong_version[11] = 3; Resign(wrong_version);
   assert(!Decode(wrong_version, error) && error == "Unsupported save-state format");
   auto excessive = bytes;
   for (int i = 332; i < 336; ++i) excessive[i] = 0xff;
   Resign(excessive); assert(!Decode(excessive, error));
   auto trailing = bytes; trailing.insert(trailing.end() - 32, 0); Resign(trailing);
   assert(!Decode(trailing, error));
-  auto invalid = a; invalid.inputs[0].frames = 0; assert(Encode(invalid, error).empty());
-  invalid = a; invalid.inputs[0].frames = UINT32_MAX; assert(Encode(invalid, error).empty());
-  invalid = a; invalid.repeats[1].frame = invalid.repeats[0].frame; assert(Encode(invalid, error).empty());
+  auto invalid = a; invalid.input_journal.clear(); assert(Encode(invalid, error).empty());
+  invalid = a; invalid.input_journal[0] = 255; assert(Encode(invalid, error).empty());
+  invalid = a; invalid.metadata.frames += 1; assert(Encode(invalid, error).empty());
   invalid = a; invalid.asset_barriers = {0}; assert(Encode(invalid, error).empty());
   invalid = a; invalid.checkpoints.back().frame = a.metadata.frames + 1; assert(Encode(invalid, error).empty());
   invalid = a; invalid.metadata.mode = Mode(3); assert(Encode(invalid, error).empty());

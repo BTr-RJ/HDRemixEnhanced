@@ -1,4 +1,5 @@
 #include "save_states/archive.h"
+#include "save_states/input_journal.h"
 
 #include <algorithm>
 #include <atomic>
@@ -50,11 +51,9 @@ bool Valid(const Archive& a) {
       uint8_t(m.mode) > uint8_t(Mode::kLocalVersus) || m.style > 1 || m.difficulty > 7 ||
       m.character[0] > 18 || m.character[1] > 18 || m.colour[0] > 10 || m.colour[1] > 10 ||
       m.stage > 15 || m.campaign > 16 || !m.frames || m.frames > kMaxFrames ||
-      a.inputs.empty() || a.inputs.size() > m.frames || a.repeats.size() > m.frames ||
-      a.asset_barriers.size() > m.frames || a.checkpoints.size() > m.frames) return false;
-  uint64_t frames = 0;
-  for (const auto& run : a.inputs) { if (!run.frames) return false; frames += run.frames; }
-  if (frames != m.frames) return false;
+      a.input_journal.size() > kMaxFileBytes || !ValidJournal(a.input_journal, m.frames) ||
+      a.asset_barriers.size() > m.frames || a.checkpoints.empty() || a.checkpoints.size() > m.frames ||
+      a.checkpoints.back().frame != m.frames || a.checkpoints.back().state != m.final_state) return false;
   auto ordered = [frames = m.frames](const auto& list, auto get_frame) {
     uint32_t previous = 0;
     for (const auto& item : list) {
@@ -64,8 +63,7 @@ bool Valid(const Archive& a) {
     }
     return true;
   };
-  return ordered(a.repeats, [](const auto& x) { return x.frame; }) &&
-         ordered(a.asset_barriers, [](auto x) { return x; }) &&
+  return ordered(a.asset_barriers, [](auto x) { return x; }) &&
          ordered(a.checkpoints, [](const auto& x) { return x.frame; });
 }
 
@@ -130,8 +128,8 @@ bool WriteAtomic(const std::filesystem::path& destination, std::span<const uint8
 std::vector<uint8_t> Encode(const Archive& a, std::string& error) {
   error.clear();
   if (!Valid(a)) { error = "Invalid save-state journal"; return {}; }
-  const uint64_t size = 348 + uint64_t(a.inputs.size()) * 8 + uint64_t(a.repeats.size()) * 8 +
-                        uint64_t(a.asset_barriers.size()) * 4 + uint64_t(a.checkpoints.size()) * 36 + 32;
+  const uint64_t size = 344 + a.input_journal.size() + uint64_t(a.asset_barriers.size()) * 4 +
+                        uint64_t(a.checkpoints.size()) * 36 + 32;
   if (size > kMaxFileBytes) { error = "Save-state journal exceeds the size limit"; return {}; }
   Writer w;
   w.bytes.reserve(size_t(size));
@@ -142,10 +140,9 @@ std::vector<uint8_t> Encode(const Archive& a, std::string& error) {
   w.U32(m.score); w.U64(m.utc_seconds); w.U32(m.frames);
   for (const auto* digest : {&m.implementation, &m.game, &m.configuration, &m.initial_state, &m.final_state}) w.Data(*digest);
   for (auto value : a.random_state) w.U32(value);
-  w.U32(uint32_t(a.inputs.size())); w.U32(uint32_t(a.repeats.size()));
+  w.U32(uint32_t(a.input_journal.size()));
   w.U32(uint32_t(a.asset_barriers.size())); w.U32(uint32_t(a.checkpoints.size()));
-  for (const auto& x : a.inputs) { w.U32(x.frames); w.U16(x.buttons[0]); w.U16(x.buttons[1]); }
-  for (const auto& x : a.repeats) { w.U32(x.frame); w.U16(x.counters[0]); w.U16(x.counters[1]); }
+  w.Data(a.input_journal);
   for (auto frame : a.asset_barriers) w.U32(frame);
   for (const auto& x : a.checkpoints) { w.U32(x.frame); w.Data(x.state); }
   w.Data(Hash(w.bytes));
@@ -154,7 +151,7 @@ std::vector<uint8_t> Encode(const Archive& a, std::string& error) {
 
 std::optional<Archive> Decode(std::span<const uint8_t> bytes, std::string& error) {
   error.clear();
-  if (bytes.size() < 388 || bytes.size() > kMaxFileBytes) { error = "Invalid save-state size"; return {}; }
+  if (bytes.size() < 377 || bytes.size() > kMaxFileBytes) { error = "Invalid save-state size"; return {}; }
   const auto payload = bytes.first(bytes.size() - 32);
   const auto hash = Hash(payload);
   if (!std::equal(hash.begin(), hash.end(), bytes.end() - 32)) { error = "Save-state integrity check failed"; return {}; }
@@ -169,15 +166,14 @@ std::optional<Archive> Decode(std::span<const uint8_t> bytes, std::string& error
   m.score = r.U32(); m.utc_seconds = r.U64(); m.frames = r.U32();
   for (auto* digest : {&m.implementation, &m.game, &m.configuration, &m.initial_state, &m.final_state}) r.Data(*digest);
   for (auto& value : a.random_state) value = r.U32();
-  const uint32_t inputs = r.U32(), repeats = r.U32(), barriers = r.U32(), checks = r.U32();
-  const uint64_t remaining = uint64_t(inputs) * 8 + uint64_t(repeats) * 8 + uint64_t(barriers) * 4 + uint64_t(checks) * 36;
-  if (!r.good || !m.frames || m.frames > kMaxFrames || inputs > m.frames || repeats > m.frames ||
+  const uint32_t input_bytes = r.U32(), barriers = r.U32(), checks = r.U32();
+  const uint64_t remaining = uint64_t(input_bytes) + uint64_t(barriers) * 4 + uint64_t(checks) * 36;
+  if (!r.good || !m.frames || m.frames > kMaxFrames || input_bytes > kMaxFileBytes ||
       barriers > m.frames || checks > m.frames || remaining != payload.size() - r.at) {
     error = "Invalid save-state record lengths"; return {};
   }
-  a.inputs.resize(inputs); a.repeats.resize(repeats); a.asset_barriers.resize(barriers); a.checkpoints.resize(checks);
-  for (auto& x : a.inputs) { x.frames = r.U32(); x.buttons = {r.U16(), r.U16()}; }
-  for (auto& x : a.repeats) { x.frame = r.U32(); x.counters = {r.U16(), r.U16()}; }
+  a.input_journal.resize(input_bytes); a.asset_barriers.resize(barriers); a.checkpoints.resize(checks);
+  r.Data(a.input_journal);
   for (auto& frame : a.asset_barriers) frame = r.U32();
   for (auto& x : a.checkpoints) { x.frame = r.U32(); r.Data(x.state); }
   if (!r.good || !Valid(a)) { error = "Invalid save-state journal"; return {}; }
