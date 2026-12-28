@@ -595,7 +595,7 @@ REX_HOOK_RAW(base013_sub_82179ED8) {
 REX_HOOK_RAW(tu023_sub_8217AC20) {
   using namespace ssf2t::character;
   DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
-                                         REXCVAR_GET(ssf2t_classic_arcade_colour), false, [&] {
+                                         REXCVAR_GET(ssf2t_classic_arcade_colour), OfflinePalettePass::kFight, [&] {
     DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
   });
 }
@@ -608,9 +608,18 @@ REX_EXTERN(__imp__tu023_sub_82179EF8);
 REX_HOOK_RAW(tu023_sub_82179EF8) {
   using namespace ssf2t::character;
   auto portraits = [&] { DrawPortraits<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_82179EF8); };
-  // TU023's VS pass (821788C8) uses each fighter's +0x3B1 colour, unlike the win screen.
-  if (ssf2t::netplay::GuestMemory{base}.U32(kPresentationMode) != 3) return portraits();
+  // Selection and VS read each fighter's +0x3B1; results/continue read the
+  // global colour bytes. Apply one draw-only policy to the matching storage.
+  OfflinePalettePass pass;
+  switch (ssf2t::netplay::GuestMemory{base}.U32(kPresentationMode)) {
+    case 2: pass = OfflinePalettePass::kSelect; break;
+    case 3: pass = OfflinePalettePass::kVs; break;
+    case 5:
+    case 6:
+    case 7: pass = OfflinePalettePass::kResults; break;
+    default: return portraits();
+  }
   DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
-                                         REXCVAR_GET(ssf2t_classic_arcade_colour), true, portraits);
+                                         REXCVAR_GET(ssf2t_classic_arcade_colour), pass, portraits);
 }
 #endif
