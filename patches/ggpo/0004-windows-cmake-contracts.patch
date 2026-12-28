@@ -1,0 +1,57 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c63bf96..3227a49 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -13,6 +13,16 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT DEFINED CMAKE_OSX_DEPLOYMENT
+ 	set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+ endif()
+ 
++# Choose the standalone default before project() loads Windows compiler
++# modules, which otherwise initialize an unspecified Ninja build to Debug.
++# An explicit cache/parent/environment choice belongs to the caller.
++get_property(GGPO_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
++if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND
++   NOT GGPO_MULTI_CONFIG AND NOT DEFINED CMAKE_BUILD_TYPE AND
++   NOT DEFINED ENV{CMAKE_BUILD_TYPE})
++	set(CMAKE_BUILD_TYPE Release CACHE STRING "Build configuration")
++endif()
++
+ # TODO: SDK Versioning.
+ project(GGPO VERSION 1.1.0)
+ 
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 576a417..dc1d095 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -92,7 +92,7 @@ if(GGPO_BUILD_SHARED)
+ endif()
+ if(GGPO_BUILD_STATIC)
+ 	ggpo_add_library(GGPO_static STATIC static)
+-	if(MSVC)
++	if(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+ 		# libGGPO.lib, distinct from the DLL import library GGPO.lib.
+ 		set_target_properties(GGPO_static PROPERTIES
+ 			OUTPUT_NAME libGGPO
+@@ -162,7 +162,7 @@ endif()
+ # toolchain is rejected instead of failing at link time.
+ if(ANDROID)
+ 	set(GGPO_TOOLCHAIN android)
+-elseif(MSVC)
++elseif(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+ 	set(GGPO_TOOLCHAIN msvc)
+ elseif(MINGW)
+ 	set(GGPO_TOOLCHAIN mingw)
+diff --git a/src/cmake/GGPOConfig.cmake.in b/src/cmake/GGPOConfig.cmake.in
+index 261a706..313de71 100644
+--- a/src/cmake/GGPOConfig.cmake.in
++++ b/src/cmake/GGPOConfig.cmake.in
+@@ -17,7 +17,8 @@ set(GGPO_TOOLCHAIN "@GGPO_TOOLCHAIN@")
+ if(ANDROID)
+ 	set(_ggpo_consumer_toolchain android)
+ elseif(WIN32)
+-	if(MSVC)
++	if(MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" OR
++	   CMAKE_C_SIMULATE_ID STREQUAL "MSVC")
+ 		set(_ggpo_consumer_toolchain msvc)
+ 	elseif(MINGW)
+ 		set(_ggpo_consumer_toolchain mingw)

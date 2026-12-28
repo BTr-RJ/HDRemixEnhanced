@@ -57,3 +57,16 @@ pelo Enhanced é explicitamente Release e estático.
 
 Pendentes: comparação com v0.65, pares de crossplay, Relay, perdas de rede, revanche, espectadores,
 compatibilidade mista e atualização assinada. Não anunciar compatibilidade por inferência.
+
+## Windows CMake qualification update
+
+All 10 build/CI contracts passed after resolving the three pending failures.
+Standalone Release is selected before compiler detection; explicit Debug,
+RelWithDebInfo, cache reuse and environment choices remain preserved.
+GNU-frontend Clang targeting MSVC now uses distinct static/import library
+names and correct installed SDK identity. The embedding test explicitly
+establishes its empty parent configuration and CMP0091 before project().
+No assertions were removed. The rebuilt static library is byte-identical
+(SHA-256 e2286cc5dd44161b39d7b76e4ee577ce1f2192b3376d5ca2c50830742db4b690).
+Evidence: out-v070/ggpo-win-cmake-all.log, 10/10 passed.
+No runtime, protocol, input, rollback or deterministic state changes.
