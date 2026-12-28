@@ -1,0 +1,179 @@
+--- a/src/audio/audio_system.cpp
++++ b/src/audio/audio_system.cpp
+@@ -135,8 +135,13 @@
+       auto index = result.second;
+ 
+       auto global_lock = global_critical_region_.Acquire();
+-      uint32_t client_callback = clients_[index].callback;
+-      uint32_t client_callback_arg = clients_[index].wrapped_callback_arg;
++      auto& client = clients_[index];
++      const uint32_t client_callback = worker_running_ && client.in_use && !client.retiring
++                                           ? client.callback : 0;
++      const uint32_t client_callback_arg = client.wrapped_callback_arg;
++      // Reserve the driver and wrapper before releasing the global region.
++      // Unregister must let this callback finish, including its final submit.
++      if (client_callback) client.callback_thread = thread::current_thread_system_id();
+       global_lock.unlock();
+ 
+       if (client_callback) {
+@@ -146,8 +151,14 @@
+         }
+         SCOPE_profile_cpu_i("apu", "rex::audio::AudioSystem->client_callback");
+         uint64_t args[] = {client_callback_arg};
+-        function_dispatcher_->Execute(worker_thread_->thread_state(), client_callback, args,
+-                                      rex::countof(args));
++        try {
++          function_dispatcher_->Execute(worker_thread_->thread_state(), client_callback, args,
++                                        rex::countof(args));
++        } catch (...) {
++          FinishClientCallback(index);
++          throw;
++        }
++        FinishClientCallback(index);
+         if (diag_pump_count < 10) {
+           REXAPU_DEBUG("AudioWorker: callback returned for client {}", index);
+         }
+@@ -217,13 +228,9 @@
+   // Destroy all active client drivers (closes SDL audio devices, stopping
+   // callback threads) before the semaphores they reference are destroyed.
+   for (size_t i = 0; i < kMaximumClientCount; i++) {
+-    if (clients_[i].in_use) {
+-      DestroyDriver(clients_[i].driver);
+-      if (clients_[i].wrapped_callback_arg) {
+-        memory()->SystemHeapFree(clients_[i].wrapped_callback_arg);
+-      }
+-      clients_[i] = {nullptr, 0, 0, 0, false};
+-    }
++    // The worker has joined, so no callback can still own a client.
++    FinishClientCallback(i);
++    UnregisterClient(i);
+   }
+ }
+ 
+@@ -233,7 +240,7 @@
+   auto global_lock = global_critical_region_.Acquire();
+ 
+   auto index = FindFreeClient();
+-  assert_true(index >= 0);
++  if (index < 0 || !worker_running_) return X_STATUS_UNSUCCESSFUL;
+   REXAPU_DEBUG("AudioSystem::RegisterClient: using client index={} queued_frames={}", index,
+                queued_frames_);
+ 
+@@ -251,7 +258,8 @@
+   uint32_t ptr = memory()->SystemHeapAlloc(0x4);
+   memory::store_and_swap<uint32_t>(memory()->TranslateVirtual(ptr), callback_arg);
+ 
+-  clients_[index] = {driver, callback, callback_arg, ptr, true};
++  ++client_generation_[index];
++  clients_[index] = {driver, callback, callback_arg, ptr, true, false, false, 0};
+ 
+   if (out_index) {
+     *out_index = index;
+@@ -271,27 +279,63 @@
+   }
+ 
+   auto global_lock = global_critical_region_.Acquire();
+-  assert_true(index < kMaximumClientCount);
+-  assert_true(clients_[index].driver != NULL);
+-  (clients_[index].driver)->SubmitFrame(samples_ptr);
++  if (index >= kMaximumClientCount || !clients_[index].driver) {
++    REXAPU_WARN("AudioSystem::SubmitFrame: inactive client {}", index);
++    return;
++  }
++  // A callback already in flight remains valid while Unregister waits for it.
++  clients_[index].driver->SubmitFrame(samples_ptr);
++}
++
++void AudioSystem::ReleaseClient(size_t index, std::unique_lock<std::recursive_mutex>& lock) {
++  // Keep the slot reserved until the backend and its semaphore are drained.
++  // Driver shutdown may join backend threads, so never hold the global region.
++  auto* driver = clients_[index].driver;
++  const uint32_t argument = clients_[index].wrapped_callback_arg;
++  clients_[index].driver = nullptr;
++  lock.unlock();
++  DestroyDriver(driver);
++  if (argument) memory()->SystemHeapFree(argument);
++  auto* semaphore = client_semaphores_[index].get();
++  while (rex::thread::Wait(semaphore, false, std::chrono::milliseconds(0)) ==
++         rex::thread::WaitResult::kSuccess) {}
++  lock.lock();
++  clients_[index] = {};
++  clients_changed_.notify_all();
++}
++
++void AudioSystem::FinishClientCallback(size_t index) {
++  auto lock = global_critical_region_.Acquire();
++  clients_[index].callback_thread = 0;
++  if (clients_[index].retiring && clients_[index].release_on_callback) {
++    ReleaseClient(index, lock);
++  }
++  clients_changed_.notify_all();
+ }
+ 
+ void AudioSystem::UnregisterClient(size_t index) {
+   SCOPE_profile_cpu_f("apu");
+-
+-  auto global_lock = global_critical_region_.Acquire();
+-  assert_true(index < kMaximumClientCount);
+-  DestroyDriver(clients_[index].driver);
+-  memory()->SystemHeapFree(clients_[index].wrapped_callback_arg);
+-  clients_[index] = {nullptr, 0, 0, 0, false};
+-
+-  // Drain the semaphore of its count.
+-  auto client_semaphore = client_semaphores_[index].get();
+-  rex::thread::WaitResult wait_result;
+-  do {
+-    wait_result = rex::thread::Wait(client_semaphore, false, std::chrono::milliseconds(0));
+-  } while (wait_result == rex::thread::WaitResult::kSuccess);
+-  assert_true(wait_result == rex::thread::WaitResult::kTimeout);
++  auto lock = global_critical_region_.Acquire();
++  if (index >= kMaximumClientCount || !clients_[index].in_use) return;
++  auto& client = clients_[index];
++  const auto generation = client_generation_[index];
++  const bool from_callback = client.callback_thread == thread::current_thread_system_id();
++  if (client.retiring) {
++    // A callback must not wait for the external unregister that is waiting
++    // for that callback. Duplicate external requests wait for the first owner.
++    if (from_callback) return;
++    clients_changed_.wait(lock, [&] {
++      return !client.in_use || client_generation_[index] != generation;
++    });
++    return;
++  }
++  client.retiring = true;
++  if (from_callback) {
++    client.release_on_callback = true;
++    return;  // Release on callback return; never wait for ourselves.
++  }
++  clients_changed_.wait(lock, [&] { return !client.callback_thread; });
++  ReleaseClient(index, lock);
+ }
+ 
+ bool AudioSystem::Save(stream::ByteStream* stream) {
+--- a/include/rex/audio/audio_system.h
++++ b/include/rex/audio/audio_system.h
+@@ -12,6 +12,7 @@
+ #pragma once
+ 
+ #include <atomic>
++#include <condition_variable>
+ #include <queue>
+ 
+ #include <rex/kernel.h>
+@@ -84,9 +85,16 @@
+     uint32_t callback_arg;
+     uint32_t wrapped_callback_arg;
+     bool in_use;
++    bool retiring;
++    bool release_on_callback;
++    uint32_t callback_thread;
+   } clients_[kMaximumClientCount];
+ 
+   int FindFreeClient();
++  void FinishClientCallback(size_t index);
++  void ReleaseClient(size_t index, std::unique_lock<std::recursive_mutex>& lock);
++  std::condition_variable_any clients_changed_;
++  uint64_t client_generation_[kMaximumClientCount] = {};
+ 
+   std::unique_ptr<rex::thread::Semaphore> client_semaphores_[kMaximumClientCount];
+   // Event is always there in case we have no clients.
