@@ -715,6 +715,7 @@ void OnlineService::LeaveMatch(bool keep_casual_room) {
 
 void OnlineService::SetNetplayLink(NetplayLink link, std::optional<int> rtt_ms) {
   std::lock_guard<std::mutex> lock(mutex_);
+  if (offline_operation_ && link != NetplayLink::kNone) offline_interrupted_ = true;
   const NetplayLink before = link_;
   link_ = link;
   rtt_ms_ = rtt_ms;

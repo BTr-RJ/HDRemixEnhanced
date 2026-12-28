@@ -474,6 +474,25 @@ void TestExternalSessionReservations() {
   CHECK(!rig.service->ReserveExternalSession(Source(255)));
 }
 
+void TestLateTransportInvalidatesOfflineOperation() {
+  for (auto link : {NetplayLink::kConnecting, NetplayLink::kConnected, NetplayLink::kFighting}) {
+    Rig rig;
+    const auto token = rig.service->TryBeginOfflineOperation();
+    CHECK(token && rig.service->OfflineOperationValid(token));
+    rig.service->SetNetplayLink(NetplayLink::kNone, {});
+    CHECK(rig.service->OfflineOperationValid(token));
+    rig.service->SetNetplayLink(link, {}); // A late transport callback bypassed the UI.
+    CHECK(!rig.service->OfflineOperationValid(token));
+    rig.service->SetNetplayLink(NetplayLink::kNone, {});
+    CHECK(!rig.service->OfflineOperationValid(token)); // Never revive a partial restore.
+    CHECK(!rig.service->TryBeginOfflineOperation());
+    rig.service->EndOfflineOperation(token);
+    const auto fresh = rig.service->TryBeginOfflineOperation();
+    CHECK(fresh && fresh != token && rig.service->OfflineOperationValid(fresh));
+    rig.service->EndOfflineOperation(fresh);
+  }
+}
+
 void TestOfflineOperationExcludesSessionCreation() {
   Rig rig;
   rig.SignIn();
@@ -534,6 +553,7 @@ void TestOfflineOperationExcludesSessionCreation() {
 
 int main() {
   TestExternalSessionReservations();
+  TestLateTransportInvalidatesOfflineOperation();
   TestOfflineOperationExcludesSessionCreation();
   TestInviteSwitchRequiresLeaveAcknowledgement();
   std::printf("online service tests\n");
