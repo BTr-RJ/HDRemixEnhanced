@@ -24,6 +24,7 @@ int main() {
   auto decoded = Decode(Encode(*archive, error), error);
   assert(decoded && error.empty());
   Reconstruction replay(*decoded);
+  assert(!replay.ReleaseCompleted());
   assert(replay.Start(identity, offline));
   for (uint32_t frame = 1; frame <= 12; ++frame) {
     FrameInput next{};
@@ -34,6 +35,30 @@ int main() {
     assert(replay.EndFrame(offline));
   }
   assert(replay.state() == Reconstruction::State::kComplete);
+  auto completed = replay.ReleaseCompleted();
+  assert(completed == decoded && replay.state() == Reconstruction::State::kReleased);
+  assert(!replay.ReleaseCompleted());
+  Recorder resumed(4096);
+  assert(!resumed.Resume(*completed, identity, {}));
+  assert(resumed.Resume(*completed, identity, offline));
+  const auto before = resumed.Capture(identity, StateAt(12), offline);
+  auto malformed = *completed; malformed.input_journal.push_back(0);
+  assert(!resumed.Resume(malformed, identity, offline));
+  assert(resumed.Capture(identity, StateAt(12), offline) == before);
+  malformed = *completed; malformed.checkpoints.back().state[0] ^= 1;
+  assert(!resumed.Resume(malformed, identity, offline));
+  // The save after a restore has the same complete prefix and next input edges
+  // as uninterrupted play, including new barriers and terminal checkpoints.
+  assert(recorder.Check(StateAt(12)));
+  for (uint32_t frame = 13; frame <= 20; ++frame) {
+    input[1] = frame <= 14 ? 0x4000 : 0x2000;
+    assert(recorder.Input(input, offline) && resumed.Input(input, offline));
+    if (frame == 16) assert(recorder.AcceptedBarrier() && resumed.AcceptedBarrier());
+    if (frame == 18) assert(recorder.Check(StateAt(frame)) && resumed.Check(StateAt(frame)));
+  }
+  const auto continued = resumed.Capture(identity, StateAt(20), offline);
+  assert(continued == recorder.Capture(identity, StateAt(20), offline));
+  assert(continued && Decode(Encode(*continued, error), error) == continued);
   // Checkpoint validation cannot be skipped, including the first frame.
   Reconstruction unchecked(*decoded);
   assert(unchecked.Start(identity, offline) && unchecked.BeginFrame(offline, input));
@@ -82,5 +107,5 @@ int main() {
   recorder.Begin(identity, {}); input = {};
   assert(recorder.Input(input, offline) && recorder.Check(StateAt(1)));
   assert(recorder.frames() == 1 && !recorder.faulted());
-  std::cout << "Reconstruction: mandatory checkpoints, exact barriers, online denial, cancellation and bounded recording passed\n";
+  std::cout << "Reconstruction: mandatory checkpoints, exact barriers, online denial, cancellation, bounded recording and save after restore passed\n";
 }
