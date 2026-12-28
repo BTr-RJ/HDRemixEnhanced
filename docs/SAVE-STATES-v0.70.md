@@ -56,8 +56,17 @@ diagnostic divergence: 1,201 frames including movement and attacks reproduced
 those results. Input-journal tests also passed on all three platforms. No checks
 were removed or weakened. Diagnostic snapshots are not the permanent format.
 
-This proof still uses a controlled VS asset barrier and manual Arcade entry.
-It does not prove automatic reconstruction of a complete saved campaign.
+An additional fresh-process proof entered Arcade through its native function
+from the menu and retained all 26 checksums and complete-state hashes. This
+still used a controlled VS asset barrier. Recording the visual phase change
+instead of the internal asset acceptance point introduced a two-frame shift;
+that attempt failed and is not accepted. Eight-step accelerated replay also
+failed full-state comparisons and remains outside production.
+
+The named guest-input adapter has separate tests for untouched surrounding
+memory and rejection before mutation, passed on Windows and Moto. Its Linux
+run is pending BC-250 connectivity; earlier archive/journal Linux tests remain
+valid. These proofs do not establish a complete saved campaign.
 
 Still required: verified campaign reconstruction after process restart,
 runtime online exclusion, achievement/result protection, safe cancellation,
