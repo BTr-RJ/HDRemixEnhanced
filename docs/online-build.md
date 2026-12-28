@@ -8,7 +8,7 @@ O atraso de entrada (1 quadro) não é opção de compilação: os lançadores d
 
 Perfis de conexão, escolhidos por quem cria a sala com `SSF2T_NET_PROFILE`: `competitive` (padrão: atraso 1, janela
 8), `balanced` (2, 8) e `high-latency` (3, 12); os dois últimos são experimentais e ignoram `SSF2T_INPUT_DELAY`.
-A janela de 12 vem de `patches/ggpo/0002-runtime-rollback-window.patch`.
+A janela de 12 vem de `patches/ggpo/0003-runtime-rollback-window.patch`.
 
 ## Build incremental nativo no Windows
 

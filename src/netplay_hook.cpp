@@ -257,10 +257,19 @@ class GgpoDiagnostic {
     active_ = this;  // GGPO calls back synchronously on the guest thread and has no user-data pointer.
     g_replay_hit_gate = g_replay_fade_tick = 0;
     const bool ran = Drive();
+    bool verified = true;
+    if (!peer_ && session_) {
+      GGPOSyncTestResult result{};
+      verified = Check(ggpo_get_synctest_result(session_, &result), "read SyncTest result") && result.mismatches == 0;
+      if (!verified)
+        REXLOG_ERROR("phase2a GGPO SyncTest mismatches={} first_frame={}", result.mismatches, result.first_mismatch_frame);
+      else
+        REXLOG_INFO("phase2a GGPO SyncTest mismatches=0 first_frame={}", result.first_mismatch_frame);
+    }
     const bool closed = session_ && Check(ggpo_close_session(session_), "close session");
     session_ = nullptr;
     active_ = nullptr;
-    if (!ran || !closed) return false;
+    if (!ran || !closed || !verified) return false;
     if (peer_) return FinishPeer();
 
     REXLOG_INFO("phase2a depth={} saves={} restores={} replay={} compared={} failed={} fade57={}",
@@ -279,6 +288,7 @@ class GgpoDiagnostic {
 
  private:
   bool Drive() {
+    np::InstallGgpoDiagnostics();
     GGPOSessionCallbacks callbacks{};
     callbacks.begin_game = BeginGame;
     callbacks.save_game_state = SaveGameState;
@@ -293,6 +303,9 @@ class GgpoDiagnostic {
                               : ggpo_start_synctest(&session_, &callbacks, game, np::kPlayers,
                                                     sizeof(np::InputWord), depth_);
     if (!Check(opened, "start session")) return false;
+    // Keep diagnostics in the normal logging pipeline, without unbounded
+    // per-frame synclogs files, including when file logging is Off.
+    if (!peer_ && !Check(ggpo_set_synctest_logging(session_, 0), "disable standalone SyncTest files")) return false;
     GGPOPlayerHandle handles[np::kPlayers]{};
     for (int side = 0; side < np::kPlayers; ++side) {
       GGPOPlayer player{};
@@ -1173,6 +1186,10 @@ class FightRuntime {
     LogTransitions();
     if (status == np::TickStatus::kFault) {
       REXLOG_INFO("netplay fault frame={}", session_->core() ? session_->core()->current_frame() : 0);
+#ifdef SSF2T_GGPO_SYNCTEST
+      if (online_driven_ && ggpo_fight_ && ggpo_fight_->Disconnected())
+        return AbortOnlineFight(ctx, base, now_ms, "peer_disconnected", "The other player disconnected.");
+#endif
       if (online_driven_)
         return AbortOnlineFight(ctx, base, now_ms, "fault", "The match lost synchronization. Please join a new match.");
       Shutdown(now_ms, "fault");

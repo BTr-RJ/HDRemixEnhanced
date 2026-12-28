@@ -1,7 +1,7 @@
 # The recompiled game images and the SDK lookup live in cmake/ssf2t_guest_images.cmake.
 
 cmake_minimum_required(VERSION 3.25)
-project(ssf2t_hd_remix VERSION 0.65.0 LANGUAGES C CXX)
+project(ssf2t_hd_remix VERSION 0.70.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -329,7 +329,7 @@ rexglue_configure_target(ssf2t_hd_remix GPU_PLUGINS xenos)
 target_link_libraries(ssf2t_hd_remix PRIVATE trg::launcher ${SSF2T_ONLINE_LIBS} ${CMAKE_DL_LIBS})
 option(SSF2T_GGPO_SYNCTEST "Enable the GGPO-Next fight driver and its offline SyncTest" OFF)
 if(SSF2T_GGPO_SYNCTEST)
-    find_package(GGPO 1.0.0 EXACT CONFIG REQUIRED COMPONENTS static)
+    find_package(GGPO 1.1.0 EXACT CONFIG REQUIRED COMPONENTS static)
     target_link_libraries(ssf2t_hd_remix PRIVATE GGPO::static)
     target_compile_definitions(ssf2t_hd_remix PRIVATE SSF2T_GGPO_SYNCTEST=1)
 endif()

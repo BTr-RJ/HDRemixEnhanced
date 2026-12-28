@@ -14,7 +14,7 @@ toolchain
 need rsync unzip curl
 GEN="${SSF2T_GENERATED:-$ROOT/generated}"
 [ -d "$GEN/base" ] && [ -d "$GEN/tu" ] || fail "generated code not found in $GEN (set SSF2T_GENERATED)"
-GGPO_DIR="$DEPS/ggpo-$OS/lib/cmake/GGPO"
+GGPO_DIR="${GGPO_INSTALL_PREFIX:-$DEPS/ggpo-$OS-$GGPO_TAG}/lib/cmake/GGPO"
 [ -d "$GGPO_DIR" ] || fail "run tools/online-build/ggpo.sh $OS first"
 . <(tr -d '\r' < "$ROOT/patches/rexglue-sdk/baseline.env")
 

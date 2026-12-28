@@ -93,7 +93,7 @@ echo "glibc $HOST_GLIBC"
 
 echo "== Inputs"
 [ -f "$ROOT/third_party/trg-launcher/CMakeLists.txt" ] || fail "third_party/trg-launcher is empty"
-GGPO_DIR="${GGPO_DIR:-${SSF2T_BUILD:-$HOME/ssf2t-build}/deps/ggpo-linux/lib/cmake/GGPO}"
+GGPO_DIR="${GGPO_DIR:-${SSF2T_BUILD:-$HOME/ssf2t-build}/deps/ggpo-linux-v1.1.0/lib/cmake/GGPO}"
 [ -f "$GGPO_DIR/GGPOConfig.cmake" ] || fail "build GGPO-Next first (tools/online-build/ggpo.sh linux) or set GGPO_DIR"
 check_character_packages "$ROOT/assets/characters" "$CHARACTER_TABLE" ||
   fail "assets/characters does not hold the packages src/character/character_packages.h names"
