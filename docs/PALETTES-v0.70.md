@@ -1,8 +1,8 @@
 # Paletas v0.70 — correção em desenvolvimento da issue #4
 
 A issue permanece aberta. Esta etapa corrige a aplicação das cores offline
-nos retratos nativos; ainda falta homologar toda a matriz e tratar as variações
-dos retratos próprios de Evil Ryu e Violent Ken.
+nos retratos nativos; ainda falta homologar toda a matriz, incluindo os espelhos
+de Evil Ryu e Violent Ken.
 
 ## Causa e implementação
 
@@ -32,6 +32,14 @@ desenho, e os contextos online continuam excluídos da política offline.
 - A leitura pontual de diagnóstico confirmou os indicadores humanos `[1,0]`
   durante a luta e `[0,0]` no pós-luta. A rodada anterior ainda exibia o
   retrato de Ken em branco; a repetição após preservar as cores exibiu vermelho.
+- Casos adicionais capturados no Windows: Ryu com cor alternativa em HD Remix,
+  Akuma e Evil Ryu em HD Remix, e Violent Ken em Classic Arcade. Seleção, VS,
+  rounds e resultado dos três personagens adicionais têm capturas próprias.
+- O inventário dos recursos existentes mostrou que as entradas HD 0–9 de cada
+  personagem adicional são idênticas entre si. As dez paletas Classic desses
+  personagens também são idênticas. Portanto, a mesma cor do retrato nesses
+  índices corresponde ao recurso distribuído; não faltam dez variantes de arte.
+  A entrada HD 10 é diferente e atende o espelho, ainda pendente de validação.
 
 Logs, leituras e capturas ficam em `desenvolvimento/out-v070/palette-visual`
 e nos arquivos `palette-*-tests.log` e `core/arm-*-build.log` dessa rodada.
@@ -39,8 +47,8 @@ O alvo `ssf2t_offline_palette_tests` força asserts mesmo em Release.
 
 ## Pendências
 
-Validar os demais personagens, cores e o modo HD Remix; concluir os retratos
-alternativos de Evil Ryu/Violent Ken e a matriz envolvendo Akuma. As paletas
+Concluir a matriz de personagens/cores/modos e verificar os espelhos dos
+personagens adicionais. As paletas
 dos retratos próprios não coincidem com as dos corpos; não reutilizá-las por
 índice sem uma correspondência comprovada. Esta evidência não encerra a issue
 nem substitui crossplay, atualização assinada ou homologação final da v0.70.
