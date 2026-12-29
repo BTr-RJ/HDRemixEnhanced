@@ -18,8 +18,9 @@ namespace ssf2t::online {
 
 inline constexpr int kLobbyProtocol = 3;
 // Build value in EOS bridge match metadata. The rollback handshake versions its snapshots separately.
-// v0.70 canonical cursor state differs from v0.65: reject before joining a duel.
-inline constexpr uint16_t kLobbyMatchBuild = 4;
+// EOS discovery keeps its existing schema; the native Hello rejects incompatible
+// simulation builds before frame zero or any fight inputs (netplay/packet.h).
+inline constexpr uint16_t kLobbyMatchBuild = 3;
 inline constexpr char kGameId[] = "ssf2t-hd-remix-pc";
 inline constexpr char kGuestBase013[] = "base013";
 inline constexpr char kGuestTu023[] = "tu023";
