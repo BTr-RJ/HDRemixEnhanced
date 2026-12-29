@@ -1,0 +1,123 @@
+{
+  "status": "PASS for targeted Moto recovery, rematch and native menu exit; POCO F6 remains unverified",
+  "linux_case": "linux-save-online-diagnostic-acquire-e",
+  "moto_pid": 1427,
+  "runtime": {
+    "sha256": "f9ee1136093a32fa7d7ec3e1d4ae7e7a723b2f4ece69a7bfc67505d1c00953f5",
+    "bytes": 11941360,
+    "baseline": "2c5b99b9ef45e865522d22ba0b3274d4dae7b7889114e34c5e7f010469dcb852",
+    "replaced_object": "src/ui/CMakeFiles/rexui.dir/vulkan/vulkan_presenter.cpp.o",
+    "original_source_sha256": "5ba7e0b8d58e114b7ce608e8dfcece560c9c5bd88d05f41ee3829d69b4455c0f",
+    "patch_sha256": "f77dadcc6a5900a1d61a390a0f7e9ffea08bc0d682bbd65be89b27293ac193f9",
+    "sdk_sources_unchanged": true
+  },
+  "apk": {
+    "baseline_sha256": "21c63663d47179db81a121a58193a3135223a470ca1a3705ea6e16a5806e10d4",
+    "sha256": "bdbc71e2462858f0dc7d3dbe10f420c9bca580f868a9ac3a4fabf411bd419648",
+    "bytes": 50174599,
+    "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+    "changed_entries": [
+      "lib/arm64-v8a/libssf2t_eos_bridge.so",
+      "lib/arm64-v8a/libssf2t_hd_remix.so",
+      "lib/arm64-v8a/librexruntime.so"
+    ],
+    "bridge_sha256": "71cb2e97a6ae4f49f5ed4e93fc1e3d09355bd0d74899327140d3ad49ece48a54",
+    "published": false
+  },
+  "network": "Verified Relay: Linux LAN versus Moto validated cellular; High Latency delay3 rollback12",
+  "controlled_interruption": {
+    "default_network": "200",
+    "validated_cellular": true,
+    "started_unix_ns": 1798546619606398600,
+    "duration_requested_s": 8,
+    "disabled_unix_ns": 1798546619672502600,
+    "restored_unix_ns": 1798546627753598100
+  },
+  "room_session": "76531994ca42bf19",
+  "linux_fights": [
+    {
+      "frames": 2489,
+      "restores": 1,
+      "replay": 11,
+      "checksums": 81,
+      "mismatches": 0,
+      "waits": 22
+    },
+    {
+      "frames": 5799,
+      "restores": 2,
+      "replay": 21,
+      "checksums": 192,
+      "mismatches": 0,
+      "waits": 114
+    },
+    {
+      "frames": 4983,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 164,
+      "mismatches": 0,
+      "waits": 138
+    }
+  ],
+  "moto_fights": [
+    {
+      "frames": 2493,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 81,
+      "mismatches": 0,
+      "waits": 29
+    },
+    {
+      "frames": 5799,
+      "restores": 11,
+      "replay": 27,
+      "checksums": 192,
+      "mismatches": 0,
+      "waits": 129
+    },
+    {
+      "frames": 4983,
+      "restores": 4,
+      "replay": 8,
+      "checksums": 165,
+      "mismatches": 0,
+      "waits": 156
+    }
+  ],
+  "native_exit": {
+    "linux": "09:23:50.578, clean exit, code0",
+    "moto": "09:23:45.224, clean exit, launcher resumed; SDLThread, Main XThread and GPU Commands absent in the SAME PID after exit",
+    "method": "Native Exit Game menu; no force-stop, installation or process restart in candidate test E",
+    "eos": "Room destroyed; launcher EOS bridge may remain active for its own UI"
+  },
+  "quick_save_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+  "limitations": [
+    "One controlled cellular recovery sequence; this is not broad performance homologation.",
+    "The POCO F6-specific report has not been reproduced on that hardware.",
+    "No claim that all prior native timeouts share the observed graphics cause.",
+    "Rematch checksum counters: Linux164, Moto165; zero reported mismatches. Counts are retained separately, not asserted equal."
+  ],
+  "references": [
+    "https://docs.vulkan.org/refpages/latest/refpages/source/vkAcquireNextImageKHR.html"
+  ],
+  "evidence": {
+    "linux-e-game-final.log": {
+      "sha256": "57fdf9f7954afc9cf5a9c7fd5a4beef922dbb70ffb13fc212151796ed02727a3",
+      "bytes": 124096
+    },
+    "linux-e-eos.log": {
+      "sha256": "96d9788acf126161483310dd898378623fc7ec5a08ff0c782ba4f5958281db5f",
+      "bytes": 1280
+    },
+    "after-native-exit/boot-filtered.log": {
+      "sha256": "cb2e455ff912aa2d257e0cf2834c01d57464dfcd8734ac7b97f44da555695f59",
+      "bytes": 600731
+    },
+    "after-native-exit/threads.txt": {
+      "sha256": "2c014b5e9e94ac7ff40aa6d754ea7814642068b20054b22ed9f90c9e2fa8df87",
+      "bytes": 23654
+    }
+  }
+}
