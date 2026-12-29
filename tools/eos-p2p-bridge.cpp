@@ -1451,6 +1451,16 @@ class EosBridge {
           else if (tournament_pair_) TournamentInterrupted();
           const auto match = GuestSessionId(lobby_id_);
           const bool was_owner = lobby_owner_;
+          // A route can fail while a disconnected guest is rejoining. Keep
+          // the owner's native Casual room searchable, just as after an
+          // established peer times out. Ranked and assigned duels still end.
+          const bool keep_room = was_owner && open_ && casual_ && NativeCasual() &&
+                                 !menu_ranked_ && !menu_tournament_ && !assigned;
+          if (keep_room && RetainCasualLobby("connection_failure")) {
+            if (!MenuEvent(mailbox, "{\"ev\":\"match.ended\",\"match\":" +
+                                         ssf2t::online::social_wire::Quote(match) + ",\"reason\":\"disconnect\"}")) return false;
+            continue;
+          }
           if (!ClosePeer() || !CloseLobby()) return false;
           if (was_owner) {
             if (!MenuEvent(mailbox, "{\"ev\":\"match.ended\",\"match\":" +
@@ -3522,7 +3532,7 @@ class EosBridge {
     return true;
   }
 
-  bool RetainCasualLobby() {
+  bool RetainCasualLobby(std::string_view reason = "peer_disconnect") {
     const EOS_Lobby_CopyLobbyDetailsHandleOptions copy{EOS_LOBBY_COPYLOBBYDETAILSHANDLE_API_LATEST,
                                                        lobby_id_.c_str(), local_};
     EOS_HLobbyDetails details = nullptr;
@@ -3550,7 +3560,7 @@ class EosBridge {
     secret_peer_.clear();
     secret_effective_ = -1;
     secret_next_ = {};
-    log_ << "menu_lobby=retained_after_peer_disconnect\n" << std::flush;
+    log_ << "menu_lobby=retained_after_" << reason << '\n' << std::flush;
     return true;
   }
 
