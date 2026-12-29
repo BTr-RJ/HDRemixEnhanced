@@ -48,7 +48,7 @@
     "state-probe/moto-continue-restarted/save-state-events.log"
   ],
   "limitations": [
-    "HD Remix Arcade Continue with Ryu and Zangief, difficulty 2, score 0",
+    "HD Remix Arcade Continue with Ryu and Zangief, difficulty 2; score metadata is a placeholder, not an observed score",
     "Does not establish complete campaign, score progression, portability or POCO F6 resolution",
     "Read-only instrumentation replaced the app process only after native shutdown completed"
   ]

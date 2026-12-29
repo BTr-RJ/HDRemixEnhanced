@@ -50,11 +50,15 @@ x64 campaign was subsequently loaded on Linux x64: 6,007 frames and all 102
 full checkpoints matched, including progression to the next opponent. This
 is bounded evidence, not a general cross-platform or cross-version guarantee.
 
-Windows keyboard, physical controller and touch acceptance, Android integration,
-non-default mappings, Continue, full campaign completion and
-score-specific evidence remain pending. The physical Android UI and the
-normal exit path are not certified by a command-mailbox test. This document
-does not constitute release approval.
+Subsequent production UI checks covered desktop Quick Save/Quick Load and
+Android touch Save/Load. Native Continue restored after complete process exit:
+Windows 8,279 frames / 140 checkpoints, Linux 9,440 / 160, and Moto 7,195 / 121.
+See `validation/v070-save-state-continue.json` and
+`validation/v070-moto-continue-restart.json`. Physical controller ownership,
+non-default mappings, full campaign completion and score-specific evidence
+remain pending. Account protection across later live play also remains open.
+The metadata score field is currently a placeholder, not a measured game score.
+This document does not constitute release approval.
 
 ## Moto — regressão física de 29/12/2026
 
