@@ -63,7 +63,8 @@ REX_HOOK_RAW(base013_sub_8232DF78) {
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_EXTERN(__imp__tu023_sub_8232DE58);
 REX_HOOK_RAW(tu023_sub_8232DE58) {
-  ssf2t::character::PlaceCursor<ssf2t::netplay::TitleUpdate023Netplay, ssf2t::character::TitleUpdate023Cursor>(
-      ctx, base, __imp__tu023_sub_8232DE58);
+  // Cursor placement is borrowed only during drawing. Both architectures keep
+  // the native coordinates in rollback state, including the emitted sprite list.
+  __imp__tu023_sub_8232DE58(ctx, base);
 }
 #endif
