@@ -13,6 +13,7 @@ class SpectatorPlayback {
  public:
   using FightId = SpectatorInputBuffer::FightId;
   enum class Tick { kWaiting, kAdvanced, kMismatch };
+  enum class Failure { kNone, kSequence, kChecksumChain, kSave, kChecksum, kAdvance };
   explicit SpectatorPlayback(FightId fight) : fight_(std::move(fight)) {}
 
   // This runs only on the viewer. The output mailbox and this queue each have
@@ -27,6 +28,7 @@ class SpectatorPlayback {
       const auto packet = SpectatorStream::Decode(std::string_view(wire).substr(room_bytes + 1));
       if (!packet || packet->fight != fight_.number || !packet->block || packet->first < next_block_) continue;
       if (packet->first != next_block_ || (!queue_.empty() && queue_.back().end_checksum != packet->block->start_checksum)) {
+        failure_ = packet->first != next_block_ ? Failure::kSequence : Failure::kChecksumChain;
         failed_ = true;
         return;
       }
@@ -57,7 +59,7 @@ class SpectatorPlayback {
       if (position == 0 && !Check(sim, block.start_checksum)) return Fail();
       const auto pair = block.inputs[position];
       const InputWord inputs[kPlayers] = {pair[0], pair[1]};
-      if (!sim.Advance(inputs, i + 1 != budget)) return Fail();
+      if (!sim.Advance(inputs, i + 1 != budget)) { failure_ = Failure::kAdvance; return Fail(); }
       ++frame_;
       if (position + 1 == SpectatorStream::kInterval) {
         if (!Check(sim, block.end_checksum)) return Fail();
@@ -68,12 +70,21 @@ class SpectatorPlayback {
   }
 
   uint32_t Frame() const { return frame_; }
+  Failure FailureKind() const { return failure_; }
+  uint32_t ExpectedChecksum() const { return expected_; }
+  uint32_t ActualChecksum() const { return actual_; }
+  const std::vector<uint8_t>& FailureState() const { return state_; }
 
  private:
   bool Check(Simulation& sim, uint32_t expected) {
-    if (!sim.Save(state_)) return false;
+    if (!sim.Save(state_)) { failure_ = Failure::kSave; return false; }
     const auto hash = Fnv1a64(state_.data(), state_.size());
-    return uint32_t(hash ^ (hash >> 32)) == expected;
+    const auto actual = uint32_t(hash ^ (hash >> 32));
+    if (actual == expected) return true;
+    failure_ = Failure::kChecksum;
+    expected_ = expected;
+    actual_ = actual;
+    return false;
   }
 
   Tick Fail() {
@@ -86,6 +97,8 @@ class SpectatorPlayback {
   std::vector<uint8_t> state_;
   uint32_t frame_ = 0, next_block_ = 0;
   bool failed_ = false;
+  Failure failure_ = Failure::kNone;
+  uint32_t expected_ = 0, actual_ = 0;
 };
 
 }  // namespace ssf2t::netplay

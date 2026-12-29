@@ -36,6 +36,7 @@
 #include "character/host_rollback.h"
 #include "character/secret_select.h"
 #include "character/versus_cpu.h"
+#include "log_filter.h"
 #include "guest_memory.h"
 #include "match_input.h"
 #include "netplay/determinism.h"
@@ -2165,6 +2166,22 @@ struct PlayerMatchViewer {
     const auto tick = replay->Advance(*sim);
     std::memcpy(inputs.data(), base + G::kInputTable, inputs.size());
     if (tick == np::SpectatorPlayback::Tick::kMismatch || ended) {
+      if (tick == np::SpectatorPlayback::Tick::kMismatch) {
+        REXLOG_ERROR("spectator mismatch frame={} kind={} local={:08X} source={:08X} secrets={}",
+                     replay->Frame(), int(replay->FailureKind()), replay->ActualChecksum(),
+                     replay->ExpectedChecksum(), ssf2t::ActiveOnlineSecrets().Bits());
+        // Explicit developer tracing only. One bounded file per session is
+        // replaced on failure; Off and Essential never emit a state dump.
+        const char* trace = std::getenv("SSF2T_EOS_GGPO_TRACE");
+        const char* directory = std::getenv("SSF2T_EOS_MENU_CONTROL");
+        const auto& state = replay->FailureState();
+        if (replay->FailureKind() == np::SpectatorPlayback::Failure::kChecksum &&
+            ssf2t::DetailedLoggingEnabled() && trace && *trace == '1' && directory && *directory &&
+            !state.empty() && state.size() <= 1024 * 1024) {
+          std::ofstream out(std::filesystem::path(directory) / "spectator-desync.bin", std::ios::binary);
+          out.write(reinterpret_cast<const char*>(state.data()), std::streamsize(state.size()));
+        }
+      }
       Close(ctx, base, ended ? "result" : "checksum or sequence mismatch");
       return true;
     }
