@@ -1,0 +1,55 @@
+{
+  "platform": "Moto Edge 50 Pro ARM64",
+  "record_pid": 18620,
+  "replay_pid": 21416,
+  "slot": 1,
+  "metadata": {
+    "bytes": 15499,
+    "sha256": "511a59d7a7dbd28cbdad96f927e62664cf92ffb87a093cbf60f02a228526e0f7",
+    "format": 3,
+    "architecture": 2,
+    "mode": 0,
+    "style": 1,
+    "difficulty": 1,
+    "characters": [
+      0,
+      6
+    ],
+    "colours": [
+      3,
+      7
+    ],
+    "stage": 6,
+    "campaign": 0,
+    "score": 0,
+    "frames": 7195,
+    "input_bytes": 10759,
+    "barriers": 2,
+    "checks": 121
+  },
+  "native_continue": true,
+  "continue_detection": {
+    "continued": true,
+    "seconds": 84.42200000002049,
+    "reference_delta": 1.3845658572479767
+  },
+  "recorded_exit": "2026-12-29 06:24:39.998",
+  "replay_started": "2026-12-29 06:26:45.650",
+  "loaded": "2026-12-29 06:28:39.116",
+  "replay_exit": "2026-12-29 06:31:16.234",
+  "result": "PASS: fresh-process native reconstruction with all 121 mandatory checkpoints matching",
+  "archive_unchanged": true,
+  "quick_save_preserved_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+  "input": "Production touch UI; native Start at Continue; slot 1 Save and Load",
+  "evidence": [
+    "touch-tests/state-continue-slot1-save.png",
+    "touch-tests/state-continue-replay-result.png",
+    "touch-tests/state-continue-post-restore-menu.png",
+    "state-probe/moto-continue-restarted/save-state-events.log"
+  ],
+  "limitations": [
+    "HD Remix Arcade Continue with Ryu and Zangief, difficulty 2, score 0",
+    "Does not establish complete campaign, score progression, portability or POCO F6 resolution",
+    "Read-only instrumentation replaced the app process only after native shutdown completed"
+  ]
+}

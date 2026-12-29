@@ -42,6 +42,13 @@ ARM64 or version portability is not advertised.
 
 ## Current evidence and remaining gates
 
+The Moto ARM64 production UI also saved slot 1 after a native Continue, exited
+normally, and loaded it in a new process: 7,195 frames and all 121 mandatory
+checkpoints matched. The 15,499-byte archive remained identical after loading,
+and the existing Quick Save was preserved. Both native SDL shutdowns completed.
+See `validation/v070-moto-continue-restart.json`. This covers one Ryu/Zangief
+HD Remix campaign at difficulty 2 and score 0, not full-campaign or score coverage.
+
 After a native Continue, the revision-3 14,373-byte archive restored 6,519 frames
 and all 110 state checkpoints in new Windows and Linux processes. Windows
 saved the restored campaign again and a separate process verified 8,279 frames
