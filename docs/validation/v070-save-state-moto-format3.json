@@ -1,0 +1,47 @@
+{
+  "platform": "Moto Edge 50 Pro ARM64",
+  "date": "2026-12-29",
+  "source_pid": 17493,
+  "replay_pid": 18554,
+  "metadata": {
+    "bytes": 11684,
+    "sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "version": 3,
+    "architecture": 2,
+    "mode": 0,
+    "style": 1,
+    "difficulty": 1,
+    "characters": [
+      0,
+      15
+    ],
+    "colours": [
+      3,
+      3
+    ],
+    "stage": 15,
+    "campaign": 0,
+    "frames": 5771,
+    "checks": 98
+  },
+  "apk_sha256": "1fb86fc34917b72044bc9709f039090a3e9d5c41cc04491da45627025d0d311d",
+  "input": "Production touch UI",
+  "source_native_exit": "2026-12-29 03:38:19.931",
+  "load_started": "2026-12-29 03:41:27.719",
+  "load_completed": "2026-12-29 03:43:01.833",
+  "replay_native_exit": "2026-12-29 03:44:21.540",
+  "process_restart": "Signed read-only instrumentation started after native exit, replacing the old app process before the second Marquee/game launch.",
+  "result": "PASS: format-3 archive restored all 5771 frames with 98 mandatory state checkpoints after source native exit and app process replacement.",
+  "preferences_preserved": true,
+  "files": {
+    "state-probe/moto-native-start-record/slot-0.hdrstate": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "state-probe/moto-native-start-replay/save-state-events.log": "ad0e440d954e43730a5d2c668f0274cb59f3f604398c0a06e23d5b98e9bca3e4",
+    "touch-tests/native-start-record-exit.log": "66a3834d02eabe92398c01d35bf4ab1265b0c117817509010c9768dae0610b65",
+    "touch-tests/native-start-replay-exit.log": "187f15ea1feb445114680fcf04975ada247b6249c6d7b961efa8dc278f8c9ed3"
+  },
+  "limitations": [
+    "One HD Remix Arcade loss state, without Continue accepted during this physical recording. Continue remains verified on Windows/Linux only.",
+    "No general save portability or complete campaign/account preservation claim.",
+    "No POCO F6 reproduction."
+  ]
+}

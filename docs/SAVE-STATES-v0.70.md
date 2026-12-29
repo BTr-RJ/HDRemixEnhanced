@@ -55,7 +55,13 @@ ordered shutdown/relaunch sequence. See `validation/v070-save-state-continue.jso
 
 Input, guest-memory adapter, archive, reconstruction and storage-worker contracts
 passed on Windows and Focal. ARM64 and the signed development APK compile.
-Physical Android revision-3 acceptance, the broader campaign matrix, account
+Moto ARM64 restored a 5,771-frame revision-3 archive with 98 mandatory checkpoints
+after native exit and app process replacement. Both native exits completed; the
+slot hash and touch preferences were preserved. See
+`validation/v070-save-state-moto-format3.json`. Continue was not accepted in this
+physical recording; its Android-specific replay remains unverified.
+
+The broader campaign matrix, account
 preservation across later live play, non-default controller ownership and
 integrated online exclusion still require completion. Earlier physical Moto
 and desktop UI results below apply only where the changed format/input path
