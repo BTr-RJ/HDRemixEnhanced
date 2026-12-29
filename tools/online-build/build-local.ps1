@@ -57,6 +57,18 @@ function Set-LauncherRefresh([string]$Source, [string]$Work, [string]$Kit, $Cata
             'HDRemixEnhanced.exe' = '63e94dc0df4fed51b45f5b31fa2db5c8d4c81438ca71a78a1d8d1e0a2639eafc'
         }
     }
+    elseif ((Get-FileHash -LiteralPath $program).Hash -eq '3322919e2abb7d2cc8a7f20380bc1f4efc8d91747b6ca4984eeb5a45102e4f2c') {
+        # The signed v0.65 bootstrap also needs the current launcher and its
+        # runtime DLL. Only this exact published installation may be refreshed.
+        $baseline = [ordered]@{
+            'build-kit.json' = 'bdb4d53eb47c5733142e45f70d2bfa970a8196d340302f4ec15577c21cc4fa19'
+            'build-local.ps1' = '54635efd296dff16a7f6d3557429239a88ecc8efea5d5a4dda734d41ce38c370'
+            'recomplauncher.json' = '0bd9ea8129a7d04929d19b60845bb11593b3bd52d6f7a74a2439770e845dd0c0'
+            'ssf2t-setup.exe' = '1577e534b50593d0dd2b436c3788d25f6e0695bc74f2f7a71b77a534b70239b9'
+            'HDRemixEnhanced.exe' = '3322919e2abb7d2cc8a7f20380bc1f4efc8d91747b6ca4984eeb5a45102e4f2c'
+            'rexruntime.dll' = '75690b50a470be50481aab7344ca2e2ce10b2881bdff1733101f1631259e5141'
+        }
+    }
     foreach ($item in $baseline.Keys) {
         $file = Get-LocalBuildPath $dir $item
         if (![IO.File]::Exists($file) -or (Get-FileHash -LiteralPath $file).Hash -ne $baseline[$item]) { return }
