@@ -86,6 +86,16 @@ latest additions still await physical execution. Runtime hooks linked on all
 three platforms, but the production load coordinator is not connected yet.
 End-to-end account preservation therefore remains unverified.
 
+A longer Windows diagnostic entered Arcade through the native menus, defeated
+Dee Jay 2-1 with ordinary controller inputs, and saved on reaching Chun-Li.
+After closing and restarting the process, all 6,625 frames, 121 guest checksums,
+121 full-state hashes and seven diagnostic snapshots matched. Both asset
+acceptance points (886 and 6,622) were reproduced. The revision-2 archive was
+36,833 bytes. The service/effects reservation was acquired before menu entry
+and released only after verified completion. This establishes one campaign
+transition, not a complete campaign matrix or a production Save States UI.
+See `desenvolvimento/out-v070/campaign-restart-proof.json` for the evidence.
+
 Still required: verified campaign reconstruction after process restart,
 runtime online exclusion, achievement/result protection, safe cancellation,
 slots/Quick Save/Quick Load interfaces and bindings, touch support, and
