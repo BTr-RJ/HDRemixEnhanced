@@ -319,6 +319,6 @@ REX_HOOK_RAW(__imp__VdSwap) {
   rex::ppc::HostToGuestFunction<rex::kernel::xboxkrnl::VdSwap_entry>(ctx, base);
   CountGuestFrame();
   ssf2t::FrameStats::Swap();
-  ssf2t::PumpNetplayNetwork(base);
+  ssf2t::PumpNetplayNetwork(ctx, base);
   ssf2t::save_states::Pump(base);
 }

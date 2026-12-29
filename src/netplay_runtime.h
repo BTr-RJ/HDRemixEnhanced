@@ -17,7 +17,7 @@ bool ReadPhase1bMenuPad(const uint8_t* base, int32_t user, uint8_t* state);
 // frame, independent of game state: the fight-step hook only runs during an active fight, but the handshake and
 // ready exchange must also progress while still in menus, and a fight's end is only seen here. A no-op when Netplay
 // Test is Off.
-void PumpNetplayNetwork(const uint8_t* base);
+void PumpNetplayNetwork(PPCContext& ctx, uint8_t* base);
 
 // The running guest's Player Match lobby datagrams, carried on its gameplay socket. False without an active match.
 bool SendPlayerMatchLobby(const netplay::LobbyDatagram& datagram);

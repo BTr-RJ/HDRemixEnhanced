@@ -1076,7 +1076,7 @@ class FightRuntime {
     return instance;
   }
 
-  void PumpNetwork(uint64_t now_ms, const uint8_t* base) {
+  void PumpNetwork(PPCContext& ctx, uint64_t now_ms, uint8_t* base) {
     EnsureStarted(now_ms);
     if (session_) {
       EndFightOutsideFightLoop(base, now_ms);
@@ -1086,6 +1086,17 @@ class FightRuntime {
       LogPreFight(base);
     }
     LogTransitions();
+    // Hello can be refused while still in the lobby, before Takeover runs.
+    // Retire that assignment and show the same explicit refusal as at the
+    // fight barrier instead of leaving a lobby that can never start.
+    if (session_ && online_driven_ && session_->state() == np::SessionState::kRejected) {
+      const auto reason = session_->reject_reason();
+      AbortOnlineFight(ctx, base, now_ms,
+                       reason == np::RejectReason::kBuildMismatch ? "build_mismatch" : "handshake_rejected",
+                       reason == np::RejectReason::kBuildMismatch ? "Incompatible online builds. Update both games."
+                       : reason == np::RejectReason::kGuestMismatch ? "The game title updates do not match."
+                                                                  : "The lobby is no longer available.");
+    }
     ReportLink();
   }
 
@@ -2552,12 +2563,12 @@ bool PollSpectatorEntry(PPCContext& ctx, uint8_t* base, bool enter) {
 
 bool ClosingFinishedOnlineFight() { return g_closing_finished_fight; }
 
-void PumpNetplayNetwork(const uint8_t* base) {
+void PumpNetplayNetwork(PPCContext& ctx, uint8_t* base) {
   PumpOnlineService();
   const uint64_t now_ms = NetplayNowMs();
-  FightRuntime<np::Base013Netplay>::Instance().PumpNetwork(now_ms, base);
+  FightRuntime<np::Base013Netplay>::Instance().PumpNetwork(ctx, now_ms, base);
 #if SSF2T_TITLE_UPDATE_IMAGE
-  FightRuntime<np::TitleUpdate023Netplay>::Instance().PumpNetwork(now_ms, base);
+  FightRuntime<np::TitleUpdate023Netplay>::Instance().PumpNetwork(ctx, now_ms, base);
 #endif
 }
 
