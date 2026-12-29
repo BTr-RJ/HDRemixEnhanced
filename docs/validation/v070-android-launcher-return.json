@@ -1,0 +1,79 @@
+{
+  "status": "PASS for three consecutive native-menu exits and return to Marquee on Moto",
+  "apk": {
+    "sha256": "1af0f2e6ef2b5ef8424e13e9ad9e79e0bb333386ee0144d7c85489b4e9842208",
+    "bytes": 50174599,
+    "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+    "baseline_sha256": "bdbc71e2462858f0dc7d3dbe10f420c9bca580f868a9ac3a4fabf411bd419648",
+    "changed_entries": [
+      "classes.dex"
+    ],
+    "published": false
+  },
+  "cases": [
+    {
+      "case": "a",
+      "pid_before_exit": 10414,
+      "pid_observed_after_exit": 10414,
+      "clean_exit": "[2026-12-29 09:37:46.834] [info] [core] [t10660] Execution complete: clean exit, uptime 00:00:52",
+      "main_sdl_gpu_command_threads_absent": true,
+      "remaining_guest_threads": [
+        "XThreadEC2994C0",
+        "XThreadEA2934C0",
+        "XThreadE828D4C0",
+        "XThreadE62874C0",
+        "XThreadE42814C0",
+        "XThreadE227B4C0"
+      ],
+      "launcher_screenshot": "return-fix-main-a.png",
+      "screenshot_sha256": "580996e0039af57dad837a827d42b850d1328a665c67bec578ef8d49ae9d52a3",
+      "threads_sha256": "dd6720a44593251d9400a2a35746c348f22b63fe0053c0a46d0eebab44527561",
+      "filtered_log_sha256": "f44ebdb2d170b76324787ece93995731b976ba4696218aba218781b89877dfbf"
+    },
+    {
+      "case": "b",
+      "pid_before_exit": 11027,
+      "pid_observed_after_exit": 11027,
+      "clean_exit": "[2026-12-29 09:38:50.942] [info] [core] [t11108] Execution complete: clean exit, uptime 00:00:40",
+      "main_sdl_gpu_command_threads_absent": true,
+      "remaining_guest_threads": [
+        "XThreadE452F4C0",
+        "XThreadE25294C0",
+        "XThreadDE51D4C0",
+        "XThreadDC5174C0"
+      ],
+      "launcher_screenshot": "return-fix-main-b.png",
+      "screenshot_sha256": "09c81cd709f08d3ab36540055843a7c5cfc35375903b92ff0daf1e603b7937f8",
+      "threads_sha256": "3fa68131f151bd57cb13fd21dda135f84b22891839248856ba1fa3363179ba1e",
+      "filtered_log_sha256": "b46e6106b5edafb6e3fe847f34010401e53f2370ee16e34e8752958f8bd36b78"
+    },
+    {
+      "case": "c",
+      "pid_before_exit": 11661,
+      "pid_observed_after_exit": 11661,
+      "clean_exit": "[2026-12-29 09:40:34.857] [info] [core] [t11711] Execution complete: clean exit, uptime 00:01:02",
+      "main_sdl_gpu_command_threads_absent": true,
+      "remaining_guest_threads": [],
+      "launcher_screenshot": "return-fix-main-c.png",
+      "screenshot_sha256": "09c81cd709f08d3ab36540055843a7c5cfc35375903b92ff0daf1e603b7937f8",
+      "threads_sha256": "e1a4e716a8294be8c7a855adebf21f85b209433fe4ffff3754937d7103304488",
+      "filtered_log_sha256": "183f0ca6ee22062a9ada1db688e7f26d01200d92dd430f43a39c6b0558075f07"
+    }
+  ],
+  "fix": "Restore Marquee after onDestroy only when native main has finished and SDLThread is null; CLEAR_TOP/SINGLE_TOP reuses an existing launcher.",
+  "preserved_save": {
+    "slot": 0,
+    "bytes": 11684,
+    "sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "pid": 11661,
+    "export": "v070-state-evidence-1798548090426"
+  },
+  "limitations": [
+    "SDL still recreates the process on a subsequent game launch after a completed native exit. No new forced process termination was added.",
+    "No instrumentation restart, reinstall or force-stop occurred between these three cycles.",
+    "POCO F6 was not available; this is not confirmation of its reported failure.",
+    "Native libraries are byte-identical to the bounded-acquire candidate; only classes.dex changed.",
+    "Six secondary XThreads remained in capture A, four in B and none in C. Full thread teardown is not accepted by this UI-return test; investigate their lifetime separately."
+  ],
+  "publication_authorized": false
+}
