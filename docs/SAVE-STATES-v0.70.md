@@ -1,4 +1,4 @@
-# Save States v0.70 ? candidate status
+# Save States v0.70 — candidate status
 
 The candidate exposes Arcade Save States through the desktop and Android UI.
 It has ten slots, Quick Save/Quick Load, keyboard bindings, controller access,
