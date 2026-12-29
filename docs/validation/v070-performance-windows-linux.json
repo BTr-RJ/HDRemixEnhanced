@@ -1,0 +1,526 @@
+{
+  "date": "2026-12-29",
+  "scope": "Windows x64 / Linux x64, source-built candidate GGPO-Next 1.1.0 versus official v0.65, same machines and rendering flags.",
+  "balanced": {
+    "profile": "Balanced 2/8, direct LAN, Ryu mirror, same machines and rendering options",
+    "comparisons": [
+      {
+        "platform": "windows",
+        "baseline": {
+          "fight": {
+            "frames": 6944,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 230,
+            "mismatches": 0,
+            "waits": 0
+          },
+          "window_start": "2026-12-29 03:12:36.813",
+          "window_end": "2026-12-29 03:14:28.286",
+          "counter_window_seconds": 110.984461,
+          "swap_rate": 59.990380094741376,
+          "advance_rate": 62.55830714896205,
+          "counts": {
+            "steps": 6944,
+            "advanced": 6944,
+            "game": 8124,
+            "restores": 0,
+            "replays": 0,
+            "waits": 0,
+            "stalls": 0,
+            "sim_us": 6795632,
+            "poll_us": 418909,
+            "save_us": 3251135
+          },
+          "swap_ms": {
+            "median": 16.656,
+            "p95": 18.546,
+            "p99": 23.579,
+            "maximum": 35.308
+          },
+          "cpu_percent_one_core": {
+            "mean": 96.5399009009009,
+            "samples": 111
+          },
+          "rss_bytes": {
+            "mean": 925983753.2252252,
+            "maximum": 947011584
+          },
+          "rollback_cpu_measurement": null
+        },
+        "candidate": {
+          "fight": {
+            "frames": 6848,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 227,
+            "mismatches": 0,
+            "waits": 0
+          },
+          "window_start": "2026-12-29 03:04:49.929",
+          "window_end": "2026-12-29 03:06:39.822",
+          "counter_window_seconds": 109.401296,
+          "swap_rate": 59.99928922231415,
+          "advance_rate": 62.586095872209775,
+          "counts": {
+            "steps": 6848,
+            "advanced": 6848,
+            "game": 8006,
+            "restores": 0,
+            "replays": 0,
+            "waits": 0,
+            "stalls": 0,
+            "sim_us": 6155111,
+            "poll_us": 383322,
+            "save_us": 2969651
+          },
+          "swap_ms": {
+            "median": 16.667,
+            "p95": 17.994,
+            "p99": 23.219,
+            "maximum": 35.85
+          },
+          "cpu_percent_one_core": {
+            "mean": 86.82872727272728,
+            "samples": 110
+          },
+          "rss_bytes": {
+            "mean": 729785883.9272727,
+            "maximum": 756756480
+          },
+          "rollback_cpu_measurement": null
+        }
+      },
+      {
+        "platform": "linux",
+        "baseline": {
+          "fight": {
+            "frames": 6944,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 230,
+            "mismatches": 0,
+            "waits": 0
+          },
+          "window_start": "2026-12-29 03:12:36.670",
+          "window_end": "2026-12-29 03:14:28.142",
+          "counter_window_seconds": 110.996579,
+          "swap_rate": 59.99283995950903,
+          "advance_rate": 62.551477374811704,
+          "counts": {
+            "steps": 6944,
+            "advanced": 6944,
+            "game": 8124,
+            "restores": 0,
+            "replays": 0,
+            "waits": 0,
+            "stalls": 0,
+            "sim_us": 7317459,
+            "poll_us": 248141,
+            "save_us": 4778853
+          },
+          "swap_ms": {
+            "median": 16.659,
+            "p95": 18.869,
+            "p99": 20.604,
+            "maximum": 25.133
+          },
+          "cpu_percent_one_core": {
+            "mean": 149.27463392857143,
+            "samples": 112
+          },
+          "rss_bytes": {
+            "mean": 792333494.8571428,
+            "maximum": 824074240
+          },
+          "rollback_cpu_measurement": null
+        },
+        "candidate": {
+          "fight": {
+            "frames": 6848,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 227,
+            "mismatches": 0,
+            "waits": 0
+          },
+          "window_start": "2026-12-29 03:04:49.791",
+          "window_end": "2026-12-29 03:06:39.677",
+          "counter_window_seconds": 109.407183,
+          "swap_rate": 59.99606077052546,
+          "advance_rate": 62.582728229096254,
+          "counts": {
+            "steps": 6848,
+            "advanced": 6848,
+            "game": 8006,
+            "restores": 0,
+            "replays": 0,
+            "waits": 0,
+            "stalls": 0,
+            "sim_us": 6570135,
+            "poll_us": 216601,
+            "save_us": 4211756
+          },
+          "swap_ms": {
+            "median": 16.646,
+            "p95": 19.047,
+            "p99": 20.29,
+            "maximum": 24.041
+          },
+          "cpu_percent_one_core": {
+            "mean": 143.13663636363637,
+            "samples": 110
+          },
+          "rss_bytes": {
+            "mean": 788923857.4545455,
+            "maximum": 817713152
+          },
+          "rollback_cpu_measurement": null
+        }
+      }
+    ],
+    "input_procedure": "Both runs wait until guest frame 4161 before the same ordinary forward/heavy-punch controller pattern. Timing and final journal lengths are not bit-identical.",
+    "conclusions": [
+      "Both runs completed with zero checksum mismatches on both peers.",
+      "Guest swap rate remained approximately 60 Hz.",
+      "No rollbacks occurred on this LAN; rollback cost and adverse-network stability require another capture.",
+      "One paired observation is insufficient to establish a performance improvement."
+    ],
+    "limitations": [
+      "Single match; no performance improvement claim or statistical significance.",
+      "Counters cover GGPO character selection and fight, not only steady combat.",
+      "Swap counters measure guest VdSwap; they do not certify physical display presentation.",
+      "CPU includes all game threads, expressed as percent of one core; bridge processes are excluded.",
+      "Network traffic bytes and adverse-network rollback CPU are not measured by this capture.",
+      "Both peers used the same LAN; this does not certify different-network performance."
+    ]
+  },
+  "high_relay": {
+    "baseline": {
+      "case": "online-perf065-high-relay-a",
+      "platforms": {
+        "windows": {
+          "fight": {
+            "frames": 3833,
+            "restores": 2,
+            "replay": 5,
+            "checksums": 126,
+            "mismatches": 0,
+            "waits": 3
+          },
+          "window_start": "2026-12-29 03:25:18.362",
+          "window_end": "2026-12-29 03:26:19.251",
+          "counter_window_seconds": 60.401421,
+          "swap_rate": 59.982032541916524,
+          "advance_rate": 63.44221603660616,
+          "counts": {
+            "steps": 3857,
+            "advanced": 3833,
+            "game": 4335,
+            "restores": 2,
+            "replays": 5,
+            "waits": 3,
+            "stalls": 21,
+            "sim_us": 3819929,
+            "poll_us": 213598,
+            "save_us": 1663210
+          },
+          "swap_ms": {
+            "median": 16.668,
+            "p95": 18.138,
+            "p99": 22.966,
+            "maximum": 32.106
+          },
+          "cpu_percent_one_core": {
+            "mean": 97.72375409836066,
+            "samples": 61
+          },
+          "rss_bytes": {
+            "mean": 924973626.7540984,
+            "maximum": 947294208
+          },
+          "rollback_cpu_measurement": "poll_us includes network polling and cannot isolate rollback CPU",
+          "rollback_poll_window": {
+            "samples": 2,
+            "total_us": 2617,
+            "median_us": 1308.5,
+            "p95_us": 1273,
+            "maximum_us": 1344,
+            "replayed_frames_in_restore_rows": 5,
+            "meaning": "Elapsed ggpo_idle processing in swaps containing state restores, including network polling; not isolated simulation time."
+          }
+        },
+        "linux": {
+          "fight": {
+            "frames": 3833,
+            "restores": 196,
+            "replay": 723,
+            "checksums": 126,
+            "mismatches": 0,
+            "waits": 3
+          },
+          "window_start": "2026-12-29 03:25:18.240",
+          "window_end": "2026-12-29 03:26:19.113",
+          "counter_window_seconds": 60.39175,
+          "swap_rate": 59.99163793067761,
+          "advance_rate": 63.452375531426064,
+          "counts": {
+            "steps": 3856,
+            "advanced": 3833,
+            "game": 4335,
+            "restores": 196,
+            "replays": 723,
+            "waits": 3,
+            "stalls": 20,
+            "sim_us": 4750005,
+            "poll_us": 610671,
+            "save_us": 2997412
+          },
+          "swap_ms": {
+            "median": 16.681,
+            "p95": 19.254,
+            "p99": 21.168,
+            "maximum": 26.958
+          },
+          "cpu_percent_one_core": {
+            "mean": 151.89098333333334,
+            "samples": 60
+          },
+          "rss_bytes": {
+            "mean": 782165128.5333333,
+            "maximum": 807632896
+          },
+          "rollback_cpu_measurement": "poll_us includes network polling and cannot isolate rollback CPU",
+          "rollback_poll_window": {
+            "samples": 196,
+            "total_us": 488069,
+            "median_us": 2371.5,
+            "p95_us": 4318,
+            "maximum_us": 5830,
+            "replayed_frames_in_restore_rows": 721,
+            "meaning": "Elapsed ggpo_idle processing in swaps containing state restores, including network polling; not isolated simulation time."
+          }
+        }
+      },
+      "limitations": [
+        "Single match; no performance improvement claim or statistical significance.",
+        "Counters cover GGPO character selection and fight, not only steady combat.",
+        "Swap counters measure guest VdSwap; they do not certify physical display presentation.",
+        "CPU includes all game threads, expressed as percent of one core; bridge processes are excluded.",
+        "Network traffic bytes and adverse-network rollback CPU are not measured by this capture.",
+        "Both peers used the same LAN; this does not certify different-network performance."
+      ],
+      "version": "0.65.0",
+      "profile": "High Latency, delay 3, rollback window 12; negotiated in production logs.",
+      "impairment": "Private loopback shim in Linux game and bridge: 80 ms delay, deterministic +/-20 ms jitter, every 100th datagram dropped in each direction.",
+      "instrument_counters": [
+        {
+          "pid": 8912,
+          "delay_ms": 80,
+          "jitter_ms": 20,
+          "drop_every": 100,
+          "out_packets": 0,
+          "in_packets": 3943,
+          "out_bytes": 0,
+          "in_bytes": 137095,
+          "sent": 3904,
+          "lost": 39,
+          "cancelled": 0,
+          "errors": 0,
+          "overflow": 0,
+          "oversize_bypass": 0,
+          "peak_queue": 14
+        }
+      ],
+      "native_exit_both": false,
+      "network_scope": "GGPO datagram payload bytes on Linux loopback only, before EOS encapsulation/encryption; not total network-interface traffic.",
+      "network_payload_bytes": null,
+      "network_limit": "Only bridge destructor counters survived; game v0.65 did not finish native exit and its existing window-close handler hard-exited. No complete baseline byte total.",
+      "exit_observation": "Windows clean exit. Linux stopped advancing after native Yes at 03:28, unresponsive to pad and Return; WM_DELETE_WINDOW at 03:34:47 used existing v0.65 hard-exit path. Not a successful teardown test.",
+      "input_limit": "Same attack pattern; baseline first driver observation frame 1543 exceeded requested start 1386. Different match durations; no bit-identical input claim.",
+      "route_evidence": {
+        "windows": {
+          "relay_control=force": true,
+          "route=relay": true,
+          "menu_route=verified": true
+        },
+        "linux": {
+          "relay_control=force": true,
+          "route=relay": true,
+          "menu_route=verified": true
+        }
+      }
+    },
+    "candidate": {
+      "case": "online-perf070-high-relay-a",
+      "platforms": {
+        "windows": {
+          "fight": {
+            "frames": 3521,
+            "restores": 1,
+            "replay": 2,
+            "checksums": 116,
+            "mismatches": 0,
+            "waits": 0
+          },
+          "window_start": "2026-12-29 03:20:34.863",
+          "window_end": "2026-12-29 03:21:30.469",
+          "counter_window_seconds": 55.118441,
+          "swap_rate": 59.99806852301937,
+          "advance_rate": 63.862473904151244,
+          "counts": {
+            "steps": 3542,
+            "advanced": 3521,
+            "game": 3944,
+            "restores": 1,
+            "replays": 2,
+            "waits": 0,
+            "stalls": 21,
+            "sim_us": 3523023,
+            "poll_us": 193468,
+            "save_us": 1515686
+          },
+          "swap_ms": {
+            "median": 16.656,
+            "p95": 18.297,
+            "p99": 22.989,
+            "maximum": 27.347
+          },
+          "cpu_percent_one_core": {
+            "mean": 95.93046428571428,
+            "samples": 56
+          },
+          "rss_bytes": {
+            "mean": 923217993.1428572,
+            "maximum": 949387264
+          },
+          "rollback_cpu_measurement": "poll_us includes network polling and cannot isolate rollback CPU",
+          "rollback_poll_window": {
+            "samples": 1,
+            "total_us": 1246,
+            "median_us": 1246,
+            "p95_us": 1246,
+            "maximum_us": 1246,
+            "replayed_frames_in_restore_rows": 2,
+            "meaning": "Elapsed ggpo_idle processing in swaps containing state restores, including network polling; not isolated simulation time."
+          }
+        },
+        "linux": {
+          "fight": {
+            "frames": 3521,
+            "restores": 179,
+            "replay": 624,
+            "checksums": 116,
+            "mismatches": 0,
+            "waits": 6
+          },
+          "window_start": "2026-12-29 03:20:34.628",
+          "window_end": "2026-12-29 03:21:30.335",
+          "counter_window_seconds": 55.225531,
+          "swap_rate": 59.99036930944132,
+          "advance_rate": 63.73863566834695,
+          "counts": {
+            "steps": 3548,
+            "advanced": 3521,
+            "game": 3944,
+            "restores": 179,
+            "replays": 624,
+            "waits": 6,
+            "stalls": 21,
+            "sim_us": 4240002,
+            "poll_us": 518702,
+            "save_us": 2579991
+          },
+          "swap_ms": {
+            "median": 16.655,
+            "p95": 19.375,
+            "p99": 21.227,
+            "maximum": 26.105
+          },
+          "cpu_percent_one_core": {
+            "mean": 154.65258928571427,
+            "samples": 56
+          },
+          "rss_bytes": {
+            "mean": 781604864,
+            "maximum": 809504768
+          },
+          "rollback_cpu_measurement": "poll_us includes network polling and cannot isolate rollback CPU",
+          "rollback_poll_window": {
+            "samples": 178,
+            "total_us": 412639,
+            "median_us": 2258.0,
+            "p95_us": 4229,
+            "maximum_us": 6315,
+            "replayed_frames_in_restore_rows": 624,
+            "meaning": "Elapsed ggpo_idle processing in swaps containing state restores, including network polling; not isolated simulation time."
+          }
+        }
+      },
+      "limitations": [
+        "Single match; no performance improvement claim or statistical significance.",
+        "Counters cover GGPO character selection and fight, not only steady combat.",
+        "Swap counters measure guest VdSwap; they do not certify physical display presentation.",
+        "CPU includes all game threads, expressed as percent of one core; bridge processes are excluded.",
+        "Network traffic bytes and adverse-network rollback CPU are not measured by this capture.",
+        "Both peers used the same LAN; this does not certify different-network performance."
+      ],
+      "route": "EOS SDK relay_control=force, route=relay and menu_route=verified on both peers. Enhanced handoff log direct describes its virtual local endpoint, not the EOS network route.",
+      "impairment": "Private loopback shim in Linux game and bridge: 80 ms delay, deterministic +/-20 ms jitter, every 100th datagram dropped in each direction.",
+      "profile": "High Latency, delay 3, rollback window 12; negotiated in production logs.",
+      "instrument_counters": [
+        {
+          "pid": 8568,
+          "delay_ms": 80,
+          "jitter_ms": 20,
+          "drop_every": 100,
+          "out_packets": 0,
+          "in_packets": 3623,
+          "out_bytes": 0,
+          "in_bytes": 125304,
+          "sent": 3587,
+          "lost": 36,
+          "cancelled": 0,
+          "errors": 0,
+          "overflow": 0,
+          "oversize_bypass": 0,
+          "peak_queue": 18
+        },
+        {
+          "pid": 8562,
+          "delay_ms": 80,
+          "jitter_ms": 20,
+          "drop_every": 100,
+          "out_packets": 3618,
+          "in_packets": 0,
+          "out_bytes": 121272,
+          "in_bytes": 0,
+          "sent": 3579,
+          "lost": 36,
+          "cancelled": 3,
+          "errors": 0,
+          "overflow": 0,
+          "oversize_bypass": 0,
+          "peak_queue": 16
+        }
+      ],
+      "native_exit_both": true,
+      "network_scope": "GGPO datagram payload bytes on Linux loopback only, before EOS encapsulation/encryption; not total network-interface traffic.",
+      "network_payload_bytes": 246576,
+      "programmed_drops": 72,
+      "maximum_observed_rollback_depth": {
+        "windows": 2,
+        "linux": 6
+      }
+    },
+    "interpretation": "Single paired controlled-condition observation, different input timings and match lengths. No statistical performance-gain claim. Linux v0.65 native shutdown failed; v0.70 native shutdown passed. Full traffic comparison unavailable because v0.65 game counters were not flushed.",
+    "public_release_unchanged": true
+  },
+  "files": {
+    "performance-balanced-ab.json": "b81cde129c73ef4b18edaa7d02a1590b90ed5028424439cefec86a9e96b0aa79",
+    "performance-high-relay-ab.json": "d63939b09c2f0aead39489270a7d27e574e14ab5c692aa823f646eeb7f18bad6",
+    "impair-contracts.json": "bca76b558b0b14e243d76beb39bf553bc1a7587dae24c13cffa21905b99d6747",
+    "qa-loopback-impair.c": "5c7355ed8c11889df0f8fc559b46189487dbeeaeadb571d8ecebd8ab752e2f69",
+    "sample-process.py": "0a8bc78e1ad2032d6a912dcf8c9b89a205b24e9215da4b267a7fc5f1059bc089"
+  }
+}
