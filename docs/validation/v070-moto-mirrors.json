@@ -1,0 +1,79 @@
+{
+  "status": "PASS for the individually reviewed mirror presentation cases; not complete release acceptance",
+  "device": "Moto Edge 50 Pro ARM64",
+  "apk_sha256": "21c63663d47179db81a121a58193a3135223a470ca1a3705ea6e16a5806e10d4",
+  "pid": 23544,
+  "cases": [
+    {
+      "style": "HD Remix",
+      "character": "Evil Ryu",
+      "mode": "Native Local Match versus CPU",
+      "reviewed": {
+        "touch-tests/mirror-hdr-evil-selection.png": "44e090061c2ccffa29ba5bb0c2f7cf687b09d8d25d58cfb4828b31b1b6ac8b52",
+        "touch-tests/mirror-hdr-evil-sequence/01.png": "43d3b3d4c654da10d1eb873855193f72c9a67fe6fe0d39b03e9e3a86bb2340d3",
+        "touch-tests/mirror-hdr-evil-sequence/03.png": "3a483a11c6a5e3465ec140a2d54b01da792ada21da895c6aa2f15f1700a88f4c",
+        "touch-tests/mirror-hdr-evil-sequence/12.png": "cd8fc99d5265662465539227eea83d3964f9a30cb8278faf74bb9c5f67bfcaee",
+        "touch-tests/mirror-hdr-evil-sequence/13.png": "4d3830bad8fb65e5b5bd893ee188d2fe5b80aa9aa9ffc7a668bad4277b52e15b",
+        "touch-tests/mirror-hdr-evil-sequence/14.png": "3e1dabcec7679d357c8427ae819290189e449752d7af09febdc2d2b64fba018f"
+      },
+      "selection": "Native cursor remains on the added fighter tile; portraits visible before automatic duplicate-colour resolution",
+      "fight": "Distinct effective P1/P2 mirror colours agree with their HUD portraits",
+      "vs": "Not captured in the first short sequence"
+    },
+    {
+      "style": "HD Remix",
+      "character": "Violent Ken",
+      "mode": "Native Local Match versus CPU",
+      "reviewed": {
+        "touch-tests/mirror-hdr-violent-selection.png": "3cb6d42683e0d0e7f070b09f4c802d2f56b2308234b235a6fa38bcecd3ef87e4",
+        "touch-tests/mirror-hdr-violent-sequence/02.png": "0daf7e9548068786ed26153d4994d0a94170dc4cdaf733f9146e9abe5a4bc59b",
+        "touch-tests/mirror-hdr-violent-sequence/06.png": "405f83adec0ce1824f3ce02877eb0da0251cc911e8682f435a78744d2715234f",
+        "touch-tests/mirror-hdr-violent-sequence/14.png": "27ecb16ff4135dcb781511d83d9c5c8db98db011973ad345e09d7719a92b64f5",
+        "touch-tests/mirror-hdr-violent-sequence/18.png": "e12a8369def50ba4b6185d98cac5442a9e70c36820faf370783a90274ab6a60e"
+      },
+      "selection": "Native cursor remains on the added fighter tile; portraits visible before automatic duplicate-colour resolution",
+      "fight": "Distinct effective P1/P2 mirror colours agree with their HUD portraits",
+      "vs": "Distinct mirror portraits individually reviewed"
+    },
+    {
+      "style": "Classic",
+      "character": "Evil Ryu",
+      "mode": "Native Local Match versus CPU",
+      "reviewed": {
+        "touch-tests/mirror-classic-evil-selection-clean.png": "ca15bc2d7703b44101bba8f6cd79af586b375a10c60634227795166b52e0ff64",
+        "touch-tests/mirror-classic-evil-sequence/01.png": "62a2867759ae0a2e669ebd055fc6731e27e2f7d6132ee3c3a47d77c3b5f6e7ff",
+        "touch-tests/mirror-classic-evil-sequence/03.png": "b2cd5456e7b4266f25b2f2175c8abd6d48f667291911d18b13fc453325c6e519",
+        "touch-tests/mirror-classic-evil-sequence/12.png": "f7cb9f72c5d7ca41af83e8f7272845785af4d2aa8153f6aafde2e4007fc25f8c"
+      },
+      "selection": "Native cursor remains on the added fighter tile; portraits visible before automatic duplicate-colour resolution",
+      "fight": "Distinct effective P1/P2 mirror colours agree with their HUD portraits",
+      "vs": "Distinct mirror portraits individually reviewed"
+    },
+    {
+      "style": "Classic",
+      "character": "Violent Ken",
+      "mode": "Native Local Match versus CPU",
+      "reviewed": {
+        "touch-tests/mirror-classic-violent-selection.png": "329a5cbce04e60d59886b66a0e21f50da87befa6eac6331121d7ac8bf0147059",
+        "touch-tests/mirror-classic-violent-sequence/01.png": "d6d66e19ed3e5b799f37c843914b39447f345ca1d1dc016b0a5b78cc881aebbb",
+        "touch-tests/mirror-classic-violent-sequence/03.png": "a11b671d721c753b09f9765f3005cbde0d0a729ae8a49fb2d924d030dbe9445a",
+        "touch-tests/mirror-classic-violent-sequence/14.png": "93a3246c74307305966bd03f14b82db68f14ec6718453dda3d6cb974bd5971e8"
+      },
+      "selection": "Native cursor remains on the added fighter tile; portraits visible before automatic duplicate-colour resolution",
+      "fight": "Distinct effective P1/P2 mirror colours agree with their HUD portraits",
+      "vs": "Distinct mirror portraits individually reviewed"
+    }
+  ],
+  "native_exit": {
+    "clean": "07:21:05.861",
+    "SDL_main": "07:21:06.091",
+    "SDL_thread": "07:21:06.720",
+    "log_sha256": "f6ad4d07cce4f963bf44a21933093e52a876ad688cade8aa2ae50a5e246a541e"
+  },
+  "limitations": [
+    "Local Versus uses the native statistics Results screen, not Arcade post-fight portraits. Do not count it as an Arcade post-fight mirror proof.",
+    "The initial HD Evil Ryu VS transition was too short for the first capture cadence; that view remains unobserved.",
+    "Notification-obscured captures are excluded from acceptance and publication.",
+    "The earlier six Moto Arcade sequences remain the separate evidence for Arcade KO and post-fight colours."
+  ]
+}
