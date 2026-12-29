@@ -1,0 +1,27 @@
+{
+  "scope": "Save States slot display names only",
+  "cause": "A duplicate table used a different ordering for guest IDs 8..11. Production guest ID 11 and native portrait/log identify Vega, while the slot table said M. Bison.",
+  "change": "Use existing online::CharacterName and IsCharacterId. IDs, archive format, reconstruction, gameplay and checksums unchanged.",
+  "mapping": {
+    "8": "M. Bison",
+    "9": "Sagat",
+    "10": "Balrog",
+    "11": "Vega"
+  },
+  "validation": [
+    "Windows x64 and Android ARM64 incremental source compilation and linking passed.",
+    "Linux Focal compilation/linking passed; online service contracts 419 checks, zero failures.",
+    "Visual slot acceptance still pending."
+  ],
+  "files": {
+    "core070/ssf2t_hd_remix.exe": "b0925fe107d9dfdf5aaa1cbc1ac8107a2455d0f929d6d023c8c419f4f5ad48c8",
+    "android-release-native/libssf2t_hd_remix.so": "205b4c640931f5e2f62557f7989b94828707a25dd7608703c5978172f180b82d",
+    "save-name-windows-build.log": "63eb20cfa61fde1b883d559ace581b7e27e9ec97fc6828758373a357b0e8ab74",
+    "save-name-android-build.log": "db149f7081c39f8d5c79ff2045d906bd13314af9d6f1cfe71ac0dd18f8fe097c",
+    "save-name-linux-build-retry.log": "a4528added1d29a91e3a418f2776d8c21f719037963ba54582485414e3644ac1"
+  },
+  "linux": {
+    "bytes": 143530256,
+    "sha256": "a7686fdc9ae8060f5815a613b03b25bf00b9b16c02784aaad958e044a45a6a64"
+  }
+}
