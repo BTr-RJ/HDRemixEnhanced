@@ -932,7 +932,7 @@ HD Remix Enhanced	HD Remix Enhanced
 BTr-RJ	BTr-RJ
 Saulob	Saulob
 Rollback netcode	Rollback-Netcode
-GGPO-Next by irregularthanis	GGPO-Next von irregularthanis
+GGPO-Next 1.1.0 by irregularthanis	GGPO-Next 1.1.0 von irregularthanis
 Original GGPO	Originales GGPO
 Tony Cannon, GroundStorm Studios	Tony Cannon, GroundStorm Studios
 Recompiler and runtime	Recompiler und Laufzeit

@@ -1969,7 +1969,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
                     "Thank you for the original native recompilation that laid the foundation for this project.",
                     "https://github.com/saulob/ssf2t-hd-remix-recompiled/");
       ImGui::Spacing();
-      SpecialThanks(ui, "irregularthanis", "GGPO-NEXT 1.0",
+      SpecialThanks(ui, "irregularthanis", "GGPO-NEXT 1.1.0",
                     "Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play.",
                     "https://github.com/irregularthanis/ggpo-next/");
     });
@@ -2126,7 +2126,7 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   // The credits every release carries (CREDITS.md has the same list, with the licenses).
   static void PageCredits(trg::Ui& ui) {
     MarqueeLabel(ui, "Credits");
-    ui.Info("Rollback netcode", "GGPO-Next by irregularthanis");
+    ui.Info("Rollback netcode", "GGPO-Next 1.1.0 by irregularthanis");
     ui.EndRows();
     ui.Link("github.com/irregularthanis/ggpo-next", "https://github.com/irregularthanis/ggpo-next");
     ui.Info("Original GGPO", "Tony Cannon, GroundStorm Studios");
