@@ -506,6 +506,7 @@ if(SSF2T_TOURNAMENT_TEST_EOS_INCLUDE)
     target_include_directories(ssf2t_tournament_eos_sim PRIVATE src tools)
     target_include_directories(ssf2t_tournament_eos_sim SYSTEM PRIVATE "${SSF2T_TOURNAMENT_TEST_EOS_INCLUDE}")
     add_test(NAME ssf2t_tournament_eos_sim COMMAND ssf2t_tournament_eos_sim "${CMAKE_CURRENT_BINARY_DIR}/tournament-eos-sim")
+    add_test(NAME ssf2t_native_late_rotation COMMAND ssf2t_tournament_eos_sim --native-rotation)
 endif()
 
 if(SSF2T_GGPO_SYNCTEST)

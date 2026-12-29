@@ -615,9 +615,86 @@ void SimulateCasualBridge(const std::filesystem::path& directory) {
   for (auto& bridge : bridges) CHECK(bridge.Id().empty());
 }
 
+void SimulateNativeLateRotation(const std::filesystem::path& directory) {
+  using ssf2t::online::EosCasualLobby;
+  using ssf2t::online::EosMenuMailbox;
+  EOS_LobbyHandle lobby;
+  EOS_P2PHandle p2p;
+  std::array<EOS_ProductUserIdDetails, 3> ids;
+  std::array<EosCasualLobby, 3> bridges;
+  std::vector<EosMenuMailbox> boxes;
+  std::array<unsigned, 3> orders{1, 1, 1};
+  std::array<std::optional<EosCasualLobby::NativePair>, 3> changed;
+  lobby.id = "native-late-rotation"; lobby.bucket = "native-test";
+  lobby.owner = &ids[0]; lobby.capacity = 6;
+  lobby.permission = EOS_LPL_PUBLICADVERTISED;
+  for (size_t i = 0; i < 3; ++i) {
+    ids[i].text = std::string(12, char('a' + i)) + std::string(20, '0');
+    bridges[i].Configure(&lobby, &p2p, &ids[i], "mock", false);
+    std::filesystem::create_directories(directory / std::to_string(i));
+    boxes.emplace_back(directory / std::to_string(i));
+  }
+  lobby.members[&ids[0]] = {}; lobby.members[&ids[1]] = {};
+  for (size_t i = 0; i < 2; ++i)
+    CHECK(bridges[i].AttachPlayerMatch(lobby.id, lobby.bucket, {6, 0}, i == 0));
+  auto now = EosCasualLobby::Clock::now();
+  auto tick = [&](int count) {
+    for (int step = 0; step < count; ++step) {
+      now += std::chrono::milliseconds(250);
+      for (size_t i = 0; i < 3; ++i) {
+        bridges[i].Pump(boxes[i], now);
+        auto pair = bridges[i].TakeNativePair(boxes[i], now, i < 2 ? &ids[1-i] : nullptr);
+        if (pair) changed[i] = pair;
+      }
+      lobby.Tick();
+    }
+  };
+  tick(8);
+  // The existing initial duel handshake has already agreed these roles.
+  for (size_t i = 0; i < 2; ++i) {
+    bridges[i].RememberNativeDuel(nullptr, &ids[1]);
+    bridges[i].RememberNativeDuel(&ids[0], &ids[0]);
+    bridges[i].RememberNativeDuel(&ids[0], &ids[1]);
+  }
+  lobby.members[&ids[2]] = {};
+  CHECK(bridges[2].AttachPlayerMatch(lobby.id, lobby.bucket, {6, 0}, false));
+  tick(8);
+  // A duplicate/new handshake must not replace the established pair.
+  bridges[0].RememberNativeDuel(&ids[0], &ids[2]);
+  bridges[2].RememberNativeDuel(&ids[0], &ids[1]);
+  auto order = [&](size_t observer, size_t first, size_t second) {
+    std::string wire = lobby.id + ':';
+    for (size_t player : {first, second}) {
+      const auto id = ssf2t::online::PlayerMatchXuid("EOS-" + ids[player].text.substr(0, 12));
+      for (int n = 7; n >= 0; --n) wire.push_back(char(id >> (8*n)));
+    }
+    CHECK(boxes[observer].Send("vdp-pair", wire, orders[observer]));
+  };
+  order(0, 0, 2); order(2, 0, 2);
+  tick(12);  // Outgoing fighter 1 is still on Results.
+  CHECK(!changed[0] && !changed[1] && !changed[2]);
+  order(1, 0, 2);
+  tick(16);
+  for (const auto& pair : changed)
+    CHECK(pair && pair->first == &ids[0] && pair->second == &ids[2]);
+  changed = {};
+  order(0, 0, 1); order(1, 0, 1);
+  tick(12);
+  CHECK(!changed[0] && !changed[1] && !changed[2]);
+  order(2, 0, 1);
+  tick(16);
+  for (const auto& pair : changed)
+    CHECK(pair && pair->first == &ids[0] && pair->second == &ids[1]);
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return 2;
   const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  if (std::string_view(argv[1]) == "--native-rotation") {
+    SimulateNativeLateRotation(std::filesystem::temp_directory_path() / ("hdremix-native-" + std::to_string(stamp)));
+    std::cout << "Native room: late third member and delayed Results rotation passed\n";
+    return 0;
+  }
   SimulateCasual();
   if (std::string_view(argv[1]) == "--casual") {
     SimulateCasualBridge(std::filesystem::temp_directory_path() / ("hdremix-casual-" + std::to_string(stamp)));
