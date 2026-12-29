@@ -48,4 +48,19 @@ std::optional<uint32_t> InterceptPersistentMessage(const EffectsGate& gate, uint
   return 0;
 }
 
+// Profile writes bypass XGI. Preserve the SDK's validation/completion contract,
+// but never dereference or install a replay-supplied profile payload.
+template <typename Complete>
+std::optional<uint32_t> InterceptProfileWrite(const EffectsGate& gate, uint32_t user,
+    uint32_t count, uint32_t settings, uint32_t overlapped, Complete&& complete) {
+  if (!gate.Active()) return {};
+  if (!count || !settings) return 87;  // ERROR_INVALID_PARAMETER; no completion.
+  const uint32_t result = user ? 1317 : 0;  // ERROR_NO_SUCH_USER, as in the SDK.
+  if (overlapped) {
+    complete(overlapped, result);
+    return kIoPending;
+  }
+  return result;
+}
+
 }  // namespace ssf2t::save_states

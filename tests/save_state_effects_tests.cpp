@@ -42,6 +42,27 @@ int main() {
   gate.End(11); CHECK(!gate.Active());
   CHECK(!dispatch(kXgiApplication, kWriteAchievements, MessageKind::kSynchronous, 0));
   CHECK(writes == 5); // Live play resumes; existing account records were never restored.
+  auto profile = [&](uint32_t user, uint32_t count, uint32_t pointer, uint32_t overlap) {
+    return InterceptProfileWrite(gate, user, count, pointer, overlap,
+        [&](uint32_t address, uint32_t status) {
+          ++completions; completed = address; CHECK(status == (user ? 1317u : 0u));
+        });
+  };
+  CHECK(!profile(0, 1, 0x123400, 0));
+  CHECK(gate.Begin(31));
+  for (auto user : {0u, 1u, 0xffffffffu}) {
+    for (auto overlap : {0u, 0x123800u}) {
+      auto before = completions;
+      CHECK(profile(user, 0, 0x123400, overlap) == 87);
+      CHECK(profile(user, 1, 0, overlap) == 87);
+      CHECK(completions == before);
+      CHECK(profile(user, 1, 0x123400, overlap) == (overlap ? kIoPending : user ? 1317u : 0u));
+      CHECK(completions == before + unsigned(overlap != 0));
+      if (overlap) CHECK(completed == overlap);
+    }
+  }
+  gate.End(31);
+  CHECK(!profile(0, 1, 0x123400, 0));
   for (unsigned trial = 0; trial < 100; ++trial) {
     std::barrier start(2); bool first = false, second = false;
     std::thread a([&] { start.arrive_and_wait(); first = gate.Begin(21); });

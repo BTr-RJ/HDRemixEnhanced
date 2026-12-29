@@ -11,6 +11,7 @@
 #include "character/ultra_fighters.h"
 #include "guest_memory.h"
 #include "title_update_image.h"
+#include "save_states/effects.h"
 
 namespace ssf2t::character {
 namespace {
@@ -59,6 +60,11 @@ void TakeBack(uint8_t* base, int side, uint32_t counter) {
 // wins.
 template <typename H>
 void RecordMatch(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
+  // This native accumulates user records and copies them into the profile
+  // cache. Blocking only the SDK write would let a later live match flush
+  // replayed results. Also retain the existing host book for Ultra fighters.
+  // The callers discard its return value; it does not update campaign state.
+  if (save_states::PersistentEffectsSuppressed()) return;
   std::array<std::array<bool, 2>, kResultsHostRows> fought{};
   bool any = false;
   if (UltraFightersEnabled()) {
