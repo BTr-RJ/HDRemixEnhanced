@@ -1,4 +1,5 @@
 #include "imgui_gamepad.h"
+#include "save_states/gamepad_shortcut.h"
 
 #include <algorithm>
 #include <array>
@@ -168,8 +169,17 @@ ImGuiGamepad::~ImGuiGamepad() {
 
 bool ImGuiGamepad::ReadSaveStateShortcut() {
   if (!ProgramInForeground()) return false;
-  Input input; Read(input);
-  return input.down[0] && input.down[1];
+  bool pressed = save_states::ReadOwnedGamepadShortcut();
+#if defined(_WIN32)
+  scan_.Poll(ImGui::GetTime(), [&pressed](int slot) {
+    XINPUT_STATE state{};
+    if (GetPadState(DWORD(slot), &state) != ERROR_SUCCESS) return false;
+    constexpr WORD chord = XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START;
+    pressed = pressed || (state.Gamepad.wButtons & chord) == chord;
+    return true;
+  });
+#endif
+  return pressed;
 }
 
 bool ImGuiGamepad::Update(ImGuiIO& io, bool capture_cancel) {
