@@ -1,0 +1,116 @@
+{
+  "cause": "TU023 clears both human flags while presentation remains fight (0) for about 600 ms before Results; CpuPaletteSide returned -1 and the drawing fell back to native colours.",
+  "change": "Reuse the already displayed P1/P2 colours only for that expired-human fight draw. Online, selection, cold state and non-fight functions remain excluded. RAII restores all guest colour bytes, including exceptions.",
+  "tests": {
+    "before": "Actual CPU palette adapter failed the final knockout retention case.",
+    "after": "22 actual adapter draw/restoration cases passed on Windows x64, Focal glibc 2.31 and Moto ARM64. Every case compares all touched guest pages after rendering.",
+    "cmake": "Focal Ninja target compiled and the resulting binary passed. CTest discovered no tests because the root project did not call enable_testing; tracked separately."
+  },
+  "physical": {
+    "windows": "Ryu/Dee Jay, HD Remix, CPU Classic policy: original globals [3,0] remained unchanged, while Dee Jay stayed red across rounds, the zero-human KO tail and the post-fight portrait. Tail at 98.0469 s; Results at 98.7005 s. Captures reviewed.",
+    "android": "Pre-fix colour flash captured. New signed APK installed -r; post-fix in-game matrix pending.",
+    "linux": "Core rebuilt on Focal; post-fix visual regression pending."
+  },
+  "limits": [
+    "Full issue #4 matrix remains open; no issue closure.",
+    "This is a draw-only KO-tail regression, not a change to random generation or simulation."
+  ],
+  "files": {
+    "palette-outro-adapter-before.log": {
+      "bytes": 62,
+      "sha256": "ac583d466266d5ee4fcaeb25c3b035f1c9dedace103c7f72ee94834fbe693792"
+    },
+    "palette-outro-adapter-after.log": {
+      "bytes": 58,
+      "sha256": "b8c4a9678cceaeb3abab3cbb67aeef31751c6f2fea882cb2ac441d8bf9a41f8f"
+    },
+    "palette-outro-adapter-focal.log": {
+      "bytes": 65,
+      "sha256": "6f3abf306c5f8d3b510b2502a55b47db134d894e13de98ad374cee18d980f9c6"
+    },
+    "palette-outro-adapter-moto.log": {
+      "bytes": 215,
+      "sha256": "891dc81199114bdac31e816fe57635a30c4e19ccd627c98df9d51b40ee5a9e8d"
+    },
+    "palette-outro-cmake-focal.log": {
+      "bytes": 255,
+      "sha256": "82e8383927083b7ad572de9cd4c61110501cd9e2af933880ae973009665c789f"
+    },
+    "palette-slots-20261229/outro-observation.jsonl": {
+      "bytes": 274596,
+      "sha256": "ec75310f4ee6f1b3c3329171063acad6f5f115d27537d1172f3730b242e16663"
+    },
+    "palette-outro-fixed-20261229/tail-observation.json": {
+      "bytes": 3399,
+      "sha256": "efc0583299d5795a2ced2861f7988c6dc74c80773911b9f4d677c1d40d14a1c0"
+    },
+    "palette-outro-fixed-20261229/verified-ko-tail-colours.png": {
+      "bytes": 648996,
+      "sha256": "5af8c28fa2df1db9b998402867afd6cf335db861f1b5ce537fc07cd6f672745a"
+    },
+    "palette-outro-fixed-20261229/hdr-ryu-classic-cpu-tail-phase-0-round-0-0.png": {
+      "bytes": 599221,
+      "sha256": "0908e0a7e4c1de7f46c702a4704bcddf67e09a24897a7d32c9a072302191b276"
+    },
+    "palette-outro-fixed-20261229/hdr-ryu-classic-cpu-tail-phase-5-round-0-2.png": {
+      "bytes": 234481,
+      "sha256": "a7d559db0b54bb30a5f7ac8978629043bcf7098c104a3e4a4274efaae01eb012"
+    },
+    "core070/ssf2t_hd_remix.exe": {
+      "bytes": 110749184,
+      "sha256": "0d95f2086c2bb3372e01e4fc3b3f47980cfd5ca0588f8742accedbf7f6e48ae1"
+    },
+    "android-release-native/libssf2t_hd_remix.so": {
+      "bytes": 63429384,
+      "sha256": "97c45c4761479cac637e516f3544074ac87cc6b83b89c3129a3b7ec470285d09"
+    },
+    "validation/HDRemixEnhanced-v0.70.0-palette-tail-android-arm64.apk": {
+      "bytes": 50170503,
+      "sha256": "d723fd5bf33d235c9b000e059056c1ca7dfe57ebbfbbbaf56864fbb659dc20df"
+    }
+  },
+  "linux": {
+    "bytes": 143532424,
+    "sha256": "d4afc15b6ba3ecb35a33bf0bc291d7079e68d510529f6fc1ab7c288a7f46d3dc",
+    "units": [
+      "launcher",
+      "main",
+      "netplay_hook",
+      "online_menu_hook",
+      "online_page",
+      "online_runtime",
+      "ping_display",
+      "player_match",
+      "player_match_hook",
+      "player_match_lobby_hook",
+      "player_match_net",
+      "player_match_net_hook",
+      "social_ui",
+      "character/ultra_fighters",
+      "localization/game_text_hook",
+      "online/online_service",
+      "save_states/effects_hook",
+      "character/ultra_results_hook",
+      "save_states/menu_flow",
+      "save_states/archive",
+      "save_states/storage_worker",
+      "save_states/runtime",
+      "save_states/native_entry",
+      "save_states/ui",
+      "infinite_time",
+      "settings",
+      "window_host",
+      "imgui_gamepad",
+      "character/versus_cpu_hook",
+      "character/ultra_hd_palette_hook",
+      "character/ultra_hud_hook",
+      "character/ultra_cursor_hook",
+      "netplay/session",
+      "localization/pt_br_ui_text",
+      "localization/es_es_ui_text",
+      "localization/fr_fr_ui_text",
+      "localization/it_it_ui_text",
+      "localization/de_de_ui_text"
+    ]
+  }
+}

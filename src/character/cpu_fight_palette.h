@@ -52,7 +52,23 @@ void DrawCpuFightPalette(uint8_t* base, std::string_view palette, bool player_cl
   const uint32_t block = memory.U32(Game::kFighterBlockPointer);
   if (!netplay::PlausibleGuestPointer(block)) return draw();
   const int side = CpuPaletteSide(mode, memory, block);
-  if (side < 0) return draw();
+  if (side < 0) {
+    // TU023 clears both human flags before the final KO presentation ends.
+    // Keep the colours already drawn until Results takes over; do not infer
+    // new roles or consume another random choice from the expired fighters.
+    if (pass == OfflinePalettePass::kFight && memory.U32(0x83A2130C) == 0 &&
+        offline_palette.displayed &&
+        memory.U8(block + netplay::kFighterOffsets[0] + kFighterHumanOffset) == 0 &&
+        memory.U8(block + netplay::kFighterOffsets[1] + kFighterHumanOffset) == 0) {
+      auto& p1 = *GuestHost(base, H::kColourP1);
+      auto& p2 = *GuestHost(base, H::kColourP2);
+      DrawColours restore{p1, p2};
+      p1 = (*offline_palette.displayed)[0];
+      p2 = (*offline_palette.displayed)[1];
+      return draw();
+    }
+    return draw();
+  }
 
   const auto colour = [&](int player) -> uint8_t& {
     const bool fighter_colour = pass == OfflinePalettePass::kSelect || pass == OfflinePalettePass::kVs;

@@ -69,6 +69,17 @@ aprovados nas três plataformas, pois a política determinística não mudou.
 
 ## Pendências
 
+A validação de 29/12 encontrou uma passagem adicional: o TU023 zera os dois
+indicadores humanos cerca de 600 ms antes de abandonar a apresentação da luta.
+Nesse intervalo após o KO, os sprites voltavam às cores nativas. O desenho
+agora reutiliza as cores já exibidas, somente nesse intervalo, e restaura os
+bytes originais ao terminar. A simulação e o sorteio não foram alterados.
+O teste do adaptador real falhou antes e passou em 22 casos no Windows, Linux
+Focal e Moto ARM64, incluindo restauração após exceção e exclusão online.
+Uma luta Windows Ryu/Dee Jay confirmou a cor da CPU nos rounds, no final do KO
+e no retrato pós-luta. A repetição visual Android/Linux ainda está pendente.
+Evidências: `validation/v070-palette-ko-tail.json`.
+
 Aceite visual do novo núcleo Android, cobertura visual restante da matriz e
 homologação integrada. Esta evidência não encerra a issue nem substitui
 crossplay, atualização assinada ou homologação final da v0.70.
