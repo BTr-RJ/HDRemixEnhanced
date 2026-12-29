@@ -27,7 +27,9 @@ class PlayerMatchStart {
     const bool rotated = record.starts_with("PM06") && record.size() == Size() + std::size(kRetained);
     const bool history = record.starts_with("PM07") &&
                         record.size() == Size() + std::size(kRetained) + std::size(kHistory);
-    if ((!legacy && !rotated && !history) ||
+    const bool changed_roles = record.starts_with("PM08") &&
+        record.size() == Size() + std::size(kRetained) + std::size(kHistory) + std::size(kRoleHistory);
+    if ((!legacy && !rotated && !history && !changed_roles) ||
         uint8_t(record[4]) > 31 || uint8_t(record[5]) > 7 || uint8_t(record[10]) >= 16) return {};
     return Settings{uint8_t(record[4]), uint8_t(record[5]), uint8_t(record[10]), LoadBE32(reinterpret_cast<const uint8_t*>(record.data()), 6)};
   }
@@ -54,13 +56,16 @@ class PlayerMatchStart {
     // A fresh selection stays byte-compatible with PM05.
     const bool history = std::any_of(std::begin(kHistory), std::end(kHistory),
                                     [&](size_t i) { return state[i] != 0; });
-    if (history || std::any_of(std::begin(kRetained), std::end(kRetained),
+    const bool changed_roles = std::any_of(std::begin(kRoleHistory), std::end(kRoleHistory),
+                                          [&](size_t i) { return state[i] != 0; });
+    if (changed_roles || history || std::any_of(std::begin(kRetained), std::end(kRetained),
                     [&](size_t i) { return state[i] != 0; })) {
-      record[3] = history ? '7' : '6';
+      record[3] = changed_roles ? '8' : history ? '7' : '6';
       for (auto i : kRetained) record.push_back(char(state[i]));
-      if (history) {
+      if (history || changed_roles) {
         for (auto i : kHistory) record.push_back(char(state[i]));
       }
+      if (changed_roles) for (auto i : kRoleHistory) record.push_back(char(state[i]));
     }
     return record;
   }
@@ -90,6 +95,9 @@ class PlayerMatchStart {
     StoreBE32(local.data(), kSnapshotBytes - 4, uint8_t(record[pos++]));
     for (auto i : kRetained) local[i] = pos < record.size() ? uint8_t(record[pos++]) : 0;
     for (auto i : kHistory) local[i] = pos < record.size() ? uint8_t(record[pos++]) : 0;
+    // Older records did not carry these bytes: retain their previous behavior.
+    if (record.starts_with("PM08"))
+      for (auto i : kRoleHistory) local[i] = uint8_t(record[pos++]);
     return Valid(local);
   }
 
@@ -129,6 +137,12 @@ class PlayerMatchStart {
       0x391aa, 0x391ab, 0x391ac, 0x391ad, 0x391ae, 0x391af,
       0x391b0, 0x391b1, 0x391b2, 0x391b3, 0x3957e, 0x3957f};
 
+  // Native history retained when the room owner becomes a viewer and a
+  // previous P2 becomes the publishing P1. These are fixed scalar bytes,
+  // never packet-supplied offsets or native addresses. PM08 carries them
+  // without changing the simulated state or its complete checksum.
+  static constexpr size_t kRoleHistory[] = {0x3d7, 0x3dd, 0x3939c, 0x3939d, 0x3939e, 0x3939f};
+
   // Each ordinal resolves only to a resource valid for that slot in TU023.
   // Reject unknown layouts instead of accepting an address from a peer.
   struct Slot { size_t offset; std::array<uint32_t, 16> values; };
@@ -151,7 +165,8 @@ class PlayerMatchStart {
                  0x84aa46ae, 0x84a78784, 0x84aa88bc, 0x84a778da, 0x84a77884, 0x84a78790, 0x84a7879c, 0x84a7c10e,
                  0x84a5d228, 0x84aa45f6}},
       {0x389c0, {0, 0xfc2aa000, 0x84b148c8, 0xfc2ac000, 0xfc2ab000, 0x84b148e8,
-                 0x84b13780, 0x84b14868, 0x84b14934, 0xfc2ad000, 0x83a2d170, 0x84b1377c, 0xfc2a0700}}, {0x389c4, {0xfc2a0e80}},
+                 0x84b13780, 0x84b14868, 0x84b14934, 0xfc2ad000, 0x83a2d170, 0x84b1377c, 0xfc2a0700,
+                 0x84b14968}}, {0x389c4, {0xfc2a0e80}},
       {0x389cc, {0xfc2a05c0}}, {0x399d8, {0, 0xfc2a0700, 0xfc2a0b00}}};
 
   static constexpr size_t Size() {
@@ -161,7 +176,7 @@ class PlayerMatchStart {
   }
 
   static bool Valid(std::span<const uint8_t> state) {
-    static_assert(Size() + std::size(kRetained) + std::size(kHistory) <= kLimit);
+    static_assert(Size() + std::size(kRetained) + std::size(kHistory) + std::size(kRoleHistory) <= kLimit);
     for (auto i : {0xaa2, 0xea2, 0x10414, 0x10415, 0x34fb4, 0x34fb5})
       if (state[i] > 16) return false;
     return !state[0x666] && state[0x399e0] <= 1 && state[kFade + 3] <= 1 &&
