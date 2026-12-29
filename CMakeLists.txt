@@ -1210,6 +1210,20 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # Suites that link program sources which show text through Tr().
+if(ANDROID)
+    # Native executables run with the patched runtime on the device; no game
+    # assets or account access are required by these lifecycle contracts.
+    add_executable(ssf2t_android_runtime_thread_tests EXCLUDE_FROM_ALL tests/android_runtime_thread_tests.cpp)
+    add_executable(ssf2t_android_cooperative_wait_tests EXCLUDE_FROM_ALL tests/android_cooperative_wait_tests.cpp)
+    foreach(_thread_test ssf2t_android_runtime_thread_tests ssf2t_android_cooperative_wait_tests)
+        target_link_libraries(${_thread_test} PRIVATE rex::runtime ${CMAKE_DL_LIBS})
+        set_target_properties(${_thread_test} PROPERTIES BUILD_RPATH "$ORIGIN")
+        add_dependencies(ssf2t_runtime_tests ${_thread_test})
+    endforeach()
+    add_test(NAME ssf2t_android_runtime_thread_tests COMMAND ssf2t_android_runtime_thread_tests cooperative)
+    add_test(NAME ssf2t_android_cooperative_wait_tests COMMAND ssf2t_android_cooperative_wait_tests)
+endif()
+
 foreach(_localized_test ssf2t_clipboard_tests ssf2t_friend_field_tests ssf2t_online_menu_tests
         ssf2t_player_match_net_tests ssf2t_player_match_tests ssf2t_keyboard_tests ssf2t_online_connection_tests
         ssf2t_online_identity_tests ssf2t_online_protocol_tests ssf2t_online_rendezvous_tests ssf2t_online_service_tests)

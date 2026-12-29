@@ -1,0 +1,405 @@
+diff --git a/include/rex/system/cooperative_wait.h b/include/rex/system/cooperative_wait.h
+new file mode 100644
+--- /dev/null
++++ b/include/rex/system/cooperative_wait.h
+@@ -0,0 +1,34 @@
++#pragma once
++#include <algorithm>
++#include <chrono>
++#include <utility>
++#include <rex/thread.h>
++
++namespace rex::system::detail {
++inline bool IsWaitTimeout(rex::thread::WaitResult result) {
++  return result == rex::thread::WaitResult::kTimeout;
++}
++inline bool IsWaitTimeout(const std::pair<rex::thread::WaitResult,size_t>& result) {
++  return IsWaitTimeout(result.first);
++}
++
++// Preserve the caller's total deadline and native result. A safe-point check
++// runs between bounded waits; SignalAndWait callers signal on the first only.
++// No allocation is performed by this adapter.
++template<class Wait, class Check>
++auto CooperativeWait(std::chrono::milliseconds timeout, Wait&& wait, Check&& check) {
++  using Clock=std::chrono::steady_clock;
++  using Milliseconds=std::chrono::milliseconds;
++  const bool infinite=timeout==Milliseconds::max();
++  const auto deadline=infinite?Clock::time_point::max():Clock::now()+timeout;
++  bool first=true;
++  for (;;) {
++    check();
++    auto remaining=infinite?Milliseconds(50):std::max(Milliseconds(0),std::chrono::ceil<Milliseconds>(deadline-Clock::now()));
++    auto result=wait(std::min(remaining,Milliseconds(50)),first);
++    first=false;
++    check();
++    if (!IsWaitTimeout(result) || (!infinite && Clock::now()>=deadline)) return result;
++  }
++}
++}
+diff --git a/include/rex/thread.h b/include/rex/thread.h
+--- a/include/rex/thread.h
++++ b/include/rex/thread.h
+@@ -411,6 +411,13 @@
+   // threads that had been waiting for the thread to terminate.
+   static void Exit(int exit_code);
+ 
++#if REX_PLATFORM_ANDROID
++  // Ends an owned runtime thread through its entry boundary, unwinding C++
++  // scopes before publishing completion. Call only outside noexcept scopes.
++  // The original Exit API retains its non-unwinding semantics.
++  static void ExitCooperatively(int exit_code);
++#endif
++
+   // Returns the ID of the thread.
+   virtual uint32_t system_id() const = 0;
+ 
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -1394,6 +1394,12 @@
+ };
+ 
+ thread_local PosixThread* current_thread_ = nullptr;
++#if REX_PLATFORM_ANDROID
++namespace {
++struct CooperativeThreadExit { int code; };
++thread_local bool cooperative_entry = false;
++}
++#endif
+ 
+ void* PosixCondition<Thread>::ThreadStartRoutine(void* parameter) {
+ #if !REX_PLATFORM_ANDROID
+@@ -1434,7 +1440,18 @@
+                                        [thread] { return thread->handle_.suspend_count_ == 0; });
+   }
+ 
++  int exit_code = 0;
++#if REX_PLATFORM_ANDROID
++  cooperative_entry = true;
++  try {
++    start_routine();
++  } catch (const CooperativeThreadExit& exit) {
++    exit_code = exit.code;
++  }
++  cooperative_entry = false;
++#else
+   start_routine();
++#endif
+ 
+   {
+     std::unique_lock<std::mutex> lock(thread->handle_.state_mutex_);
+@@ -1443,7 +1460,7 @@
+ 
+   {
+     std::unique_lock<std::mutex> lock(thread->handle_.mutex_);
+-    thread->handle_.exit_code_ = 0;
++    thread->handle_.exit_code_ = exit_code;
+     thread->handle_.signaled_ = true;
+     thread->handle_.cond_.notify_all();
+   }
+@@ -1494,6 +1511,14 @@
+   return current_thread_;
+ }
+ 
++#if REX_PLATFORM_ANDROID
++void Thread::ExitCooperatively(int exit_code) {
++  // No exception can cross a foreign/native entry point.
++  if (cooperative_entry) throw CooperativeThreadExit{exit_code};
++  Exit(exit_code);
++}
++#endif
++
+ void Thread::Exit(int exit_code) {
+   if (current_thread_) {
+     current_thread_->Terminate(exit_code);
+diff --git a/src/system/kernel_state.cpp b/src/system/kernel_state.cpp
+--- a/src/system/kernel_state.cpp
++++ b/src/system/kernel_state.cpp
+@@ -968,7 +968,13 @@
+   {
+     auto global_lock = global_critical_region_.Acquire();
+     for (auto& [id, thread] : threads_by_id_) {
+-      if (!XThread::IsInThread(thread) && thread->is_guest_thread() && thread->is_running()) {
++      if (!XThread::IsInThread(thread) && thread->is_guest_thread()
++#if REX_PLATFORM_ANDROID
++          && thread->thread()
++#else
++          && thread->is_running()
++#endif
++          ) {
+         target_threads.push_back(retain_object(thread));
+       }
+     }
+@@ -978,7 +984,14 @@
+   // callback per target (alertable waits/delays).
+   SignalAllWaitableObjects();
+   for (auto& thread : target_threads) {
++#if REX_PLATFORM_ANDROID
++    // Bounded guest waits observe termination directly. Do not queue an APC
++    // to a native thread that may have completed since the snapshot.
++    // A suspended title thread must reach its termination safe point too.
++    while (thread->thread()->Resume()) {}
++#else
+     thread->thread()->QueueUserCallback([] {});
++#endif
+   }
+ 
+   // Never force-killed: TerminateThread orphans whatever host lock the thread holds (CRT heap,
+@@ -991,9 +1004,13 @@
+     auto global_lock = global_critical_region_.Acquire();
+     for (auto it = threads_by_id_.begin(); it != threads_by_id_.end();) {
+       if (!XThread::IsInThread(it->second) && it->second->is_guest_thread()) {
++#if REX_PLATFORM_ANDROID
++        assert_false(it->second->is_running());
++#else
+         if (it->second->is_running()) {
+           it->second->Retain();
+         }
++#endif
+         it = threads_by_id_.erase(it);
+       } else {
+         ++it;
+diff --git a/src/system/xobject.cpp b/src/system/xobject.cpp
+--- a/src/system/xobject.cpp
++++ b/src/system/xobject.cpp
+@@ -1,3 +1,4 @@
++#include <rex/system/cooperative_wait.h>
+ /**
+  ******************************************************************************
+  * Xenia : Xbox 360 Emulator Research Project                                 *
+@@ -216,7 +217,11 @@
+   rex::thread::WaitResult result;
+   {
+     XThread::GuestWait wait;
++#if REX_PLATFORM_ANDROID
++    result = detail::CooperativeWait(timeout_ms,[&](auto slice,bool) { return rex::thread::Wait(wait_handle,alertable!=0,slice); },[] { XThread::CheckTitleTermination(); });
++#else
+     result = rex::thread::Wait(wait_handle, alertable ? true : false, timeout_ms);
++#endif
+   }
+   XThread::CheckTitleTermination();
+   switch (result) {
+@@ -246,9 +251,16 @@
+   rex::thread::WaitResult result;
+   {
+     XThread::GuestWait wait;
++#if REX_PLATFORM_ANDROID
++    result = detail::CooperativeWait(timeout_ms,[&](auto slice,bool first) {
++      return first?rex::thread::SignalAndWait(signal_object->GetWaitHandle(),wait_object->GetWaitHandle(),alertable!=0,slice)
++                  :rex::thread::Wait(wait_object->GetWaitHandle(),alertable!=0,slice);
++    },[] { XThread::CheckTitleTermination(); });
++#else
+     result =
+         rex::thread::SignalAndWait(signal_object->GetWaitHandle(), wait_object->GetWaitHandle(),
+                                    alertable ? true : false, timeout_ms);
++#endif
+   }
+   switch (result) {
+     case rex::thread::WaitResult::kSuccess:
+@@ -285,7 +297,11 @@
+     std::pair<rex::thread::WaitResult, size_t> result;
+     {
+       XThread::GuestWait wait;
++#if REX_PLATFORM_ANDROID
++      result = detail::CooperativeWait(timeout_ms,[&](auto slice,bool) { return rex::thread::WaitMultiple(wait_handles.data(),wait_handles.size(),false,alertable!=0,slice); },[] { XThread::CheckTitleTermination(); });
++#else
+       result = rex::thread::WaitAny(std::move(wait_handles), alertable ? true : false, timeout_ms);
++#endif
+     }
+     XThread::CheckTitleTermination();
+     switch (result.first) {
+@@ -309,7 +325,11 @@
+     rex::thread::WaitResult result;
+     {
+       XThread::GuestWait wait;
++#if REX_PLATFORM_ANDROID
++      result = detail::CooperativeWait(timeout_ms,[&](auto slice,bool) { return rex::thread::WaitMultiple(wait_handles.data(),wait_handles.size(),true,alertable!=0,slice).first; },[] { XThread::CheckTitleTermination(); });
++#else
+       result = rex::thread::WaitAll(std::move(wait_handles), alertable ? true : false, timeout_ms);
++#endif
+     }
+     XThread::CheckTitleTermination();
+     switch (result) {
+diff --git a/src/system/xthread.cpp b/src/system/xthread.cpp
+--- a/src/system/xthread.cpp
++++ b/src/system/xthread.cpp
+@@ -1,3 +1,4 @@
++#include <rex/system/cooperative_wait.h>
+ /**
+  ******************************************************************************
+  * Xenia : Xbox 360 Emulator Research Project                                 *
+@@ -143,6 +144,16 @@
+   }
+ }
+ 
++#if REX_PLATFORM_ANDROID
++bool ReserveTitleExecution() {
++  auto state=title_threads_running_.load();
++  do {
++    if (state & kTitleStopped) return false;
++  } while (!title_threads_running_.compare_exchange_weak(state,state+1));
++  return true;
++}
++#endif
++
+ void BeginTitleExecution() {
+   uint32_t state = title_threads_running_.load();
+   do {
+@@ -203,6 +214,26 @@
+ }
+ 
+ void XThread::StopTitleThreads() {
++#if REX_PLATFORM_ANDROID
++  // Count the entire owned guest-thread lifetime, including blocked waits and
++  // native cleanup. Runtime/kernel resources stay alive until all have exited.
++  title_thread_count_.stopping=true;
++  const uint32_t self=title_thread_count_.counted?1:0;
++  auto& signal=title_stop_signal();
++  title_stop_waiting_.store(true);
++  std::unique_lock<std::mutex> lock(signal.mutex);
++  bool warned=false;
++  const auto diagnostic_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(2);
++  for (;;) {
++    uint32_t state=self;
++    if (title_threads_running_.compare_exchange_strong(state,kTitleStopped|self) || state==(kTitleStopped|self)) return;
++    if (!warned && std::chrono::steady_clock::now()>=diagnostic_deadline) {
++      warned=true;
++      REXSYS_WARN("Cooperative guest teardown is still waiting for {} thread(s)", (state & ~kTitleStopped)-self);
++    }
++    signal.changed.wait_for(lock,std::chrono::milliseconds(50));
++  }
++#else
+   constexpr auto kStopTimeout = std::chrono::seconds(2);
+   // The stopping thread is not one of the threads it waits for, but a later stop waits for its exit.
+   title_thread_count_.stopping = true;
+@@ -229,10 +260,15 @@
+   REXSYS_ERROR("XThread::StopTitleThreads: guest threads are still running; exiting");
+   rex::FlushLogging();
+   std::_Exit(EXIT_FAILURE);
++#endif
+ }
+ 
+ XThread::GuestWait::GuestWait()
++    #if REX_PLATFORM_ANDROID
++    : counted_(false) {
++#else
+     : counted_(title_thread_count_.counted && !title_thread_count_.stopping) {
++#endif
+   if (counted_) {
+     EndTitleExecution();
+   }
+@@ -532,7 +568,16 @@
+   rex::thread::Thread::CreationParameters params;
+   params.stack_size = 16_MiB;  // Allocate a big host stack.
+   params.create_suspended = true;
++#if REX_PLATFORM_ANDROID
++  if (guest_thread_ && (kernel_state_->is_terminating_title() || !ReserveTitleExecution())) {
++    ReleaseHandle();
++    return X_STATUS_UNSUCCESSFUL;
++  }
++  // Keep the native thread wrapper alive through the core entry boundary.
++  thread_ = rex::thread::Thread::Create(params, [this, lifetime=guest_thread_?retain_object(this):object_ref<XThread>{}]() {
++#else
+   thread_ = rex::thread::Thread::Create(params, [this]() {
++#endif
+     rex::initialize_seh_thread();
+     runtime::ThreadState::Bind(thread_state_.get());
+ 
+@@ -549,9 +594,14 @@
+     current_xthread_tls_ = this;
+     running_ = true;
+     if (guest_thread_) {
++#if !REX_PLATFORM_ANDROID
+       BeginTitleExecution();
++#endif
+       title_thread_count_.counted = true;
+     }
++#if REX_PLATFORM_ANDROID
++    CheckTitleTermination();
++#endif
+     Execute();
+     running_ = false;
+     current_xthread_tls_ = nullptr;
+@@ -566,6 +616,10 @@
+   if (!thread_) {
+     // TODO(benvanik): translate error?
+     REXSYS_ERROR("CreateThread failed");
++#if REX_PLATFORM_ANDROID
++    if (guest_thread_) EndTitleExecution();
++    ReleaseHandle();
++#endif
+     return X_STATUS_NO_MEMORY;
+   }
+ 
+@@ -584,7 +638,11 @@
+ 
+   // TODO(tomc): do we need thread notifications (related to processor thread management)?
+ 
+-  if ((creation_params_.creation_flags & X_CREATE_SUSPENDED) == 0) {
++  if ((creation_params_.creation_flags & X_CREATE_SUSPENDED) == 0
++#if REX_PLATFORM_ANDROID
++      || kernel_state_->is_terminating_title()
++#endif
++      ) {
+     // Start the thread now that we're all setup.
+     thread_->Resume();
+   }
+@@ -641,7 +699,12 @@
+   ReleaseHandle();
+ 
+   // NOTE: this does not return!
++#if REX_PLATFORM_ANDROID
++  if (guest_thread_) rex::thread::Thread::ExitCooperatively(exit_code);
++  else rex::thread::Thread::Exit(exit_code);
++#else
+   rex::thread::Thread::Exit(exit_code);
++#endif
+   return X_STATUS_SUCCESS;
+ }
+ 
+@@ -662,7 +725,12 @@
+     auto self = retain_object(this);
+     FreeStack();
+     ReleaseHandle();
+-    rex::thread::Thread::Exit(exit_code);
++  #if REX_PLATFORM_ANDROID
++  if (guest_thread_) rex::thread::Thread::ExitCooperatively(exit_code);
++  else rex::thread::Thread::Exit(exit_code);
++#else
++  rex::thread::Thread::Exit(exit_code);
++#endif
+   } else {
+     thread_->Terminate(exit_code);
+     FreeStack();
+@@ -1121,7 +1189,16 @@
+     rex::thread::SleepResult result;
+     {
+       GuestWait wait;
++#if REX_PLATFORM_ANDROID
++      auto completed=detail::CooperativeWait(std::chrono::milliseconds(timeout_ms),
++          [](auto slice,bool) {
++            return rex::thread::AlertableSleep(slice)==rex::thread::SleepResult::kAlerted
++                ?rex::thread::WaitResult::kUserCallback:rex::thread::WaitResult::kTimeout;
++          },[] { CheckTitleTermination(); });
++      result=completed==rex::thread::WaitResult::kUserCallback?rex::thread::SleepResult::kAlerted:rex::thread::SleepResult::kSuccess;
++#else
+       result = rex::thread::AlertableSleep(std::chrono::milliseconds(timeout_ms));
++#endif
+     }
+     CheckTitleTermination();
+     switch (result) {
+@@ -1140,7 +1217,13 @@
+       }
+     } else {
+       GuestWait wait;
++#if REX_PLATFORM_ANDROID
++      detail::CooperativeWait(std::chrono::milliseconds(timeout_ms),
++          [](auto slice,bool) { rex::thread::Sleep(slice);return rex::thread::WaitResult::kTimeout; },
++          [] { CheckTitleTermination(); });
++#else
+       rex::thread::Sleep(std::chrono::milliseconds(timeout_ms));
++#endif
+     }
+     CheckTitleTermination();
+   }
