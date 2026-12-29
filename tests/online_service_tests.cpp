@@ -291,6 +291,33 @@ void TestOnlineOffHasNoNetworkBehaviour() {
   CHECK(rig.service->snapshot().connection == Connection::kOff);
 }
 
+void TestRetainedCasualRoomCanStillBeCancelled() {
+  Rig rig;
+  rig.StartPlayerMatchAsHost();
+  rig.service->SetNetplayLink(NetplayLink::kConnected, 40);
+  rig.service->LeaveMatch(true);
+  rig.service->SetNetplayLink(NetplayLink::kNone, std::nullopt);
+  CHECK(Contains(rig.LastRequest("match.leave"), "\"keep_casual_room\":true"));
+  CHECK(!rig.service->Peer() && !rig.service->Assignment());
+  CHECK(rig.service->WaitingInPlayerMatch());
+  rig.Reply("match.leave");
+  CHECK(!rig.service->TryBeginOfflineOperation());
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+  CHECK(!rig.service->WaitingInPlayerMatch());
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+
+  Rig guest;
+  guest.SignInWithFriends();
+  guest.Feed("{\"ev\":\"match.created\"," + MatchBody("m1", "join", "base013", kFriendA, "SauloB") + "}");
+  guest.service->LeaveMatch(true);
+  CHECK(!Contains(guest.LastRequest("match.leave"), "keep_casual_room"));
+  CHECK(!guest.service->WaitingInPlayerMatch());
+  guest.service->CancelPlayerMatch();
+  CHECK(guest.Count("pm.cancel") == 0);
+}
+
 void TestSignInSendsPresenceDetailsAndNeverTheTokenInLogs() {
   Rig rig;
   rig.SignIn();
@@ -3228,6 +3255,7 @@ void TestOfflineOperationExcludesSessionCreation() {
 }
 
 int main() {
+  TestRetainedCasualRoomCanStillBeCancelled();
   TestExternalSessionReservations();
   TestLateTransportInvalidatesOfflineOperation();
   TestReplayReservationProtectsEffectsUntilUnwound();

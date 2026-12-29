@@ -1163,6 +1163,9 @@ void OnlineService::LeaveMatch(bool keep_casual_room) {
   const bool keep = keep_casual_room && match_->role == "host" && !match_->tournament && !match_->casual_duel;
   if (Connected()) Send(Purpose::kLeave, [&id, keep](int seq) { return EncodeMatchLeave(seq, id, keep); });
   ClearMatch();
+  // The bridge kept this Casual room. Remember membership until the player
+  // leaves it, so native SessionDelete can still send pm.cancel.
+  in_waiting_room_ = keep;
 }
 
 void OnlineService::SetNetplayLink(NetplayLink link, std::optional<int> rtt_ms) {

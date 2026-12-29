@@ -1,0 +1,37 @@
+{
+  "status": "Unit regression passed on all platforms; combined physical regression pending",
+  "cause": "OnMatch clears hosting state. LeaveMatch(true) cleared the match without remembering retained room membership, so later CancelPlayerMatch returned without sending pm.cancel. The native game left while the EOS room remained.",
+  "fix": "Remember in_waiting_room_ only when the existing Casual-host keep flag is true; cancel remains idempotent; guests and assigned duels are not retained",
+  "before": {
+    "windows": {
+      "checks": 432,
+      "failures": 3
+    },
+    "android_arm64": {
+      "checks": 1874,
+      "failures": 3
+    }
+  },
+  "after": {
+    "windows": {
+      "checks": 432,
+      "failures": 0
+    },
+    "linux_focal_glibc_231": {
+      "checks": 432,
+      "failures": 0
+    },
+    "android_arm64": {
+      "checks": 1874,
+      "failures": 0
+    }
+  },
+  "guards": "Offline save-state operation stays unavailable while in the retained room. No simulation or protocol additions.",
+  "native_builds": {
+    "windows": "Incremental build passed",
+    "linux": "32db764ab51ebcdb58923027c7ff672d64937547b7c270ecf301a6760e1c81b2",
+    "linux_max_glibc": "2.29",
+    "android": "Incremental build passed"
+  },
+  "published": false
+}
