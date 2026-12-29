@@ -68,6 +68,7 @@ REX_EXTERN(__imp__base013_sub_823D32F0);
 REX_EXTERN(__imp__tu023_sub_823D3968);
 REX_EXTERN(__imp__base013_sub_82252AC0);
 #endif
+REX_EXTERN(__imp__tu023_sub_823D3BC0);
 
 REXCVAR_DEFINE_BOOL(ssf2t_netplay_determinism_test, false, "SSF2T",
                     "Developer: replays offline fight frames and logs determinism checks");
@@ -2235,6 +2236,15 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
         a.ctx = saved;
         if (ok) { trg::update::Sha256 hash; hash.Update(bytes.data(), bytes.size()); digest = hash.Final(); }
         return ok;
+      }, [](void* opaque, uint32_t& owner) {
+        auto& a = *static_cast<Access*>(opaque);
+        const auto saved = a.ctx;
+        __imp__tu023_sub_823D3BC0(a.ctx, a.base);
+        const int32_t user = a.ctx.r3.s32;
+        a.ctx = saved;
+        if (user < -1 || user > 3) return false;
+        owner = uint32_t(user + 1);
+        return true;
       }});
       if (action == ssf2t::save_states::FrameAction::kReplay) {
         calls.step(ctx, base);
@@ -2783,6 +2793,10 @@ REX_HOOK_RAW(tu023_sub_8241D2E0) {
   NetActiveQuery<np::TitleUpdate023Netplay>(ctx, base, __imp__tu023_sub_8241D2E0);
 }
 REX_HOOK_RAW(tu023_sub_82252BD8) { FramePump(ctx, base, __imp__tu023_sub_82252BD8); }
+REX_HOOK_RAW(tu023_sub_823D3BC0) {
+  if (const auto owner = ssf2t::save_states::ReplayStartOwner()) ctx.r3.s64 = *owner;
+  else __imp__tu023_sub_823D3BC0(ctx, base);
+}
 REX_HOOK_RAW(tu023_sub_823E23C8) { TraceRand(ctx, base, __imp__tu023_sub_823E23C8); }
 REX_HOOK_RAW(tu023_sub_82318558) { TraceSideSetup(ctx, base, __imp__tu023_sub_82318558); }
 #endif

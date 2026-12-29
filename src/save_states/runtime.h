@@ -35,6 +35,7 @@ struct FrameAccess {
   uint8_t* base = nullptr;
   void* opaque = nullptr;
   bool (*hash)(void*, Digest&) = nullptr;
+  bool (*start_owner)(void*, uint32_t&) = nullptr;
 };
 enum class FrameAction { kLive, kReplay, kHold };
 FrameAction BeforeFrame(const FrameAccess& frame);
@@ -42,6 +43,7 @@ void AfterLiveFrame(uint8_t* base);
 void AfterReplayFrame(uint8_t* base);
 std::optional<uint32_t> BarrierTarget();
 bool Replaying();
+std::optional<int32_t> ReplayStartOwner();
 uint32_t CurrentFrame();
 void AcceptedBarrier();
 

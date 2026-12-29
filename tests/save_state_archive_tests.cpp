@@ -34,6 +34,7 @@ Archive Fixture() {
   for (unsigned tick = 1; tick <= a.metadata.frames; ++tick) {
     frame[1] = tick >= 120 && tick < 132 ? 0x1000 : 0;
     frame[14] = tick % 17;
+    frame[kStartOwnerField] = tick % 5;
     assert(journal.Append(frame));
   }
   a.input_journal.assign(journal.bytes().begin(), journal.bytes().end());
@@ -60,7 +61,7 @@ int main(int argc, char** argv) {
   for (size_t at : {size_t(0), size_t(39), size_t(350), bytes.size() - 1}) {
     auto broken = bytes; broken[at] ^= 1; assert(!Decode(broken, error));
   }
-  auto wrong_version = bytes; wrong_version[11] = 3; Resign(wrong_version);
+  auto wrong_version = bytes; wrong_version[11] = 2; Resign(wrong_version);
   assert(!Decode(wrong_version, error) && error == "Unsupported save-state format");
   auto excessive = bytes;
   for (int i = 332; i < 336; ++i) excessive[i] = 0xff;

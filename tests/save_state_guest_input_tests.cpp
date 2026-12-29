@@ -15,6 +15,7 @@ int main() {
   for (size_t i = 0; i < expected.size(); ++i) expected[i] = uint32_t(i + 1);
   for (size_t i = 0; i < 4; ++i) expected[i * 8 + 7] = uint32_t(i);
   expected[64] = 255; expected[65] = 0;
+  expected[kStartOwnerField] = 0;  // queried from the native input service separately
   assert(ApplyInput(memory.data(), expected, addresses));
   FrameInput actual{};
   assert(CaptureInput(memory.data(), actual, addresses) && actual == expected);
@@ -26,6 +27,13 @@ int main() {
   mark(addresses.ui_held, 4); mark(addresses.ui_pressed, 4);
   for (size_t i = 0; i < memory.size(); ++i) if (!allowed[i]) assert(memory[i] == original[i]);
   const auto applied = memory;
+  for (uint32_t owner = 0; owner <= 4; ++owner) {
+    auto with_owner = expected; with_owner[kStartOwnerField] = owner;
+    assert(ApplyInput(memory.data(), with_owner, addresses));
+    assert(memory == applied);  // Start ownership is never written into fight work
+  }
+  auto bad_owner = expected; bad_owner[kStartOwnerField] = 5;
+  assert(!ApplyInput(memory.data(), bad_owner, addresses) && memory == applied);
   auto invalid = expected; invalid[7] = 4;
   assert(!ApplyInput(memory.data(), invalid, addresses) && memory == applied);
   StoreBE32(memory.data(), addresses.table + kPadFields[7], 4);

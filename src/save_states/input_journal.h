@@ -10,9 +10,12 @@ namespace ssf2t::save_states {
 
 // Semantic input fields only: four pads (status, held, previous, press,
 // release, capabilities, repeat, user), two 16-entry histories, Start edges,
-// two decoded pad/previous pairs and combined UI held/pressed words.
+// two decoded pad/previous pairs, combined UI held/pressed words, and the
+// native Start owner (0 = no press, 1..4 = controller 0..3). The native menu
+// reads a separate input service; decoded fight buttons do not cover Continue.
 // No addresses, object images, rendering resources or function pointers.
-inline constexpr size_t kInputFields = 72;
+inline constexpr size_t kStartOwnerField = 72;
+inline constexpr size_t kInputFields = 73;
 using FrameInput = std::array<uint32_t, kInputFields>;
 inline constexpr std::array<uint32_t, 8> kPadFields{0, 8, 12, 16, 20, 24, 28, 36};
 
@@ -22,9 +25,9 @@ inline bool ValidInput(const FrameInput& frame) {
       if (frame[pad * 8 + field] > UINT16_MAX) return false;
     if (frame[pad * 8 + 7] > 3) return false;
   }
-  for (size_t field = 32; field < kInputFields; ++field)
+  for (size_t field = 32; field < kStartOwnerField; ++field)
     if (frame[field] > (field == 64 || field == 65 ? UINT8_MAX : UINT16_MAX)) return false;
-  return true;
+  return frame[kStartOwnerField] <= 4;
 }
 
 // Allocate once at campaign entry. Append never grows capacity during play.
