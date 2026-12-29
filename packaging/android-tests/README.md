@@ -31,7 +31,9 @@ pointer release, the floating stick, cancellation and a relocated button.
 This is a view/JNI contract test, not a measurement of guest input latency.
 
 `SaveStateEvidenceInstrumentation` is read-only with respect to the game
-profile. After leaving gameplay, it exports slot 0 (bounded to 16 MiB) and
+profile. After leaving gameplay, it exports slot 0 by default (bounded to 16 MiB) and
 filtered save/exit log lines to a uniquely named external evidence folder.
+Pass `-e slot 1` through `-e slot 9` to inspect a separate test slot without
+replacing Quick Save. Values outside one decimal digit are rejected.
 It must never be used as evidence of clean shutdown: instrumentation restarts
 the target process. The helper is excluded from every game package.

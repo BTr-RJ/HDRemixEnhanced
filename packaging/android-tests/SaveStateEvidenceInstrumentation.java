@@ -11,15 +11,22 @@ import org.json.JSONObject;
  * Instrumentation restarts the target process; never use it to prove teardown.
  */
 public final class SaveStateEvidenceInstrumentation extends Instrumentation {
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private String requestedSlot = "0";
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        if (args != null) requestedSlot = args.getString("slot", "0");
+        start();
+    }
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
+            if (!requestedSlot.matches("[0-9]")) throw new IOException("Slot must be 0 through 9");
+            int slot = Integer.parseInt(requestedSlot);
             File root = getTargetContext().getFilesDir();
             File export = new File(getTargetContext().getExternalFilesDir(null),
                     "v070-state-evidence-" + System.currentTimeMillis());
             if (!export.mkdir()) throw new IOException("Cannot create evidence folder");
-            File source = new File(root, "save_states/slot-0.hdrstate");
+            File source = new File(root, "save_states/slot-" + slot + ".hdrstate");
             if (!source.isFile() || source.length() > 16777216L) throw new IOException("Missing or oversized test slot");
             byte[] bytes = Files.readAllBytes(source.toPath());
             Files.write(new File(export, source.getName()).toPath(), bytes);
@@ -42,6 +49,7 @@ public final class SaveStateEvidenceInstrumentation extends Instrumentation {
                 }
             }
             JSONObject report = new JSONObject();
+            report.put("slot", slot);
             report.put("path", export.getAbsolutePath()); report.put("bytes", bytes.length);
             report.put("sha256", sha.toString()); report.put("pid", android.os.Process.myPid());
             result.putString("stream", report.toString()); finish(-1, result);
