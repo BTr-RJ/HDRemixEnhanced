@@ -51,6 +51,7 @@ Phase phase = Phase::kUnavailable;
 bool main_menu = false, recording = false;
 bool record_begin = false;
 bool entry_valid = false;
+bool list_requested = false;
 uint32_t replay_total = 0;
 uint64_t timer_revision = 0;
 std::chrono::steady_clock::time_point navigation_deadline;
@@ -157,7 +158,7 @@ bool Menu(MenuQuery query, const uint8_t* base) {
 
 void Configure(const std::filesystem::path& root, const std::filesystem::path& game) {
   if (enabled.load()) return;
-  main_menu = recording = record_begin = false; replay_total = 0; mailbox.store(0);
+  main_menu = recording = record_begin = list_requested = false; replay_total = 0; mailbox.store(0);
   ClearNativeEntry(); entry_valid = false;
   { std::lock_guard lock(view_mutex); view = {}; }
   std::string error;
@@ -241,8 +242,8 @@ void Pump(uint8_t* base) {
     const auto slot = (command - 1) % kSlotCount;
     if (request == Request::kCancel && reservation) Cancel("Loading cancelled.");
     else if (!safe) Publish("Save States are disabled during online sessions.");
+    else if (request == Request::kList) list_requested = true;
     else if (storage->Busy() || reservation || save_slot) Publish("A save-state operation is already in progress.");
-    else if (request == Request::kList) storage->List(CurrentContext(base));
     else if (request == Request::kSave && recording && phase == Phase::kRecording) save_slot = slot;
     else if (request == Request::kLoad && (phase == Phase::kIdle || phase == Phase::kRecording)) {
       identity.configuration = Configuration();
@@ -250,6 +251,11 @@ void Pump(uint8_t* base) {
       else { phase = Phase::kReading; Publish("Reading state..."); }
     } else if (request != Request::kCancel) Publish("Start an Arcade campaign before saving.");
   }
+  // Opening the slots during restoration must preserve its progress message.
+  // Refresh the catalog once the operation releases the storage/session lease.
+  if (!safe) list_requested = false;
+  if (list_requested && !storage->Busy() && !reservation && !save_slot)
+    if (storage->List(CurrentContext(base))) list_requested = false;
   Publish();
 }
 

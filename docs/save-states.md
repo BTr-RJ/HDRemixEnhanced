@@ -43,8 +43,15 @@ A subsequent native-option preservation fix passed a Normal-difficulty
 Corruption, architecture mismatch and cancellation were exercised through
 a separate diagnostic command mailbox using the production coordinator.
 
-Keyboard/controller/touch acceptance, Linux and Android integration,
-non-default mappings, Classic Arcade, Continue, full campaign completion and
+Classic Arcade also passed a fresh-process 3,149-frame restore with 54 full
+checkpoints. Linux x64 passed F5 Quick Save, the F4 slots interface, and F12
+restore in a fresh process: 1,020 frames and 18 full checkpoints. One Windows
+x64 campaign was subsequently loaded on Linux x64: 6,007 frames and all 102
+full checkpoints matched, including progression to the next opponent. This
+is bounded evidence, not a general cross-platform or cross-version guarantee.
+
+Windows keyboard, physical controller and touch acceptance, Android integration,
+non-default mappings, Continue, full campaign completion and
 score-specific evidence remain pending. The physical Android UI and the
 normal exit path are not certified by a command-mailbox test. This document
 does not constitute release approval.

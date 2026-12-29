@@ -48,8 +48,8 @@
     "checkpoints": 119
   },
   "limitations": [
-    "Diagnostic mailbox invokes the production API; keyboard/controller/touch UI is not accepted by this test.",
-    "Windows only. New native-option preservation requires its own affected regression."
+    "Diagnostic mailbox invokes production API; physical input acceptance is documented separately.",
+    "Windows campaign restart tests do not certify Android/Linux or orderly shutdown."
   ],
   "native_options_regression": {
     "frames": 3040,
@@ -129,5 +129,54 @@
     "native_entry.cpp": "9a5f8f5871a9dfe28e71606b96d391f19921c2698354a3a8a8b51bd8c437f8d8",
     "menu_flow.cpp": "79ff884471b09598312feed029de742853806d7b14fd03cd62e201773d000984",
     "ui.cpp": "7ee7eb1dea458425bd3583a492abf585a89a64a9834a48f60411ce6d42ed972a"
+  },
+  "classic_restart": {
+    "source_pid": 19200,
+    "restart_pid": 26684,
+    "frames": 3149,
+    "bytes": 7113,
+    "sha256": "f55b7799e6461bda71ff1380da76350268f103ba3b6c964bd0afbf3f1c52ca4d",
+    "style": "Classic Arcade",
+    "difficulty": 1,
+    "fresh_process_verified": true,
+    "checks": 54,
+    "limitation": "Diagnostic mailbox; not UI acceptance or orderly shutdown certification."
+  },
+  "linux_restart_and_windows_import": {
+    "source_pid": 4908,
+    "restart_pid": 5473,
+    "linux_restart": {
+      "bytes": 2792,
+      "sha256": "18670c2372b9fb3ec6a8a01f5cbe6929277ac43d53c68c25563585120ea76c3e",
+      "frames": 1020,
+      "architecture": 1,
+      "mode": 0,
+      "style": 1,
+      "difficulty": 1,
+      "campaign": 0,
+      "checkpoints": 18
+    },
+    "windows_to_linux": {
+      "bytes": 30024,
+      "sha256": "a4db514b4cc441a428e355642be2b1f2a738cfa81585de1b652bb8f8ca249159",
+      "frames": 6007,
+      "architecture": 1,
+      "mode": 0,
+      "style": 1,
+      "difficulty": 3,
+      "campaign": 1,
+      "checkpoints": 102
+    },
+    "input": "F5/F12 through X11 key events on the exact game PID; F4 slots inspected visually.",
+    "cross_platform_scope": "One Windows x64 to Linux x64 HD Remix campaign, 6007 frames, 102 full checkpoints. No Android or general version portability claim.",
+    "exit": "Native Exit Game confirmed; exit code 0, followed by a GPU ringbuffer error. Not a clean teardown acceptance."
+  },
+  "catalog_during_restore": {
+    "platform": "Linux x64",
+    "pid": 7632,
+    "frames": 1020,
+    "passed": true,
+    "case": "Open F4 during F12 reconstruction; preserve progress, refresh slots after completion.",
+    "runtime_sha256": "bba1a19f9a8a8f3bfe44c8b9211d5df3f55ee5075365d857bb1a8b157ba7f6f9"
   }
 }
