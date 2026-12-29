@@ -56,8 +56,9 @@ inclusive quando o desenho termina por exceção. Nenhum BIN é alterado.
 
 Evil Ryu e Violent Ken foram verificados em espelhos HD Remix e Classic no
 Windows: seleção, VS, luta/HUD e pós-luta. Evil Ryu também passou no Linux
-glibc 2.31. A luta/HUD de Violent Ken passou no Linux; sua captura marcada
-fase 5 ainda mostra o último quadro da luta e não comprova o retrato final.
+glibc 2.31. A repetição de Violent Ken no Linux confirmou também os retratos
+finais. A captura anterior atrasada continua excluída do aceite. Referência:
+`validation/v070-linux-violent-mirror.json`.
 As marcas alaranjadas do retrato derrotado de Violent Ken existem no recurso
 original; não foram introduzidas pela conversão de cores.
 
@@ -77,9 +78,12 @@ bytes originais ao terminar. A simulação e o sorteio não foram alterados.
 O teste do adaptador real falhou antes e passou em 22 casos no Windows, Linux
 Focal e Moto ARM64, incluindo restauração após exceção e exclusão online.
 Uma luta Windows Ryu/Dee Jay confirmou a cor da CPU nos rounds, no final do KO
-e no retrato pós-luta. A repetição visual Android/Linux ainda está pendente.
+e no retrato pós-luta. O Moto confirmou seis sequências de Akuma, Evil Ryu
+e Violent Ken em HD Remix e Classic Arcade, com cores da CPU retidas entre
+rounds, KO e retratos. O índice registra os limites e corrige nomes antigos
+de capturas: `validation/v070-moto-palette-sequences.json`.
 Evidências: `validation/v070-palette-ko-tail.json`.
 
-Aceite visual do novo núcleo Android, cobertura visual restante da matriz e
+Espelhos físicos Android, cobertura visual restante da matriz e
 homologação integrada. Esta evidência não encerra a issue nem substitui
 crossplay, atualização assinada ou homologação final da v0.70.
