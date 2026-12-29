@@ -178,5 +178,69 @@
     "passed": true,
     "case": "Open F4 during F12 reconstruction; preserve progress, refresh slots after completion.",
     "runtime_sha256": "bba1a19f9a8a8f3bfe44c8b9211d5df3f55ee5075365d857bb1a8b157ba7f6f9"
+  },
+  "moto_restart": {
+    "platform": "Moto Edge 50 Pro ARM64",
+    "device": "0089096303",
+    "record_pid": 29914,
+    "replay_pid": 3169,
+    "input": "Production touch UI: Android settings > Save States > Save/Load",
+    "metadata": {
+      "sha256": "d0c2f4b7f4209ca259f41933fc12fb763a272aa1d69893876bb598f679693213",
+      "bytes": 8694,
+      "version": 2,
+      "architecture": 2,
+      "mode": 0,
+      "style": 1,
+      "difficulty": 1,
+      "characters": [
+        0,
+        15
+      ],
+      "colours": [
+        8,
+        6
+      ],
+      "stage": 15,
+      "campaign": 0,
+      "score": 0,
+      "frames": 4286,
+      "input_bytes": 5686,
+      "barriers": 1,
+      "checks": 73
+    },
+    "result": "PASS: State loaded after fresh-process native reconstruction",
+    "integrity": "Trailing SHA-256 verified; 73 reconstruction checkpoints are enforced by production code",
+    "exit": "Native Exit Game returned to Marquee twice; SDL thread ended; app process intentionally remains for Marquee/EOS",
+    "back": "Back key closed the dialog after interception before SDL key consumption",
+    "limitations": [
+      "One HD Remix Arcade state; no cross-architecture or complete campaign claim",
+      "Title-screen timeout reproduced, corrected and physically retested; see native_menu_load_guard.",
+      "No POCO F6 reproduction; online-session teardown pending"
+    ]
+  },
+  "native_menu_load_guard": {
+    "platform": "Moto Edge 50 Pro",
+    "result": "PASS",
+    "case": "Load disabled on title screen, enabled in main menu; same 4286-frame state restored successfully",
+    "preservation": "No change to archive, reconstruction algorithm, checksums or online exclusion",
+    "evidence": [
+      {
+        "path": "touch-tests/state-title-guard-launch.png",
+        "sha256": "7c5e6585d6d55814bc980d833adeba06850563ab70e9113a2e6bc5ff2816ade3"
+      },
+      {
+        "path": "touch-tests/state-title-guard-main.png",
+        "sha256": "de32a554004f9a5fa5609d8cb77e85c257b12ae423c54b6f201c29510673c3d8"
+      },
+      {
+        "path": "touch-tests/state-title-guard-loaded.png",
+        "sha256": "fcd53e4444d3bbcbf5bbfb93ca3a4a5d326bb47e8f0d4b7451d528409fa9e7d9"
+      },
+      {
+        "path": "touch-tests/state-back-fixed.png",
+        "sha256": "f7fa8cd2dbf4560ec9438971d2877a8aab058414a7df5307ab78885205ccaf7f"
+      }
+    ]
   }
 }

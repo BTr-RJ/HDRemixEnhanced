@@ -55,3 +55,16 @@ non-default mappings, Continue, full campaign completion and
 score-specific evidence remain pending. The physical Android UI and the
 normal exit path are not certified by a command-mailbox test. This document
 does not constitute release approval.
+
+## Moto — regressão física de 29/12/2026
+
+Save e Load pela interface de toque: PID 29914 → 3169, 4.286 quadros,
+73 checkpoints completos, arquivo de 8.694 bytes. O arquivo permaneceu
+idêntico após a restauração; o runtime confirmou `State loaded.`.
+Ambas as saídas pelo menu retornaram ao Marquee e encerraram a thread SDL.
+Isso não certifica o encerramento de sessões online nem o POCO F6.
+
+O carregamento fica desabilitado na tela de título até o menu principal,
+evitando uma navegação que ainda não pode ocorrer. A regressão desse bloqueio
+e a restauração posterior passaram no Moto. Voltar fecha o diálogo antes de
+o SDL consumir o evento; pressão e soltura pertencem ao mesmo diálogo.

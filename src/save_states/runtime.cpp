@@ -93,7 +93,8 @@ void Publish(std::string message = {}) {
   view.frame = replay ? replay->frame() : recorder ? recorder->frames() : 0;
   view.total = replay_total;
   view.can_save = view.offline && recording && !record_begin && !save_slot && phase == Phase::kRecording;
-  view.can_load = view.offline && (phase == Phase::kIdle || phase == Phase::kRecording);
+  view.can_load = view.offline && (main_menu || recording) &&
+      (phase == Phase::kIdle || phase == Phase::kRecording);
 }
 void Cancel(std::string message) {
   if (replay) replay->Cancel();
@@ -245,6 +246,8 @@ void Pump(uint8_t* base) {
     else if (request == Request::kList) list_requested = true;
     else if (storage->Busy() || reservation || save_slot) Publish("A save-state operation is already in progress.");
     else if (request == Request::kSave && recording && phase == Phase::kRecording) save_slot = slot;
+    else if (request == Request::kLoad && !main_menu && !recording)
+      Publish("Reach the main menu before loading a state.");
     else if (request == Request::kLoad && (phase == Phase::kIdle || phase == Phase::kRecording)) {
       identity.configuration = Configuration();
       if (!storage->Load(slot, CurrentContext(base))) Publish("Could not start loading.");
