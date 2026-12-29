@@ -1,0 +1,37 @@
+{
+  "status": "PASS for revision-3 second-opponent campaign restoration after native process exit",
+  "source_pid": 15706,
+  "restarted_pid": 16368,
+  "source_exit": "2026-12-29 05:39:43.402",
+  "restored": "2026-12-29 05:41:59.815",
+  "flow": "Linux F5/F4 created M. Bison vs Fei Long slot; F12 restored it after defeat; ordinary controller inputs won 2-0 and reached Ken; F5 saved the next opponent. The source exited natively before the fresh process loaded via F12.",
+  "archive": {
+    "bytes": 23934,
+    "sha256": "9476d6014bf2be39b610451cdb75c971399f9db2deda675e6ad5dfc3de2e0b24",
+    "frames": 4613,
+    "characters": [
+      8,
+      4
+    ],
+    "difficulty": 1,
+    "stage": 4,
+    "campaign": 1,
+    "journal_barriers_checks": [
+      20706,
+      2,
+      79
+    ]
+  },
+  "validation": "All 79 mandatory checkpoints matched. The second process retained the exact archive and displayed M. Bison / Ken at campaign step 2.",
+  "limitations": [
+    "Linux x64 only; no additional architecture portability claim.",
+    "Does not close the broader campaign/score/account matrix or Android Continue.",
+    "Source logged a pre-existing GPU ringbuffer shutdown warning after clean exit. No new shutdown fix is claimed."
+  ],
+  "files": {
+    "state-probe/linux-save-mirror-bison-tail-m/campaign-second-opponent.hdrstate": "9476d6014bf2be39b610451cdb75c971399f9db2deda675e6ad5dfc3de2e0b24",
+    "state-probe/linux-save-mirror-bison-tail-m/second-opponent-slot.png": "8b0421de1b655594130cec9668b2f69acf169e2bd733ce53acf99c399f1d9211",
+    "state-probe/linux-save-mirror-campaign-restart-n/game.log": "01e348c330f884bc7843ba046c4e5643e3e0c5202870f320b62a8e7cfcc7ce9e",
+    "state-probe/linux-save-mirror-campaign-restart-n/restored-slot.png": "40192b80aef97c4b34215724c8c835d242ee5dc6683ae829bd6985a6ad8f3a40"
+  }
+}

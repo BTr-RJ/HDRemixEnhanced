@@ -61,6 +61,12 @@ slot hash and touch preferences were preserved. See
 `validation/v070-save-state-moto-format3.json`. Continue was not accepted in this
 physical recording; its Android-specific replay remains unverified.
 
+A further revision-3 Linux test saved after M. Bison defeated Fei Long and
+reached Ken. The source process exited natively before a new process loaded
+the 23,934-byte slot through Quick Load. All 4,613 frames and 79 mandatory
+checkpoints matched; campaign step 2, stage and difficulty remained in the
+slot UI. See `validation/v070-linux-campaign-restart.json`.
+
 The broader campaign matrix, account
 preservation across later live play, non-default controller ownership and
 integrated online exclusion still require completion. Earlier physical Moto
