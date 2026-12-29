@@ -1,3 +1,4 @@
+#include "save_states/replay_reservation.h"
 // The online service state machine over a scripted channel: what the game sends the EOS bridge, how it reads the
 // answers, Online Match advertisements and searches, the match and its peer, the secret characters, the loss of the link
 // and the rule that nothing is attempted without a bridge. Headless: no sockets, no threads, no window.
@@ -474,6 +475,31 @@ void TestExternalSessionReservations() {
   CHECK(!rig.service->ReserveExternalSession(Source(255)));
 }
 
+void TestReplayReservationProtectsEffectsUntilUnwound() {
+  using namespace ssf2t::save_states;
+  Rig rig;
+  const Context offline{.known_offline = true};
+  { ReplayReservation unknown(*rig.service, {}); CHECK(!unknown && !PersistentEffectsSuppressed()); }
+  {
+    ReplayReservation original(*rig.service, offline);
+    CHECK(original && original.Valid(offline) && PersistentEffectsSuppressed());
+    ReplayReservation duplicate(*rig.service, offline); CHECK(!duplicate);
+    ReplayReservation moved(std::move(original));
+    CHECK(!original && moved.Valid(offline));
+    CHECK(!moved.Valid({.known_offline = true, .queue = true}));
+    rig.service->ObserveExternalSession(OnlineService::ExternalSession::kSocialRoom, true);
+    CHECK(!moved.Valid(offline) && PersistentEffectsSuppressed());
+    rig.service->ObserveExternalSession(OnlineService::ExternalSession::kSocialRoom, false);
+    CHECK(!moved.Valid(offline) && PersistentEffectsSuppressed());
+  }
+  CHECK(!PersistentEffectsSuppressed() && !rig.service->OfflineOperationActive());
+  CHECK(g_reconstruction_effects.Begin(999));
+  { ReplayReservation occupied(*rig.service, offline); CHECK(!occupied && !rig.service->OfflineOperationActive()); }
+  g_reconstruction_effects.End(999);
+  { ReplayReservation fresh(*rig.service, offline); CHECK(fresh.Valid(offline)); }
+  CHECK(!PersistentEffectsSuppressed());
+}
+
 void TestLateTransportInvalidatesOfflineOperation() {
   for (auto link : {NetplayLink::kConnecting, NetplayLink::kConnected, NetplayLink::kFighting}) {
     Rig rig;
@@ -554,6 +580,7 @@ void TestOfflineOperationExcludesSessionCreation() {
 int main() {
   TestExternalSessionReservations();
   TestLateTransportInvalidatesOfflineOperation();
+  TestReplayReservationProtectsEffectsUntilUnwound();
   TestOfflineOperationExcludesSessionCreation();
   TestInviteSwitchRequiresLeaveAcknowledgement();
   std::printf("online service tests\n");

@@ -230,6 +230,7 @@ set(SSF2T_SOURCES
     src/log_path.cpp
     src/modal_dialog.cpp
     src/netplay_hook.cpp
+    src/save_states/effects_hook.cpp
     src/online_menu.cpp
     src/online_menu_hook.cpp
     src/online_page.cpp
@@ -521,6 +522,14 @@ target_include_directories(ssf2t_offline_palette_tests PRIVATE src)
 target_compile_options(ssf2t_offline_palette_tests PRIVATE -UNDEBUG)
 add_dependencies(ssf2t_runtime_tests ssf2t_offline_palette_tests)
 add_test(NAME ssf2t_offline_palette_tests COMMAND ssf2t_offline_palette_tests)
+
+add_executable(ssf2t_save_state_effects_tests EXCLUDE_FROM_ALL tests/save_state_effects_tests.cpp)
+target_include_directories(ssf2t_save_state_effects_tests PRIVATE src)
+target_compile_features(ssf2t_save_state_effects_tests PRIVATE cxx_std_20)
+target_compile_options(ssf2t_save_state_effects_tests PRIVATE -UNDEBUG)
+target_link_libraries(ssf2t_save_state_effects_tests PRIVATE Threads::Threads)
+add_dependencies(ssf2t_runtime_tests ssf2t_save_state_effects_tests)
+add_test(NAME ssf2t_save_state_effects_tests COMMAND ssf2t_save_state_effects_tests)
 
 add_executable(ssf2t_save_state_archive_tests EXCLUDE_FROM_ALL tests/save_state_archive_tests.cpp
     src/save_states/archive.cpp src/updater/sha256.cpp src/updater/update_paths.cpp)
