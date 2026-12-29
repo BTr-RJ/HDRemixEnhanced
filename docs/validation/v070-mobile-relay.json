@@ -1,0 +1,85 @@
+{
+  "scenario": "Moto cellular / Linux LAN; High Latency delay 3 rollback 12; verified EOS Relay",
+  "linux": [
+    {
+      "frames": 10114,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 335,
+      "mismatches": 0,
+      "waits": 47
+    },
+    {
+      "frames": 11745,
+      "restores": 1,
+      "replay": 9,
+      "checksums": 390,
+      "mismatches": 0,
+      "waits": 246
+    }
+  ],
+  "android": [
+    {
+      "frames": 10126,
+      "restores": 11,
+      "replay": 70,
+      "checksums": 336,
+      "mismatches": 0,
+      "waits": 58
+    },
+    {
+      "frames": 11731,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 390,
+      "mismatches": 0,
+      "waits": 254
+    }
+  ],
+  "interruption": {
+    "test": "Brief mobile-data interruption during owned test session; Wi-Fi already disabled",
+    "started_unix_ns": 1798542472581695200,
+    "disabled_unix_ns": 1798542472713435200,
+    "restored_unix_ns": 1798542480797245400,
+    "mobile_data_after": "1"
+  },
+  "network_proof": {
+    "wifi_on": "0",
+    "default_network": "186",
+    "cellular_transport_present": true,
+    "cellular_validated": true,
+    "default_transport_verified": "CELLULAR",
+    "default_network_validated": true
+  },
+  "traffic": {
+    "scope": "Observed bridge loopback input only; no claim of complete game or WAN traffic",
+    "counters": [
+      {
+        "pid": 37873,
+        "delay_ms": 0,
+        "jitter_ms": 0,
+        "drop_every": 0,
+        "out_packets": 0,
+        "in_packets": 22583,
+        "out_bytes": 0,
+        "in_bytes": 728058,
+        "sent": 22583,
+        "lost": 0,
+        "cancelled": 0,
+        "errors": 0,
+        "overflow": 0,
+        "oversize_bypass": 0,
+        "peak_queue": 0
+      }
+    ]
+  },
+  "status": "Directed fights passed determinism, native exit and new-room recovery; same-room reconnection exposed host lobby destruction and requires fix validation",
+  "cause": "After initial peer timeout retained room, subsequent route failure reached unconditional CloseLobby; host UI still showed empty room but EOS no longer advertised it",
+  "recovery": "Second lobby created and played in the same processes; does not count as same-room recovery",
+  "preservation": {
+    "wifi_restored": true,
+    "mobile_data_restored": true,
+    "quick_save_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb"
+  },
+  "published": false
+}
