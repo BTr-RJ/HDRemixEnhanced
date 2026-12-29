@@ -37,3 +37,10 @@ Pass `-e slot 1` through `-e slot 9` to inspect a separate test slot without
 replacing Quick Save. Values outside one decimal digit are rejected.
 It must never be used as evidence of clean shutdown: instrumentation restarts
 the target process. The helper is excluded from every game package.
+
+`ProfileEvidenceInstrumentation` exports only SHA-256 hashes and sizes of the
+app's persistent files and shared preferences for update comparisons. It skips
+logs, locks and cache directories, checks canonical path containment, and caps
+the inventory at 4 GiB and 4,096 files. Private file contents are never exported.
+Run only after native gameplay has exited; instrumentation replaces the target
+process and is not shutdown evidence. The helper is excluded from game packages.
