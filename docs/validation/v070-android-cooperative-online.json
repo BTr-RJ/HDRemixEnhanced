@@ -1,0 +1,83 @@
+{
+  "status": "PASS: targeted Relay match, rematch and native exit with cooperative Android runtime",
+  "date": "2026-12-29",
+  "runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+  "apk_sha256": "1bb32160f5a3cca99c80b962fbc7fd36fd789e8155a5f97da1a3fa6ce5b34148",
+  "transport": "EOS verified Relay",
+  "profile": "High Latency delay3 rollback12",
+  "lobby_capacity": 6,
+  "participants": 2,
+  "results": {
+    "linux": [
+      {
+        "frames": 3071,
+        "restores": 2,
+        "replay": 22,
+        "checksums": 101,
+        "mismatches": 0,
+        "waits": 27
+      },
+      {
+        "frames": 3467,
+        "restores": 2,
+        "replay": 12,
+        "checksums": 114,
+        "mismatches": 0,
+        "waits": 31
+      }
+    ],
+    "android": [
+      {
+        "frames": 3071,
+        "restores": 18,
+        "replay": 31,
+        "checksums": 101,
+        "mismatches": 0,
+        "waits": 35
+      },
+      {
+        "frames": 3467,
+        "restores": 27,
+        "replay": 58,
+        "checksums": 114,
+        "mismatches": 0,
+        "waits": 35
+      }
+    ]
+  },
+  "total_frames": 6538,
+  "total_checksums": 215,
+  "mismatches": 0,
+  "native_exit": {
+    "android": "11:49:53.922, same PID8605, no guest/SDL/GPU-command threads remaining",
+    "linux": "11:50:22.127, PID2631, exit code0",
+    "method": "Native Leave Lobby and Exit Game menus; no forced termination"
+  },
+  "preservation": {
+    "files": 55,
+    "unchanged": 53,
+    "changed": [
+      "shared_prefs/EOS_KeychainPreferences.xml",
+      "shared_prefs/marquee.xml"
+    ],
+    "slots_controls_originals_preserved": true,
+    "note": "Marquee profile/route intentionally changed to High Latency/Relay; EOS preferences changed through authentication."
+  },
+  "limitations": [
+    "Two combatants; this run does not certify late spectators or every profile/route.",
+    "After Android Leave Lobby at11:49:09.371, Linux classified peer cleanup as timeout at11:49:14.899. This post-match behavior still needs investigation; it did not interrupt either completed fight.",
+    "Does not establish the cause of the earlier interrupted session or the POCO F6 report.",
+    "Native guest teardown acceptance is not proof of leak-free EOS/host teardown.",
+    "No performance A/B claim; release acceptance remains NO-GO."
+  ],
+  "files": {
+    "android-thread-exit/online-g/linux-game.log": "fc81c9fc28d4d6001df4a93b76ad30146b3c1007143345a99aaaa55523d6b7bb",
+    "android-thread-exit/online-g/linux-eos-final.log": "042807724b8cd92b2302ece57ccbfc07de1baae3f1021fb6772df2d3fa86a67d",
+    "android-thread-exit/online-g/linux-exit-code": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "android-thread-exit/profile-after-g.json": "739c593b9cab6635b0bbb057df92224c5adf00e2578e8c9010f51c8bbd6f91e3",
+    "android-thread-exit/live-g-after/boot-filtered.log": "8b7ed9691d3c8ca92e4cc5eb38af9b0a3da420427c142b9a9939490578bd9864",
+    "android-thread-exit/live-g-after/maps.txt": "a5018e7ad35b70e6c303f3b144b2ba2962302d9f4662c7686897761dcb9b4c13",
+    "android-thread-exit/live-g-after/native-frames.txt": "23527f5fedeb5b14953a0070522893928d837426c7e4fdbc4243371f7cdb004e",
+    "android-thread-exit/live-g-after/threads.txt": "1e2460f9e07f36087e12d3b1375b51ed308afa28c956999d5c7ef666f1daf3de"
+  }
+}
