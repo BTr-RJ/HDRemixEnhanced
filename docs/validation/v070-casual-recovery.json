@@ -1,0 +1,111 @@
+{
+  "status": "Partial: lobby retention and re-entry reproduced; unplanned subsequent native lobby timeout remains under investigation",
+  "scenario": "High Latency 3/12, Linux LAN and Moto cellular, verified Relay",
+  "bridge_sha256": {
+    "libssf2t_eos_bridge.so": {
+      "bytes": 715664,
+      "sha256": "71cb2e97a6ae4f49f5ed4e93fc1e3d09355bd0d74899327140d3ad49ece48a54"
+    },
+    "ssf2t-eos-bridge.dll": {
+      "bytes": 808960,
+      "sha256": "9c10ec6864615cb1a586e529cf99f23b937b407f5264c85ee2038875bc1f17d4"
+    },
+    "ssf2t_eos_bridge": {
+      "bytes": 752064,
+      "sha256": "c2be68337f39dbae03e1699f1ea539bdf1418e4f06f26f856ad7a5be06bfecab"
+    }
+  },
+  "policy_failure": {
+    "before": "Old running bridge e53423bd... destroyed the room on incompatible policy",
+    "after": "New running bridge c2be6833... retained the same room after Direct/Relay refusal; Relay entry then started a fight"
+  },
+  "controlled_interruption": {
+    "started_unix_ns": 1798543949706470600,
+    "duration_requested_s": 8,
+    "disabled_unix_ns": 1798543949788473300,
+    "restored_unix_ns": 1798543957867853200,
+    "mobile_data_after": "1"
+  },
+  "recovery": {
+    "same_room_session": "7bface953abd30c8",
+    "same_linux_pid": 39051,
+    "route_failure_after_timeout": "menu_route=unavailable followed by retained_after_connection_failure, then verified Relay re-entry",
+    "linux_fights": [
+      {
+        "frames": 2402,
+        "restores": 1,
+        "replay": 1,
+        "checksums": 78,
+        "mismatches": 0,
+        "waits": 38
+      },
+      {
+        "frames": 3774,
+        "restores": 0,
+        "replay": 0,
+        "checksums": 124,
+        "mismatches": 0,
+        "waits": 99
+      }
+    ],
+    "android_fights": [
+      {
+        "frames": 11731,
+        "restores": 0,
+        "replay": 0,
+        "checksums": 390,
+        "mismatches": 0,
+        "waits": 254
+      },
+      {
+        "frames": 2412,
+        "restores": 0,
+        "replay": 0,
+        "checksums": 79,
+        "mismatches": 0,
+        "waits": 48
+      },
+      {
+        "frames": 3788,
+        "restores": 1,
+        "replay": 12,
+        "checksums": 125,
+        "mismatches": 0,
+        "waits": 120
+      }
+    ],
+    "limitation": "Second fight ended unexpectedly after native HostNetEventCB drop warnings; GGPO checksums had no divergences. Re-entry alone is not a stability pass."
+  },
+  "fresh_process_comparison": {
+    "linux_pid": 39924,
+    "linux_fights": [
+      {
+        "frames": 7313,
+        "restores": 1,
+        "replay": 10,
+        "checksums": 242,
+        "mismatches": 0,
+        "waits": 31
+      },
+      {
+        "frames": 4519,
+        "restores": 0,
+        "replay": 0,
+        "checksums": 149,
+        "mismatches": 0,
+        "waits": 56
+      }
+    ],
+    "result": "Two normal results including rematch; fresh process path does not reproduce the timeout",
+    "android_rematch": {
+      "frames": 4519,
+      "restores": 13,
+      "replay": 18,
+      "checksums": 149,
+      "mismatches": 0,
+      "waits": 64
+    }
+  },
+  "scope": "No GGPO protocol or deterministic state change; persistent Casual host only; Ranked/Tournament/assigned duels excluded",
+  "published": false
+}
