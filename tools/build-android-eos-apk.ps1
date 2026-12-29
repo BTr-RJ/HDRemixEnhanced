@@ -136,6 +136,7 @@ if ($TitleUpdate) {
     $assets = New-Item -ItemType Directory -Path (Join-Path $work 'assets')
     Copy-Item -LiteralPath (Join-Path $root 'assets\launcher\header-art.png') -Destination (Join-Path $assets.FullName 'marquee-header.png')
     $notices = Get-Content -Raw -Encoding UTF8 -LiteralPath @(
+        (Join-Path $root 'CREDITS.md'),
         (Join-Path $root 'packaging\licenses\THIRD-PARTY-LICENSES.txt'),
         (Join-Path $root 'packaging\licenses\ReXGlue-LICENSE.txt'))
     [IO.File]::WriteAllText((Join-Path $assets.FullName 'marquee-licenses.txt'), ($notices -join "`n`n"))
