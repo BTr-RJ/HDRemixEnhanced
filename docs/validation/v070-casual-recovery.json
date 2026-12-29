@@ -50,14 +50,6 @@
     ],
     "android_fights": [
       {
-        "frames": 11731,
-        "restores": 0,
-        "replay": 0,
-        "checksums": 390,
-        "mismatches": 0,
-        "waits": 254
-      },
-      {
         "frames": 2412,
         "restores": 0,
         "replay": 0,
@@ -104,8 +96,33 @@
       "checksums": 149,
       "mismatches": 0,
       "waits": 64
+    },
+    "android_fights": [
+      {
+        "frames": 7313,
+        "restores": 42,
+        "replay": 56,
+        "checksums": 242,
+        "mismatches": 0,
+        "waits": 34
+      },
+      {
+        "frames": 4519,
+        "restores": 13,
+        "replay": 18,
+        "checksums": 149,
+        "mismatches": 0,
+        "waits": 64
+      }
+    ],
+    "native_exit": {
+      "linux": 0,
+      "android_clean_exit": "2026-12-29 08:51:54.220",
+      "android_sdl_thread_end": "08:51:55.005"
     }
   },
   "scope": "No GGPO protocol or deterministic state change; persistent Casual host only; Ranked/Tournament/assigned duels excluded",
-  "published": false
+  "published": false,
+  "quick_save_unchanged": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+  "android_log_scope": "boot.log appends across processes; rows scoped to observed process lifetime by timestamp"
 }
