@@ -1,0 +1,162 @@
+{
+  "status": "PASS within the reviewed scope; full colour-policy matrix remains open",
+  "date": "2026-12-29",
+  "platform": "Linux x64 BC-250",
+  "cases": [
+    {
+      "label": "hdr-akuma-recapture",
+      "sampled_colours": [
+        10,
+        0
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-phase-0-0-1-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-post-followup-0-small.png",
+        "vs": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-phase-3-0-0-small.png"
+      },
+      "completed_to_continue": true
+    },
+    {
+      "label": "classic-akuma-random",
+      "sampled_colours": [
+        10,
+        0
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-phase-0-0-0-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-post-followup-0-small.png",
+        "vs": "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-phase-3-0-0-small.png"
+      },
+      "completed_to_continue": true
+    },
+    {
+      "label": "hdr-evil-random",
+      "sampled_colours": [
+        8,
+        4
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-phase-0-0-1-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-post-followup-0-small.png",
+        "vs": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-phase-3-0-0-small.png"
+      },
+      "completed_to_continue": true
+    },
+    {
+      "label": "classic-evil-random",
+      "sampled_colours": [
+        0,
+        3
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-selection-recapture-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-phase-0-0-0-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-post-followup-0-small.png",
+        "vs": "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-phase-3-0-0-small.png"
+      },
+      "completed_to_continue": true
+    },
+    {
+      "label": "hdr-violent-random",
+      "sampled_colours": [
+        4,
+        6
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-phase-0-0-0-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-post-followup-0-small.png",
+        "vs_separate_encounter": "state-probe/linux-save-mirror-vs-recapture-m/hdr-violent-vs-only-vs-burst-2-small.png"
+      },
+      "completed_to_continue": true
+    },
+    {
+      "label": "classic-violent-random",
+      "sampled_colours": [
+        4,
+        7
+      ],
+      "round_samples": 3,
+      "reviewed_images": {
+        "selection": "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-selection-small.png",
+        "fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-phase-0-0-0-small.png",
+        "post_fight": "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-post-followup-0-small.png",
+        "vs_separate_encounter": "state-probe/linux-save-mirror-classic-vs-n/classic-violent-vs-only-vs-burst-0-small.png"
+      },
+      "completed_to_continue": true
+    }
+  ],
+  "executable_sha256": "32db764ab51ebcdb58923027c7ff672d64937547b7c270ecf301a6760e1c81b2",
+  "settings": {
+    "cpu_palette": "Random",
+    "classic_arcade_colour": true,
+    "akuma": true,
+    "evil_ryu": true,
+    "violent_ken": true
+  },
+  "method": "Native menu/controller input only; read-only phase/colour observation and screenshots. No simulation writes for this evidence.",
+  "limitations": [
+    "Sampling starts after the first VS event; transient earlier phase-0 values are excluded.",
+    "Native carrier character IDs do not identify the extra characters; actual portraits and labels were reviewed.",
+    "Classic Evil Ryu selection was recaptured separately; the earlier selection image still showed Akuma.",
+    "HDR Violent Ken VS was recaptured against Cammy; the fight/post-fight sequence is against Fei Long. Do not claim one continuous same-opponent image series.",
+    "Classic Violent Ken original Arcade VS image is too dark. Case N burst 0 recaptures a readable VS against Cammy; fight/post-fight in case L were against Blanka. These are separate encounters.",
+    "HDR Akuma first phase-0 image still shows VS; the next round image is used for fight review.",
+    "Akuma retains the existing silhouette portrait artwork; no new artwork was introduced.",
+    "Six sequences and sampled stable round colours do not establish all ten colour choices or every policy on all platforms."
+  ],
+  "native_exit": {
+    "case_l": "10:33:13.163, exit 0",
+    "case_m": "10:38:02.469, exit 0",
+    "case_n": "10:45:39.534, exit 0"
+  },
+  "files": {
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-phase-0-0-0-small.png": "8d920099e3f868dc505a4fb2cb0a17d256a41eae1d8fd1e9a2993724f15e2cad",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-phase-3-0-0-small.png": "4e4a88480a55fdedddfc4539dce8763092e9e3d367af4db3daa544b9a1c12314",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-post-followup-0-small.png": "00447603fdb179363b843d8a752e5913c80897f356705a3bbb5fa4df1b3d16b5",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random-selection-small.png": "cd518bf02fb0504d81100c2500c8aff834f789f5ea0ea3d3d14992f0811ddd51",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-akuma-random.json": "2562ee1620106016953029408f7dbacc84d52766f6fa14470288020f75ed4bf0",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-phase-0-0-0-small.png": "ef118da5fd67a1c20862d78fa5707265824778caf39d827c94a4d775d3df7b46",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-phase-3-0-0-small.png": "7f9f94c6834dcb11f36da006889688cf7c23bf6e087d9e8fd11c7b8d5e1842d7",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random-post-followup-0-small.png": "5a4f7a4a050444dad950d8ca822881ffc622a66d63d33de24def8678c08df72e",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-random.json": "f55109f70d9a0dda6f38c74b66dcc06e759c85639cced5c80268b55318883c6a",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-evil-selection-recapture-selection-small.png": "f0a2e628d6e46c820f4c7333ce33c34fe3a5a113c6051298a4b06c521a9181e7",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-phase-0-0-0-small.png": "0cbd6d4b79055fcde8216bb99c07d88a05cc038c57accedf27e3740da44f3904",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-post-followup-0-small.png": "736467be5c67fa4797378405b8f23c269b77d067effd61f0da0ede9ce8d79329",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random-selection-small.png": "1181f7227126fe7fa742923113becd8fd8994d7089f2cf045474b851986b28c9",
+    "state-probe/linux-save-mirror-arcade-matrix-l/classic-violent-random.json": "9b5994a68ce0cea71234cf2d1c892b6268896b0b7ce15bbf3084238766152277",
+    "state-probe/linux-save-mirror-arcade-matrix-l/exit-code": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "state-probe/linux-save-mirror-arcade-matrix-l/game.log": "d9ce2bab9996b27a84fc58500363e19e0b6e7f1e61650532d3a667bca88140c6",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-phase-0-0-1-small.png": "44e9bb49bfd8ff8fff5576486ef9fea33c223557fd96e00c1995fe3dab9d6668",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-phase-3-0-0-small.png": "b96c3e96c43db5367d6ed1ca41ef34612d9b09ec920e0212dda68fb8290f7978",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-post-followup-0-small.png": "8822153e6ade2e90bc204b509424e9c0fe5f3a7df12d3fbc0af1169cf3e1253b",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture-selection-small.png": "c8621100d7a00c9cb4b9d279edcda77ad07ada3d055b06176a83790ec64c1ad1",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-akuma-recapture.json": "646ab9ec41378f6ca3b7301be25d1494010a5c17ae2316aa66e85a7443b71674",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-phase-0-0-1-small.png": "1dbfe78f6dae9eb93fc32f229edf32543aee1f64f2f8e4ab92f465a8b2391586",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-phase-3-0-0-small.png": "30dbd9488860482c736fc22bdf9f25ca8056b14b80c9a1f7f0a655569277ee5f",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-post-followup-0-small.png": "9219bc26fc7d428075850861b8a4024a4b6847f8f7d1e1320ba4ded216cd8cbe",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random-selection-small.png": "5630d68966683a99995e1736ec48b27cf20d689af96bd8dab5bf0bba6a63cce9",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-evil-random.json": "3aa168d4417e433faeedd0d7bc731ac2a00eb8ede8629dca09bb0672c2744848",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-phase-0-0-0-small.png": "3e87d4db66fe517d3a5f800b005a0e2e3c43ee5073589b5b0debd4f624f4d1e6",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-post-followup-0-small.png": "c3b5c2172d2c6560dcecc453e86a8ec598db353b114ea8b9d603b61039515be0",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random-selection-small.png": "dbe2e9e30bb8a4ed61375adadc093c4f94a43b33a566c515dd4be57122e0fb8e",
+    "state-probe/linux-save-mirror-arcade-matrix-l/hdr-violent-random.json": "08de49b9d80a5569853ab1bc376d44529530618dc67e8685e8aebff491e99d35",
+    "state-probe/linux-save-mirror-classic-vs-n/classic-violent-vs-only-vs-burst-0-small.png": "d9d2348d1a4c505632b422f9fb6bc4d19ecf493f7455305f27f3f5bb954e5128",
+    "state-probe/linux-save-mirror-classic-vs-n/classic-violent-vs-only.json": "8f427dcabf43b5c48d7ba0c90c0f40c94503c9c32438543aee9c00da9149bbc5",
+    "state-probe/linux-save-mirror-classic-vs-n/exit-code": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "state-probe/linux-save-mirror-classic-vs-n/game.log": "a87558a3d0763e3abfd2c096d4e8d80b0d9971cc50c198ca59ab94ae4f42cee7",
+    "state-probe/linux-save-mirror-vs-recapture-m/exit-code": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "state-probe/linux-save-mirror-vs-recapture-m/game.log": "ab44b132ba4cbb3a77ca39be3989c92a1547a040e4fd7b80839ffcbc002f9719",
+    "state-probe/linux-save-mirror-vs-recapture-m/hdr-violent-vs-only-vs-burst-2-small.png": "7d6e0465aba3ddcfca219ca5fc991f3deaba5c8712721d640fdcc9b76d2fa252",
+    "state-probe/linux-save-mirror-vs-recapture-m/hdr-violent-vs-only.json": "a3288383dbc3def6f7214748783b15934d1b06d2e06e27642f884125797a66b7"
+  },
+  "runtime_sha256": "59b24f80e13a6eff8cc329365bca6c3bb89fbf749dc2a34512482c275a596fa3"
+}
