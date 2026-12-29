@@ -1,0 +1,24 @@
+{
+  "status": "Standard PASS; Portable build and final SDK/repair checks pending",
+  "version_from": "0.65.0",
+  "version_to": "0.70.0",
+  "environment": "Windows Sandbox, networking disabled, local TLS feed, original Ed25519 verification",
+  "package_sha256": "cd05c6f1f085c8c00ed27d2a4a9337ddf8948d664f659c1cc63464a5beb77dc7",
+  "fix_commits": [
+    "7f9f0a1",
+    "9c496bd"
+  ],
+  "cause": "Published v0.65 bootstrap absent from worker and runtime pin allowlists; runtime DLL must precede the launcher in the replacement plan",
+  "guards": "Exact prior file hashes, signed package, pinned plan and all target hashes retained; launcher installed last",
+  "standard": {
+    "passed": true,
+    "protected_files_unchanged": 36,
+    "bundled_characters_present": 16,
+    "expected_launcher_sha256": "5e131edec43c0108dc769d4365ce6df9150b73de465445a036595eb18461bd0e",
+    "activation": "Native Restart to update; locally compiled runtime reports 0.70.0"
+  },
+  "portable": {
+    "status": "Building after relocation of the same cache; toolchain remains a shared read-only host mapping"
+  },
+  "published": false
+}
