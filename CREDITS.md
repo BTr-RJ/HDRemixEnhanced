@@ -3,7 +3,7 @@
 ## Special Thanks
 
 - **SauloB — SSF2T-HDREMIX-RECOMPILED 0.4.0**. Thank you for the original native recompilation that laid the foundation for this project. [Project on GitHub](https://github.com/saulob/ssf2t-hd-remix-recompiled/)
-- **irregularthanis — GGPO-NEXT 1.0**. Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play. [Project on GitHub](https://github.com/irregularthanis/ggpo-next/)
+- **irregularthanis — GGPO-NEXT 1.1.0**. Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play. [Project on GitHub](https://github.com/irregularthanis/ggpo-next/)
 
 HD Remix Enhanced is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by Capcom or
 Epic Games. It contains no file of the original game: it runs from the player's own copy.
@@ -18,7 +18,7 @@ Epic Games. It contains no file of the original game: it runs from the player's 
 ## Rollback netcode
 
 - **[GGPO-Next](https://github.com/irregularthanis/ggpo-next)** by **irregularthanis**, the rollback library that
-  online matches run on (v1.0.0, MIT License, with local changes in `patches/ggpo`).
+  online matches run on (v1.1.0, MIT License, with local changes in `patches/ggpo`).
 - **[GGPO](https://github.com/pond3r/ggpo)**, the original rollback networking SDK by **Tony Cannon**, GroundStorm
   Studios (MIT License). GGPO-Next is a fork of it and keeps its copyright.
 
