@@ -1,0 +1,95 @@
+{
+  "status": "PASS for the listed Linux update and SDK contracts; release remains NO-GO",
+  "public_release_unchanged": "0.65.0",
+  "updates": [
+    {
+      "mode": "Portable",
+      "from_version": "0.65.0",
+      "to_version": "0.70.0",
+      "protected_files": 60,
+      "protected_files_unchanged": true,
+      "characters_verified": 16,
+      "updater_signature_verified": true,
+      "runtime_sha256": "e7bf3c3e1a517528eeb05da1e84edfda4cc9f06ee797410e53a9504c21c3948f",
+      "package_sha256": "598feaef1697fac08a9b07d64744ec79289feedafb7b0560ea692401f8722e15",
+      "active_pid": 28602,
+      "activation": "Native Restart to update; new process reports 0.70.0",
+      "environment": "BC-250, isolated KWin desktop, signed local TLS feed; not public deployment"
+    },
+    {
+      "mode": "Standard",
+      "from_version": "0.65.0",
+      "to_version": "0.70.0",
+      "protected_files": 60,
+      "protected_files_unchanged": true,
+      "characters_verified": 16,
+      "updater_signature_verified": true,
+      "runtime_sha256": "5f35a7f76fd595f19a6b2c0572c085945e823b42a3dc651b82f1abf5f7185a36",
+      "package_sha256": "598feaef1697fac08a9b07d64744ec79289feedafb7b0560ea692401f8722e15",
+      "active_pid": 32601,
+      "activation": "Native Restart to update; new process reports 0.70.0",
+      "environment": "BC-250, isolated KWin desktop, signed local TLS feed; not public deployment",
+      "cache": "The same incremental cache was relocated inside Standard after containment validation correctly rejected a symbolic link"
+    }
+  ],
+  "repair": {
+    "version": "0.70.0",
+    "mode": "Standard",
+    "file": "evil_ryu_hd_palette.bin",
+    "sha256": "8ff6e5e1284f50659cce0a9e68113ad1588b7e4dfa972022a8fcfa9ee2c255dc",
+    "repaired_automatically": true,
+    "pid": 32859,
+    "entry": "Official main bootstrap AppImage",
+    "original_preserved": "/home/deck/.cache/hdremix-v070/update/repair-original-evil-ryu-hd-palette.bin",
+    "limitation": "Direct launch of the internal compiled runtime did not repair the missing file; it intentionally contains no duplicate character assets. Main package entry restored it automatically."
+  },
+  "sdk": {
+    "platform": "linux",
+    "version": "0.70.0",
+    "prepare_exit": 0,
+    "ready_marker_verified": true,
+    "protected_files_unchanged": 60,
+    "seconds": 12.016,
+    "package_sha256": "598feaef1697fac08a9b07d64744ec79289feedafb7b0560ea692401f8722e15",
+    "scope": "RecompLauncher environment contract: resume preparation from already imported XBLA/TU023; no new toolchain; not external launcher UI certification",
+    "start_pid": 36629,
+    "start_environment_verified": true,
+    "start_uses_selected_data": true
+  },
+  "packaging": {
+    "package": "HDRemixEnhanced-v0.70.0-linux-x64-bootstrap.AppImage",
+    "bytes": 52992320,
+    "sha256": "598feaef1697fac08a9b07d64744ec79289feedafb7b0560ea692401f8722e15",
+    "source_inputs_compared": 660,
+    "characters": 16,
+    "natives": {
+      "usr/bin/HDRemixEnhanced": {
+        "sha256": "ac8bdc8d8739b18141d1da936423845a4437066d86c33b529b5ea066ef711658",
+        "max_glibc": "2.29"
+      },
+      "usr/bin/librexruntime.so": {
+        "sha256": "a479a41fedcf34d8955956d021a3ef6a78e54f6ca4d47bd070aa55adf904678f",
+        "max_glibc": "2.30"
+      },
+      "source/eos/ssf2t_eos_bridge": {
+        "sha256": "e53423bd1a1157cbc21f2132aba4fed875856451b88b012a5a313d199cc06995",
+        "max_glibc": "2.14"
+      },
+      "source/tools/rexglue/linux-amd64/bin/rexglue": {
+        "sha256": "09c9b19c88da7a29798887db67e3788ecba78692bb82b5573125c0258277601f",
+        "max_glibc": "2.30"
+      }
+    },
+    "status": "Content, source kit, resources and glibc passed; installation/update acceptance remains pending"
+  },
+  "path_correction": {
+    "ggpo_sha256": "e8de389f51c77925ec8dd057c36e7191d290292074dff30fb3e3e4c288571386",
+    "runtime_sha256": "a479a41fedcf34d8955956d021a3ef6a78e54f6ca4d47bd070aa55adf904678f",
+    "scope": "Diagnostic source-path mapping only; sources and gameplay unchanged; original validated binaries retained"
+  },
+  "evidence": {
+    "linux-update-portable-active.png": "062f9ba71854da9096ce7c5fd4555e0d6d7a2d98f64d844896453d0d18ee0c54",
+    "linux-update-standard-active.png": "ca4291e51b8714477b658559e33ab26f3b85cbbe28401d456c2a162f237522eb",
+    "linux-sdk-start.png": "e3171616ae15a0e1c57621ae299f1c9926b614988154c3d0c069b3ebf6dd5654"
+  }
+}
