@@ -304,6 +304,22 @@ void TestLoanRefusesForeignIds() {
   Check(guest.memory == before, "a refused loan restores nothing");
 }
 
+void TestInterruptedDrawRestoresState() {
+  using F = FighterIdentity;
+  GuestPortraits guest;
+  for (const auto hover : {std::array<uint32_t, 2>{kRyu, kKenGuestCharacter},
+                           std::array<uint32_t, 2>{kRyu, kEvilPortraitSlot}}) {
+    guest.SetHover(hover);
+    const auto before = guest.memory;
+    bool caught = false;
+    try {
+      RunPass(guest, {F::kEvilRyu, F::kViolentKen}, {true, true}, hover, [] { throw 7; });
+    } catch (int value) { caught = value == 7; }
+    Check(caught, "draw failure propagates to its owner");
+    Check(guest.memory == before, "interrupted draw restores tables and hover words, including hidden sides");
+  }
+}
+
 void TestViolentIdIsAlwaysSafe() {
   using F = FighterIdentity;
   constexpr uint32_t kKen = kKenGuestCharacter;
@@ -339,6 +355,7 @@ int main() {
   TestNeighbourTablesNeverChange();
   TestStateIsRestored();
   TestLoanRefusesForeignIds();
+  TestInterruptedDrawRestoresState();
   TestViolentIdIsAlwaysSafe();
   if (failures == 0) std::printf("ultra select presentation tests passed\n");
   return failures == 0 ? 0 : 1;

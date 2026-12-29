@@ -77,17 +77,23 @@ void DrawWithPortraitLoans(const PortraitTables& tables, const SelectPresentatio
                            uint8_t* base, Draw&& draw) {
   PortraitLoan evil_loan(tables, kEvilPortraitSlot, evil, base);
   PortraitLoan violent_loan(tables, ViolentPortraitId(presentation, hover), violent, base);
+  struct HoverRestore {
+    const PortraitTables& tables;
+    const SelectPresentation& presentation;
+    const std::array<uint32_t, 2>& hover;
+    uint8_t* base;
+    ~HoverRestore() {
+      for (size_t side = 0; side < 2; ++side)
+        if (presentation.evil[side] || presentation.violent[side] || presentation.hide[side])
+          GuestStoreBE32(base, tables.hover[side], hover[side]);
+    }
+  } restore{tables, presentation, hover, base};
   for (size_t side = 0; side < 2; ++side) {
     if (presentation.evil[side]) GuestStoreBE32(base, tables.hover[side], evil_loan.Replacement());
     if (presentation.violent[side]) GuestStoreBE32(base, tables.hover[side], violent_loan.Replacement());
     if (presentation.hide[side]) GuestStoreBE32(base, tables.hover[side], kNoLargePortrait);
   }
   draw();
-  for (size_t side = 0; side < 2; ++side) {
-    if (presentation.evil[side] || presentation.violent[side] || presentation.hide[side]) {
-      GuestStoreBE32(base, tables.hover[side], hover[side]);
-    }
-  }
 }
 
 }  // namespace ssf2t::character
