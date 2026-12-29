@@ -1,0 +1,40 @@
+{
+  "status": "INCONCLUSIVE: apparent input stalls require state-aware navigation and progress measurement",
+  "machine": "BC-250, 192.168.2.55",
+  "cases": [
+    {
+      "case": "linux-save-watch-stack-mirror-classic-i",
+      "pid": 43040,
+      "version": "0.70.0",
+      "core_sha256": "32db764ab51ebcdb58923027c7ff672d64937547b7c270ecf301a6760e1c81b2",
+      "evidence": {
+        "native-stacks.txt": "9e2cc847ccb6d1ed2e5029e2557f06daf19a3b3765b0eb71d8b106d6bec709b1",
+        "game.log": "455433d5dee2dca72bd2bf029a70a2ed6691f442d563ada9e5f8401d26970c0b",
+        "presentation.jsonl": "9b22c08d77f81c251edd551d77809c65c63b3be5bdb6f02cf29f0176b941b1a0",
+        "stderr.log": "cc4d58dc313c72d9f0693e8b713646fe21059af9b19693f959ad70998ba44731"
+      }
+    },
+    {
+      "case": "linux-save-watch-stack-mirror-baseline-j",
+      "pid": 43448,
+      "version": "0.65.0",
+      "core_sha256": "fc531dd0e8163dd02c0e0932cdaefadc45df1c849fa326c2ee8b723f36b6166b",
+      "evidence": {
+        "native-stacks.txt": "3531de6ceba03e10beadc482e481e708da10500b14bc0fa8da26f36619f93384",
+        "game.log": "93225b3bec998a82090020648e838f7e711a518e121bd974972eaf232a12f41f",
+        "presentation.jsonl": "93456ddeb09220f15ab4339521fe8fe9090eb94926f920243b48144f24dfa985",
+        "stderr.log": "fc49b205af6e3eb28eaa104b55b551c995a92bd180cf7208aba1d56b42adbf4d"
+      }
+    }
+  ],
+  "observation": "Classic Local Versus with CPU: input attempts appeared ineffective in candidate and baseline selection screens. Candidate main thread was sampled in PollGpuWait, but baseline main thread was rendering UI text. Both GPU threads were sampled in WAIT_REG_MEM and a worker in 823B62A0. A subsequent candidate case K advanced through selection normally when select_done/side_state were observed.",
+  "scope": [
+    "Single stack samples and unchanged character ids do not establish a permanent GPU deadlock. The two main-thread stacks differ; do not attribute a common root cause.",
+    "No regression specifically introduced by GGPO-Next 1.1.0 has been established by this test.",
+    "No guest memory writes, disabled compatibility checks, changed determinism checks or global ptrace relaxation were used.",
+    "Each debugger was the parent of its own isolated game; SIGINT targeted only the verified debugger, followed by stack collection and detach.",
+    "Diagnostic windows were subsequently closed through WM_CLOSE, which uses the existing hard-exit path; do not count them as clean teardown.",
+    "These selection captures do not pass the outstanding Linux palette matrix. Use observed confirmation state before sending the next A input."
+  ],
+  "published": false
+}
