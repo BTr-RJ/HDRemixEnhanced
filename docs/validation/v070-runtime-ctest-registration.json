@@ -1,0 +1,9 @@
+{
+  "cause": "Root CMake registered add_test entries without enable_testing, so CTest found no tests.",
+  "change": "Enable root test registration; keep all targets and assertions. No runtime change.",
+  "validation": "Focal reconfigure and ctest -R ^ssf2t_cpu_fight_palette_tests$ --no-tests=error: 1/1 passed, 22 adapter cases.",
+  "evidence": {
+    "path": "palette-outro-ctest-fixed.log",
+    "sha256": "e793017ff99456d56bfce5b08c31e2d895628dbcb6903aaeb7969b2fe7c30d54"
+  }
+}

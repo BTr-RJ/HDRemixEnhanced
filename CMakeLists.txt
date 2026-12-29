@@ -483,6 +483,7 @@ target_compile_definitions(ssf2t_hd_remix PRIVATE
 
 # Headless regression tests of the patched runtime, not part of the default build (tools/test.ps1):
 #   cmake --build <dir> --target ssf2t_runtime_tests
+enable_testing()
 add_custom_target(ssf2t_runtime_tests)
 add_executable(ssf2t_save_state_gamepad_tests EXCLUDE_FROM_ALL tests/save_state_gamepad_tests.cpp)
 target_include_directories(ssf2t_save_state_gamepad_tests PRIVATE src)
