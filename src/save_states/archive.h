@@ -11,7 +11,7 @@
 namespace ssf2t::save_states {
 
 using Digest = std::array<uint8_t, 32>;
-inline constexpr uint32_t kFormatVersion = 2;
+inline constexpr uint32_t kFormatVersion = 3;
 inline constexpr uint32_t kSlotCount = 10;  // slot 0 is Quick Save
 inline constexpr uint32_t kMaxFrames = 6 * 60 * 60 * 60;
 inline constexpr size_t kMaxFileBytes = 16 * 1024 * 1024;

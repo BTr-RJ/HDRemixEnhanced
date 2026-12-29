@@ -1,39 +1,73 @@
-# Save States v0.70 — implementation status
+# Save States v0.70 ? candidate status
 
-Save States are not yet exposed in the game. The archive and storage layer is
-implemented; campaign recording, reconstruction and the user interface are
-still in development. This is not a release acceptance report.
+The candidate exposes Arcade Save States through the desktop and Android UI.
+It has ten slots, Quick Save/Quick Load, keyboard bindings, controller access,
+touch access, slot metadata and persistent Standard/Portable storage. Loading
+reconstructs the campaign from its beginning and can take as long as the saved
+play time. This is still a candidate, not a release acceptance report.
 
-## Storage contract
+## Current storage and runtime contract
 
-Format revision 2 contains metadata, an initial random-generator state,
-typed input deltas, asset barriers and state digests. The input journal covers
-72 named control fields using canonical variable-length integers. Recording
-reserves its capacity once; appending a frame never grows that allocation.
-It contains no memory dump, native pointer, account data, online result or
-achievement record. Header integers have explicit widths and big-endian encoding;
-input deltas use canonical unsigned base-128 encoding.
-The trailing SHA-256 covers the header and payload; lengths and ordered frame
-indices are validated before using the records. Files are bounded to 16 MiB.
+Format revision 3 contains metadata, initial RNG state, 73 typed input fields,
+asset acceptance barriers and mandatory state digests. The added field records
+which controller supplied the native Start edge. Continue uses a separate
+native input service, including queries after the simulation callback. The
+accepted edge and offline reservation remain available through the final frame
+tail. Completion releases them at the next frame boundary; cancellation or
+failure removes the edge immediately. Revision-2 development files are rejected;
+there were no public v0.65 Save States to migrate.
 
-There are ten slots below the resolved persistent user-data directory:
-`save_states/slot-0.hdrstate` through `slot-9.hdrstate`. Slot zero is reserved for
-Quick Save. A new exclusive sibling file is flushed before atomic replacement;
-the directory is flushed on POSIX. Failed replacement preserves the old slot.
-Storage operations belong on a worker, not the simulation callback.
+The archive contains no native pointer, memory image, account record or online
+result. Explicit-width header fields use big-endian encoding; input deltas use
+canonical unsigned base-128 integers. SHA-256 protects the whole header and
+payload. Sizes, field bounds, frame order and every checkpoint are validated.
+Files are limited to 16 MiB and six hours of recorded play. Recording reserves
+capacity at campaign entry; it does not allocate per input frame.
 
-Unknown or online contexts are denied. Lobby, queue, spectator, connecting,
-match, Ranked and Tournament flags each independently deny access. The future
-runtime controller must obtain these flags from authoritative session state
-and recheck before applying a load. The storage helper alone is not that
-runtime enforcement. Likewise, achievement and online-result protections
-still require integration tests; the archive does not read or write them.
+Slots live in the resolved persistent user-data directory. A storage worker
+flushes an exclusive sibling file before atomic replacement; POSIX also flushes
+the directory. An unsuccessful replacement preserves the previous slot.
 
-Compatibility requires the same architecture, reconstruction implementation,
-game content, gameplay configuration and mode. Cross-architecture restoration
-is not enabled or advertised merely because the file codec is portable.
+The production coordinator holds an exclusive offline reservation throughout
+native menu entry, reconstruction and cancellation. Lobby, queue, spectator,
+match, Ranked, Tournament, connecting and unknown contexts deny loading.
+Transport invalidation is latched. A disconnect does not revive a cancelled
+load. Achievement, profile, session-stat and native result writes are guarded
+during reconstruction; no account state is imported from the archive.
 
-## Evidence and remaining work
+Compatibility checks bind files to architecture, reconstruction implementation,
+TU023 content, gameplay configuration and mode. A successful Windows x64 to
+Linux x64 file test is bounded evidence, not a promise of general portability.
+ARM64 or version portability is not advertised.
+
+## Current evidence and remaining gates
+
+After a native Continue, the revision-3 14,373-byte archive restored 6,519 frames
+and all 110 state checkpoints in new Windows and Linux processes. Windows
+saved the restored campaign again and a separate process verified 8,279 frames
+and 140 checkpoints. Linux also saved a new state, exited through the native menu and restored all
+9,440 frames and 160 checkpoints after restart. The final frame-tail lifetime
+revision repeated the 8,279-frame Windows and 9,440-frame Linux restores, both
+after their source processes had exited. The first source process had exited before
+the Windows/Linux loads. The two Windows replay processes briefly coexisted;
+that second test demonstrates independent process reconstruction, not an
+ordered shutdown/relaunch sequence. See `validation/v070-save-state-continue.json`.
+
+Input, guest-memory adapter, archive, reconstruction and storage-worker contracts
+passed on Windows and Focal. ARM64 and the signed development APK compile.
+Physical Android revision-3 acceptance, the broader campaign matrix, account
+preservation across later live play, non-default controller ownership and
+integrated online exclusion still require completion. Earlier physical Moto
+and desktop UI results below apply only where the changed format/input path
+does not invalidate them. Training and local Versus remain unavailable pending
+proof that their complete state can be safely reconstructed.
+
+## Historical development evidence
+
+The following notes describe earlier checkpoints and their limitations at the
+time. They do not supersede the current candidate status above.
+
+### Archive and initial reconstruction proofs
 
 Archive tests passed on Windows x64, Linux x64 in glibc 2.31 and the Moto Edge
 50 Pro ARM64. The revision-2 4,060-byte test vector is identical on all three;

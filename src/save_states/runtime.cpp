@@ -171,7 +171,7 @@ void Configure(const std::filesystem::path& root, const std::filesystem::path& g
   identity.architecture = Architecture::kArm64;
 #endif
   identity.mode = Mode::kArcade;
-  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-journal-2-native-cursor");
+  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-journal-3-native-start");
   identity.game = Hash(executable + ":" + update);
   identity.configuration = Configuration();
   timer_revision = InfiniteTimeRevision();
@@ -298,6 +298,21 @@ FrameAction BeforeFrame(const FrameAccess& f) {
     recording = false; return FrameAction::kLive;
   }
   if (phase == Phase::kCancelling || phase == Phase::kReturning || phase == Phase::kNavigating) return FrameAction::kHold;
+  // The native menu queries inputs after AfterReplayFrame. Keep the final
+  // semantic edge and exclusive reservation until the next frame boundary.
+  if (phase == Phase::kReplaying && replay && replay->state() == Reconstruction::State::kComplete) {
+    auto complete = replay->ReleaseCompleted();
+    if (!complete || !recorder->Resume(*complete, identity, CurrentContext(f.base))) { Cancel("Could not resume the restored campaign."); return FrameAction::kHold; }
+    // Palette policy remains draw-only. It is not written into the guest's
+    // deterministic state when restoring the last displayed colours.
+    character::offline_palette.displayed = complete->metadata.colour;
+    const auto block = LoadBE32(f.base, G::kFighterBlockPointer);
+    const int cpu = character::CpuPaletteSide(0, netplay::GuestMemory{f.base}, block);
+    if (cpu >= 0) character::offline_palette.choice = complete->metadata.colour[size_t(cpu)];
+    replay.reset(); reservation.reset(); recording = true; phase = Phase::kRecording;
+    Publish("State loaded.");
+    REXLOG_INFO("Save state reconstructed and verified frames={}", recorder->frames());
+  }
   FrameInput input{};
   const bool restoring = phase == Phase::kReplaying;
   if (restoring) {
@@ -320,8 +335,9 @@ FrameAction BeforeFrame(const FrameAccess& f) {
       for (uint32_t i = 0; i < random.size(); ++i) random[i] = LoadBE32(f.base, G::kRngState + i * 4);
       recorder->Begin(identity, random); record_begin = false;
     }
-    if (!CaptureInput(f.base, input) || !recorder->Input(input, CurrentContext(f.base))) {
-    recording = false; phase = Phase::kIdle; Publish("This campaign can no longer be saved."); return FrameAction::kLive;
+    if (!CaptureInput(f.base, input) || !f.start_owner ||
+        !f.start_owner(f.opaque, input[kStartOwnerField]) || !recorder->Input(input, CurrentContext(f.base))) {
+      recording = false; phase = Phase::kIdle; Publish("This campaign can no longer be saved."); return FrameAction::kLive;
     }
   }
   const bool check = restoring ? replay->NeedsVerification() : recording &&
@@ -329,7 +345,10 @@ FrameAction BeforeFrame(const FrameAccess& f) {
   if (check) {
     Digest digest{};
     if (!f.hash || !f.hash(f.opaque, digest)) { Cancel("Could not verify the game state."); return restoring ? FrameAction::kHold : FrameAction::kLive; }
-    if (restoring && !replay->Verify(digest)) { Cancel("The restored state did not match. Loading was stopped."); return FrameAction::kHold; }
+    if (restoring && !replay->Verify(digest)) {
+      REXLOG_ERROR("Save state checkpoint mismatch frame={} phase={}", replay->frame(), LoadBE32(f.base, 0x83A2130C));
+      Cancel("The restored state did not match. Loading was stopped."); return FrameAction::kHold;
+    }
     if (!restoring) {
       if (!recorder->Check(digest)) { recording = false; phase = Phase::kIdle; Publish("The campaign journal is full."); }
       else if (save_slot) capture = Capture{Describe(f.base), digest};
@@ -357,25 +376,17 @@ void AfterReplayFrame(uint8_t* base) {
   if (!reservation || !reservation->Valid(CurrentContext(base)) || !replay->EndFrame(CurrentContext(base))) {
     Cancel("Reconstruction interrupted."); return;
   }
-  if (replay->state() == Reconstruction::State::kComplete) {
-    auto complete = replay->ReleaseCompleted();
-    if (!complete || !recorder->Resume(*complete, identity, CurrentContext(base))) { Cancel("Could not resume the restored campaign."); return; }
-    // Palette policy remains draw-only. It is not written into the guest's
-    // deterministic state when restoring the last displayed colours.
-    character::offline_palette.displayed = complete->metadata.colour;
-    const auto block = LoadBE32(base, G::kFighterBlockPointer);
-    const int cpu = character::CpuPaletteSide(0, netplay::GuestMemory{base}, block);
-    if (cpu >= 0) character::offline_palette.choice = complete->metadata.colour[size_t(cpu)];
-    replay.reset(); reservation.reset(); recording = true; phase = Phase::kRecording;
-    Publish("State loaded.");
-    REXLOG_INFO("Save state reconstructed and verified frames={}", recorder->frames());
-  }
+
 }
 std::optional<uint32_t> BarrierTarget() {
   GuestUse use;
   return use && replay && phase == Phase::kReplaying ? replay->NextBarrier() : std::nullopt;
 }
 bool Replaying() { GuestUse use; return use && replay && phase == Phase::kReplaying; }
+std::optional<int32_t> ReplayStartOwner() {
+  GuestUse use;
+  return use && replay && reservation && phase == Phase::kReplaying ? replay->StartOwner() : std::nullopt;
+}
 uint32_t CurrentFrame() { GuestUse use; return !use ? 0 : replay ? replay->frame() : recorder ? recorder->frames() : 0; }
 void AcceptedBarrier() {
   GuestUse use; if (!use) return;

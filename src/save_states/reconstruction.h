@@ -33,7 +33,15 @@ class Reconstruction {
     FrameInput next{};
     if (!reader_.Next(next)) return Fail();
     ++frame_; pending_ = true; verified_ = false; out = next;
+    start_owner_ = int32_t(next[kStartOwnerField]) - 1;
     return true;
+  }
+  // Native menu dispatch also queries Start after the simulation step has
+  // ended. Keep the accepted frame's semantic edge until the next BeginFrame;
+  // cancellation/failure or releasing the completed journal restores live input.
+  std::optional<int32_t> StartOwner() const {
+    if ((state_ != State::kRunning && state_ != State::kComplete) || !frame_) return {};
+    return start_owner_;
   }
   bool NeedsVerification() const {
     return pending_ && (frame_ == 1 || (checkpoint_ < archive_.checkpoints.size() &&
@@ -68,7 +76,7 @@ class Reconstruction {
     }
     return true;
   }
-  void Cancel() { if (state_ == State::kReady || state_ == State::kRunning) state_ = State::kCancelled; }
+  void Cancel() { if (state_ == State::kReady || state_ == State::kRunning || state_ == State::kComplete) state_ = State::kCancelled; }
   State state() const { return state_; }
   uint32_t frame() const { return frame_; }
   const Metadata& metadata() const { return archive_.metadata; }
@@ -84,6 +92,7 @@ class Reconstruction {
   InputReader reader_;
   State state_ = State::kReady;
   uint32_t frame_ = 0;
+  int32_t start_owner_ = -1;
   size_t checkpoint_ = 0, barrier_ = 0;
   bool pending_ = false, verified_ = false;
 };

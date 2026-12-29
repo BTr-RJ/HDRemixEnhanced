@@ -1,0 +1,105 @@
+{
+  "scope": "Continue input ownership and frame-tail lifetime; production replay preserves every recorded state digest.",
+  "date": "2026-12-29",
+  "cause": "Native Continue queries a separate Start-owner input service after the simulation callback. Decoded fight fields and a callback-only override miss the edge.",
+  "format": 3,
+  "fields": 73,
+  "windows": {
+    "source_pid": 21784,
+    "first_restore_pid": 10048,
+    "second_restore_pid": 14296,
+    "source": {
+      "file": "state-probe/native-start-record-j/offline/save_states/slot-0.hdrstate",
+      "bytes": 14373,
+      "sha256": "f336185689613c28caa7119789e4f907eb796256a2590ed06333c7f3c868e9cc",
+      "version": 3,
+      "frames": 6519,
+      "checkpoints": 110
+    },
+    "resaved": {
+      "file": "state-probe/native-start-tail-replay-n/offline/save_states/slot-0.hdrstate",
+      "bytes": 17345,
+      "sha256": "cc5cc6a1256c16ea4243b4279cffa6285503e8610b3bed5b580a97ff623db969",
+      "version": 3,
+      "frames": 8279,
+      "checkpoints": 140
+    },
+    "verified_frames": [
+      6519,
+      8279
+    ],
+    "native_exits": true,
+    "final_frame_tail_verified": {
+      "pid": 2816,
+      "frames": 8279,
+      "source_process_exited_first": true,
+      "log": "state-probe/native-start-final-tail-r/game.log"
+    }
+  },
+  "linux": {
+    "first_restore_pid": 5986,
+    "second_restore_pid": 6442,
+    "verified_frames": [
+      6519,
+      9440
+    ],
+    "resaved": {
+      "file": "linux-native-start-tail-resaved.hdrstate",
+      "bytes": 19780,
+      "sha256": "c40d9776415c13e03abf45323599ed83199a944283a485191fe732581d395549",
+      "version": 3,
+      "frames": 9440,
+      "checkpoints": 160
+    },
+    "second_restore_pending": false,
+    "native_exit": "Execution complete: clean exit; existing INDIRECT RINGBUFFER diagnostic follows.",
+    "second_restore_source_exited_first": true,
+    "final_frame_tail_verified": {
+      "pid": 7256,
+      "frames": 9440,
+      "source_process_exited_first": true,
+      "log": "linux-native-start-final-tail-s.log"
+    }
+  },
+  "contracts": [
+    "Windows reconstruction, input, guest input, archive, storage worker passed",
+    "Focal glibc 2.31 input, guest input, archive, reconstruction and storage worker passed"
+  ],
+  "limitations": [
+    "Source recording used a private observer/mailbox; both Windows replays and Linux replay used the production executable and Quick Load.",
+    "Windows second replay started in a distinct process before the first replay process exited; first replay source had already exited.",
+    "Controller ownership 0..3 covered by contracts; physical Continue evidence uses controller 0.",
+    "ARM64 compiled and APK signed; physical revision-3 replay is pending.",
+    "No general cross-architecture or cross-version portability claim.",
+    "Training/local Versus and complete campaign matrix remain unvalidated."
+  ],
+  "evidence_sha256": {
+    "state-probe/native-start-record-j/offline/save_states/slot-0.hdrstate": "f336185689613c28caa7119789e4f907eb796256a2590ed06333c7f3c868e9cc",
+    "state-probe/native-start-tail-replay-n/game.log": "58536637bb3573a345697680c126edbfc3e229f11fb1a3c5e36ba4adea4a5916",
+    "state-probe/native-start-resaved-replay-p/game.log": "0f1ad8cb2066c162679a7e98a49a68104e6dc1772aa42766e545545670c02f4d",
+    "linux-native-start-tail-o.log": "f369ea238e821cd782a542b352b27b60dd55482d61044a1f506ed8bfb91cc554",
+    "native-start-tail-contracts.log": "0cb634d20a27e06d9a0d0fe017b439cc0b76ce7b915359b2b36abf315ede4e98",
+    "native-start-tail-linux-contracts.log": "a9225935594e367bf899cf01eee8c7012389fe277f10fee5133037665897acd3",
+    "state-probe/native-start-final-tail-r/game.log": "37d1767b799cb5465644330abfe6006c2727ac70cfd6f0301453ec7c0a2dbb68",
+    "linux-native-start-final-tail-s.log": "89ac052354e6bb4a9b459ed40576e81dfcf39eb04d0fe88aee3bdebd18d5b41f"
+  },
+  "final_frame_tail": "Completion retains the Start edge and offline reservation through native frame-tail queries, releasing at the next frame boundary; verified in production on Windows and Linux.",
+  "builds": {
+    "windows": {
+      "bytes": 110749184,
+      "sha256": "8eee6179a73dec373859285b85947c7d28c01e65ca6a573c05a952364c452843"
+    },
+    "arm64": {
+      "bytes": 63428576,
+      "sha256": "ff0cc7d1471ca3670e909d4f45ed717fa3a6cdfda54ebfb9d4989a3bf6b09e65"
+    },
+    "apk": {
+      "bytes": 50170503,
+      "sha256": "1fb86fc34917b72044bc9709f039090a3e9d5c41cc04491da45627025d0d311d"
+    },
+    "linux": {
+      "bytes": 143530944,
+      "sha256": "47f1953d4b1e73fd2ffff9be4a34449c028e413490fcad7cce4fee4957dbe618"
+    }
+  }
+}

@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
     frame[14] = i % 17;
     frame[32 + i % 32] = i & UINT16_MAX;
     frame[64] = i % 4;
+    frame[kStartOwnerField] = i % 5;
     frame[0] = UINT32_MAX;
     assert(writer.Append(frame)); expected.push_back(frame);
   }
@@ -31,7 +32,7 @@ int main(int argc, char** argv) {
   InputWriter short_writer(1);
   assert(short_writer.Append({})); assert(!short_writer.Append({}));
   for (const std::vector<uint8_t>& bytes : {
-      std::vector<uint8_t>{73}, {1,72,1}, {1,0}, {1,0,0x80}, {1,0,0x81,0},
+      std::vector<uint8_t>{74}, {1,73,1}, {1,72,5}, {1,0}, {1,0,0x80}, {1,0,0x81,0},
       {1,0,0xff,0xff,0xff,0xff,0x10}, {2,0,1,0,2}, {1,0,0}, {1,7,4}}) {
     InputReader invalid(bytes); actual.fill(123);
     assert(!invalid.Next(actual) && invalid.faulted());
