@@ -32,6 +32,9 @@
     "state-probe/linux-save-mirror-bison-tail-m/campaign-second-opponent.hdrstate": "9476d6014bf2be39b610451cdb75c971399f9db2deda675e6ad5dfc3de2e0b24",
     "state-probe/linux-save-mirror-bison-tail-m/second-opponent-slot.png": "8b0421de1b655594130cec9668b2f69acf169e2bd733ce53acf99c399f1d9211",
     "state-probe/linux-save-mirror-campaign-restart-n/game.log": "01e348c330f884bc7843ba046c4e5643e3e0c5202870f320b62a8e7cfcc7ce9e",
-    "state-probe/linux-save-mirror-campaign-restart-n/restored-slot.png": "40192b80aef97c4b34215724c8c835d242ee5dc6683ae829bd6985a6ad8f3a40"
-  }
+    "state-probe/linux-save-mirror-campaign-restart-n/restored-slot.png": "40192b80aef97c4b34215724c8c835d242ee5dc6683ae829bd6985a6ad8f3a40",
+    "state-probe/linux-save-mirror-campaign-restart-n/game-final.log": "93d5f90787e0bcc79090370944447a32e96c24f21ce23d66828c1acf4c38f152"
+  },
+  "restarted_process_exit": "2026-12-29 05:48:34.644",
+  "presentation_review": "A later screenshot showing Sagat belongs to a new Continue selection after the verified load. Read-only history confirms restored hover [8,4], then Continue phase 2 and a new selection [9,4]; no restoration mismatch."
 }
