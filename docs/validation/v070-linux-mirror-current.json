@@ -1,0 +1,23 @@
+{
+  "status": "PASS: targeted Linux Classic Violent Ken mirror presentation",
+  "case": "linux-save-mirror-classic-k",
+  "scope": "Local Versus CPU: selection, VS, three rounds and native post-fight portraits. Not a complete Arcade palette matrix.",
+  "executable_sha256": "32db764ab51ebcdb58923027c7ff672d64937547b7c270ecf301a6760e1c81b2",
+  "runtime_sha256": "59b24f80e13a6eff8cc329365bca6c3bb89fbf749dc2a34512482c275a596fa3",
+  "review": [
+    "Both actual Violent Ken identities were checked visually; carrier character IDs alone are insufficient.",
+    "Selection and VS retain distinct side portraits; fight palette indices remain 3 and 4 in sampled rounds.",
+    "The post-followup image shows loser and winner portraits with their respective variants.",
+    "Confirmations waited for native selection state; earlier apparent stalls remain inconclusive, not proven deadlocks."
+  ],
+  "files": {
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-phase-0-0-0.png": "e6dc6bb4369443b4abd0fa16e9125be3ec159cf03f298bf54ce01c49b23cd7e9",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-phase-0-0-1.png": "436430dcf5d2330a4ccaa632893988a4f4d7166724e8241e412b5689ae6ae2dc",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-phase-0-0-2.png": "9ba5d0f11d8198d7c34dee29b5d543eb631189748417c76e3b2c7343d416925f",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-phase-3-0-0.png": "2af630f65d131d7efa8d51fbba35f31987c06a5f2f6c4818ef6c43b3c808b2fe",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-phase-5-0-2.png": "8322eadd258aef5dbf8396c675112e0bec025895b9ac8e189da4b821a2e1997c",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-post-followup.png": "3ce9ae397fb31ed31aea3f3a91c8e725f8c5c31655aa51ebb95af46d5842311d",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed-selection.png": "f8db0376366457f50ff84b22fcd2a6dbf5c9cafb4fd3468bb2d8db84ca6d57f2",
+    "state-probe/linux-save-mirror-classic-k/classic-violent-confirmed.json": "07486928b2ab4530a9e547da33317f5f7999c53e74b82a8c16387d530eb3ce56"
+  }
+}
