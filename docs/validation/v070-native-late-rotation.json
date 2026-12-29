@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-29",
+  "status": "Contracts and source builds passed; physical regression pending",
+  "trigger": "Two-fighter native room grows to three during a match; the outgoing fighter stays on Results while host and incoming fighter report the next order.",
+  "cause": "The bridge had no remembered outgoing pair before its first multi-seat rotation. Its existing outgoing-player readiness guard was skipped.",
+  "change": "Remember roles from the successful initial duel handshake. Later transitions still require existing native P/R order agreement; no new messages or seat limits.",
+  "before": "Native simulator failed assertion !changed[0] && !changed[1] && !changed[2] while outgoing fighter was still on Results.",
+  "after": [
+    "Native delayed-Results rotation passed on Windows and Focal, including a second rotation and rejected invalid/duplicate initial pair changes.",
+    "Existing Casual simulation passed on Windows/Focal. Full Tournament simulation passed on Windows.",
+    "Windows DLL and Android ARM64 bridge compiled. Linux built under glibc 2.31, maximum required GLIBC_2.14; EOS self-test passed."
+  ],
+  "limitations": [
+    "Physical acceptance pending.",
+    "Original Linux spectator frame-1020 checksum mismatch remains open.",
+    "Reconnect after native timeout still needs validation."
+  ],
+  "artifacts": {
+    "libssf2t_eos_bridge.so": {
+      "bytes": 715032,
+      "sha256": "ce19101f4aee9e3ac21ee813ec0155659119439e7b73adbd3b8aa802739e907a"
+    },
+    "ssf2t-eos-bridge.dll": {
+      "bytes": 800768,
+      "sha256": "7c7726aa1214faa70e1bc40086714f65a494fea5ab39bcba86c6e7d96a3c4b2c"
+    }
+  },
+  "linux_sha256": "e53423bd1a1157cbc21f2132aba4fed875856451b88b012a5a313d199cc06995",
+  "apk_sha256": "2a95492c152aa252d1c3fa64e2fc5f5b9340d01cfddd497ef9cff8a6e94ce68a",
+  "files": {
+    "native-rotation-before.log": "fa5bb56c23639fc7be99b193e1d899ab8f61fa875ea317752e4ee9a0e2f05691",
+    "native-rotation-after.log": "9eefc85842f5fc1edcc7aedcad58a1381507369f324aec855d8127c2fe8c8f91",
+    "rotation-linux-build-after.log": "ad63f59a5458a19ddf2ae1de4c0223affce1a00f16cfd5068db1b38b57bb8eef",
+    "rotation-bridge-build.log": "e243c51827273e611cfb2a5f9a2a4240a15693ca70907cc996ab9950a2edb2ac"
+  }
+}

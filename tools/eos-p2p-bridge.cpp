@@ -2803,7 +2803,10 @@ class EosBridge {
     if (!rotation && open_ && NativeCasual() && !menu_ranked_ && !menu_tournament_ && !casual_duel_) {
       if (!ConnectCasualPeer(match)) return false;
     } else if (!ConnectPeer(rotation.has_value() || playing_first_, match + "-listening")) return false;
-    return AnnounceMenuPeer(mailbox, bridge_port, rotation.has_value());
+    if (!AnnounceMenuPeer(mailbox, bridge_port, rotation.has_value())) return false;
+    if (!rotation)
+      casual_room_.RememberNativeDuel(playing_first_ ? local_ : remote_, playing_first_ ? remote_ : local_);
+    return true;
   }
 
   // EOS reports establishment before the first datagram can traverse a route.

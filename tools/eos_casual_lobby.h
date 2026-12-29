@@ -154,6 +154,17 @@ class EosCasualLobby {
     bool operator==(const NativePair&) const = default;
   };
 
+  // The initial two-player handshake already agreed these roles. Remember
+  // that live pair before a third member can arrive during the fight.
+  // Otherwise the first rotation has no outgoing pair to wait for, and can
+  // close its transport while the outgoing fighter is still on Results.
+  // Subsequent changes remain governed by the native P/R order agreement.
+  void RememberNativeDuel(EOS_ProductUserId first, EOS_ProductUserId second) {
+    if (!Native() || pair_.first || !first || !second || first == second ||
+        (local_ != first && local_ != second)) return;
+    pair_ = {first, second};
+  }
+
   // Two survivors of a larger room are still using the room socket. Keep
   // forwarding their lobby traffic while TU023 expires the departed seat
   // and both clients agree on the new pair. Never infer seat order from EOS.
