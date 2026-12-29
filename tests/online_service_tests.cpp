@@ -1,3 +1,4 @@
+#include "save_states/replay_reservation.h"
 // Online service state machine over a scripted channel: Online off by default, sign-in, friends, Player Match
 // advertisements, search and join, the private match and the hand-off to the fight session, reconnects and the
 // connection test.
@@ -3124,6 +3125,31 @@ void TestExternalSessionReservations() {
   CHECK(!rig.service->ReserveExternalSession(Source(255)));
 }
 
+void TestReplayReservationProtectsEffectsUntilUnwound() {
+  using namespace ssf2t::save_states;
+  Rig rig;
+  const Context offline{.known_offline = true};
+  { ReplayReservation unknown(*rig.service, {}); CHECK(!unknown && !PersistentEffectsSuppressed()); }
+  {
+    ReplayReservation original(*rig.service, offline);
+    CHECK(original && original.Valid(offline) && PersistentEffectsSuppressed());
+    ReplayReservation duplicate(*rig.service, offline); CHECK(!duplicate);
+    ReplayReservation moved(std::move(original));
+    CHECK(!original && moved.Valid(offline));
+    CHECK(!moved.Valid({.known_offline = true, .queue = true}));
+    rig.service->ObserveExternalSession(OnlineService::ExternalSession::kSocialRoom, true);
+    CHECK(!moved.Valid(offline) && PersistentEffectsSuppressed());
+    rig.service->ObserveExternalSession(OnlineService::ExternalSession::kSocialRoom, false);
+    CHECK(!moved.Valid(offline) && PersistentEffectsSuppressed());
+  }
+  CHECK(!PersistentEffectsSuppressed() && !rig.service->OfflineOperationActive());
+  CHECK(g_reconstruction_effects.Begin(999));
+  { ReplayReservation occupied(*rig.service, offline); CHECK(!occupied && !rig.service->OfflineOperationActive()); }
+  g_reconstruction_effects.End(999);
+  { ReplayReservation fresh(*rig.service, offline); CHECK(fresh.Valid(offline)); }
+  CHECK(!PersistentEffectsSuppressed());
+}
+
 void TestLateTransportInvalidatesOfflineOperation() {
   for (auto link : {NetplayLink::kConnecting, NetplayLink::kConnected, NetplayLink::kFighting}) {
     Rig rig;
@@ -3204,6 +3230,7 @@ void TestOfflineOperationExcludesSessionCreation() {
 int main() {
   TestExternalSessionReservations();
   TestLateTransportInvalidatesOfflineOperation();
+  TestReplayReservationProtectsEffectsUntilUnwound();
   TestOfflineOperationExcludesSessionCreation();
   std::printf("online service tests\n");
   TestHelloAdvertisesWhatThisBuildSupportsAndWhatIsOn();

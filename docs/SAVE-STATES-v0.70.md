@@ -63,10 +63,28 @@ instead of the internal asset acceptance point introduced a two-frame shift;
 that attempt failed and is not accepted. Eight-step accelerated replay also
 failed full-state comparisons and remains outside production.
 
-The named guest-input adapter has separate tests for untouched surrounding
-memory and rejection before mutation, passed on Windows and Moto. Its Linux
-run is pending BC-250 connectivity; earlier archive/journal Linux tests remain
-valid. These proofs do not establish a complete saved campaign.
+The named guest-input adapter passed on Windows, Moto and Linux, including
+untouched surrounding memory and rejection before mutation. A later native
+asset-acceptance recording reproduced 1,929 frames, all 39 checksums and full
+state hashes, and seven byte-identical diagnostic snapshots after process
+restart. This remains a first-fight diagnostic, not a complete saved campaign.
+
+The online service now grants an exclusive offline-operation token. Rooms,
+searches, joins, queues, spectators, invitations, Tournament and transport
+connections deny or invalidate reconstruction. Invalidation is latched until
+cancellation; a late disconnect does not revive a partial load. A move-only
+reservation retains the token and the persistent-effects gate across native
+initialization, reconstruction and cancellation without holding a service
+mutex through guest calls.
+
+Import hooks suppress XGI achievement and session-stat writes only while that
+gate is held. Suppressed asynchronous writes complete their overlap; reads and
+unrelated requests retain the SDK path. No account data is restored from the
+archive. The dispatcher tests passed 352 checks and the desktop service suite
+passed 419 checks on Windows and Linux. The ARM64 binaries compiled; these
+latest additions still await physical execution. Runtime hooks linked on all
+three platforms, but the production load coordinator is not connected yet.
+End-to-end account preservation therefore remains unverified.
 
 Still required: verified campaign reconstruction after process restart,
 runtime online exclusion, achievement/result protection, safe cancellation,
