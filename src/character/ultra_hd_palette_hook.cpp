@@ -8,6 +8,7 @@
 
 #include "character/cpu_fight_palette.h"
 #include "character/cpu_marker.h"
+#include "character/cursor_presentation.h"
 #include "character/select_activity.h"
 #include "character/evil_ryu_actions.h"
 #include "character/evil_ryu_moves.h"
@@ -561,6 +562,40 @@ void DrawBeatenPortrait(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
   original(ctx, base);
 }
 
+#if SSF2T_TITLE_UPDATE_IMAGE
+// Bracket coordinates belong to presentation, not rollback. Read the same
+// native table as the cursor update and borrow only the current draw's sprite.
+template <typename Draw>
+void DrawCursorPresentation(uint32_t sprite, uint8_t* base, bool compact, Draw&& draw) {
+  if (!CharacterSelectActive() || !PlausibleGuestPointer(sprite)) return draw();
+  const uint16_t code = LoadBE16(GuestHost(base, sprite + kSpriteCodeOffset), 0);
+  const uint16_t colour = LoadBE16(GuestHost(base, sprite + kSpriteAttrOffset), 0) & kTileColourMask;
+  const int marker = CpuMarkerIndex(code, colour);
+  if (marker < 0) return draw();
+  const int side = kCpuMarkerArt[size_t(marker)].side;
+  const auto mode = *GuestHost(base, netplay::TitleUpdate023Netplay::kGameMode);
+  const auto cells = SecretCellsFor(mode);
+  if (!cells.any()) return draw();
+  const auto layout = *GuestHost(base, 0x83CA2E26) ? SelectLayout::kVersus : SelectLayout::kArcade;
+  const uint8_t live = *GuestHost(base, 0x83CA71B4 + side);
+  if (live > kAkumaSelect) return draw();
+  const uint32_t table = layout == SelectLayout::kArcade ? 0x83A330B8 : 0x83A33140;
+  const CursorPosition native{int16_t(LoadBE16(base, table + live * 4)),
+                              int16_t(LoadBE16(base, table + live * 4 + 2))};
+  const auto shown = PresentedCursor(layout, native,
+      cells.evil_ryu && GlobalUltraNavigation().OnEvilRyu(side),
+      cells.violent_ken && GlobalUltraNavigation().OnViolentKen(side), live == kAkumaSelect, compact);
+  const CursorSpriteLoan loan(base, sprite, native, shown);
+  struct ScaleLoan {
+    float previous = g_roster_cursor_scale;
+    ~ScaleLoan() { g_roster_cursor_scale = previous; }
+  } scale_loan;
+  g_roster_cursor_scale = CompactRosterScale(layout);
+  draw();
+}
+
+#endif
+
 template <typename H>
 LoanArt LoanArtFor(bool violent, PPCContext& ctx, uint8_t* base, bool mirror_colour) {
   const EvilTexture* large = TextureFor<H>(EvilArt::kLargePortrait, ctx, base, violent, mirror_colour);
@@ -610,22 +645,13 @@ REX_HOOK_RAW(base013_sub_82179ED8) {
 
 #if SSF2T_TITLE_UPDATE_IMAGE
 REX_HOOK_RAW(tu023_sub_8217AC20) {
-  using namespace ssf2t;
   using namespace ssf2t::character;
-  const uint32_t sprite = ctx.r3.u32;
-  const auto mode = *GuestHost(base, netplay::TitleUpdate023Netplay::kGameMode);
-  if (CharacterSelectActive() && sprite >= 0x10000 && sprite < 0xFFFF0000u) {
-    const uint16_t code = LoadBE16(GuestHost(base, sprite + 8), 0);
-    if ((code == kCpuMarkerArt[0].tile || code == kCpuMarkerArt[2].tile) && SecretCellsFor(mode).any()) {
-      const auto layout = *GuestHost(base, 0x83CA2E26) ? SelectLayout::kVersus : SelectLayout::kArcade;
-      g_roster_cursor_scale = CompactRosterScale(layout);
-    }
-  }
-  DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
-                                         REXCVAR_GET(ssf2t_classic_arcade_colour), OfflinePalettePass::kFight, [&] {
-    DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
+  DrawCursorPresentation(ctx.r3.u32, base, true, [&] {
+    DrawCpuFightPalette<TitleUpdate023Hd>(base, REXCVAR_GET(ssf2t_cpu_palette),
+                                           REXCVAR_GET(ssf2t_classic_arcade_colour), OfflinePalettePass::kFight, [&] {
+      DrawSprite<TitleUpdate023Hd>(ctx, base, __imp__tu023_sub_8217AC20);
+    });
   });
-  g_roster_cursor_scale = 1.0f;
 }
 REX_HOOK_RAW(tu023_sub_82381458) {
   // All TU023 fight setup paths clear both fighters' round wins here.

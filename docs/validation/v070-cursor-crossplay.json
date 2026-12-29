@@ -1,0 +1,111 @@
+{
+  "correction": "TU023 cursor layout moved from simulation updates into scoped sprite drawing",
+  "baseline": {
+    "frame": 30,
+    "windows": "8398FF74",
+    "android": "AFD9190C",
+    "different_bytes": 14,
+    "snapshot_bytes": 237252,
+    "reproduced_with_both_native_v065_binaries": true
+  },
+  "profile": "Competitive; delay 1, rollback 8; direct; same LAN",
+  "windows": [
+    {
+      "frames": 3761,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 124,
+      "mismatches": 0,
+      "waits": 48
+    },
+    {
+      "frames": 5172,
+      "restores": 12,
+      "replay": 12,
+      "checksums": 171,
+      "mismatches": 0,
+      "waits": 9
+    },
+    {
+      "frames": 4231,
+      "restores": 11,
+      "replay": 59,
+      "checksums": 140,
+      "mismatches": 0,
+      "waits": 63
+    },
+    {
+      "frames": 4439,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 147,
+      "mismatches": 0,
+      "waits": 0
+    }
+  ],
+  "android": [
+    {
+      "frames": 3761,
+      "restores": 36,
+      "replay": 84,
+      "checksums": 124,
+      "mismatches": 0,
+      "waits": 114
+    },
+    {
+      "frames": 4231,
+      "restores": 99,
+      "replay": 222,
+      "checksums": 140,
+      "mismatches": 0,
+      "waits": 108
+    }
+  ],
+  "linux": [
+    {
+      "frames": 5172,
+      "restores": 169,
+      "replay": 233,
+      "checksums": 171,
+      "mismatches": 0,
+      "waits": 3
+    },
+    {
+      "frames": 4439,
+      "restores": 31,
+      "replay": 85,
+      "checksums": 147,
+      "mismatches": 0,
+      "waits": 3
+    }
+  ],
+  "total_frames": 17603,
+  "total_unique_checksums": 582,
+  "cases": [
+    "Windows/Android Ryu mirror",
+    "Windows/Linux Cammy versus Guile after rotation",
+    "Windows/Android Zangief versus Guile after rotation",
+    "Windows/Linux Evil Ryu versus Violent Ken"
+  ],
+  "spectators": {
+    "linux_late_entry": "fight 1: frame zero accepted, verified through 3600; closed at 3720 after assignment changed",
+    "android": "fight 2: verified through 5100; Save States rejected through touch UI",
+    "linux_regression": "fight 3 failed at 1020: checksum or sequence mismatch; diagnosis pending"
+  },
+  "teardown": {
+    "windows": "native menu clean exit 01:23:46",
+    "linux": "native menu clean exit 01:24:31, code 0",
+    "android": "native menu clean exit 01:19:46; slot SHA unchanged"
+  },
+  "limitations": [
+    "Initial cursor correction build; vertical draw-only marker correction compiled afterward and still needs visual confirmation",
+    "Not a performance A/B",
+    "No Relay or different-network acceptance",
+    "Remaining profiles, Linux/Android duel and old-version rejection still pending"
+  ],
+  "files": {
+    "game.log": "41936c8425f8b9e4c6ffbe0947037b90eb49075276caaa3418e7dc1d36fe0c36",
+    "linux-game.log": "6746efb85c4f8a7e3a230c160d057caac72ccc6135d50a0fb39ce7150ccd56cc",
+    "moto-native-evidence/save-state-events.log": "36e62daac538809efaee57329b72128611819be7559a1043578ccd2cf2290467"
+  }
+}

@@ -171,7 +171,7 @@ void Configure(const std::filesystem::path& root, const std::filesystem::path& g
   identity.architecture = Architecture::kArm64;
 #endif
   identity.mode = Mode::kArcade;
-  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-journal-2");
+  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-journal-2-native-cursor");
   identity.game = Hash(executable + ":" + update);
   identity.configuration = Configuration();
   timer_revision = InfiniteTimeRevision();

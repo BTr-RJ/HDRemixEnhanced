@@ -709,6 +709,11 @@ target_include_directories(ssf2t_roster_cells_tests PRIVATE src)
 target_compile_definitions(ssf2t_roster_cells_tests PRIVATE SSF2T_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_dependencies(ssf2t_runtime_tests ssf2t_roster_cells_tests)
 
+add_executable(ssf2t_cursor_presentation_tests EXCLUDE_FROM_ALL tests/cursor_presentation_tests.cpp)
+target_include_directories(ssf2t_cursor_presentation_tests PRIVATE src)
+add_dependencies(ssf2t_runtime_tests ssf2t_cursor_presentation_tests)
+add_test(NAME ssf2t_cursor_presentation_tests COMMAND ssf2t_cursor_presentation_tests)
+
 add_executable(ssf2t_ultra_select_presentation_tests EXCLUDE_FROM_ALL tests/ultra_select_presentation_tests.cpp
     src/character/ultra_navigation.cpp src/character/fighter_identity.cpp)
 target_include_directories(ssf2t_ultra_select_presentation_tests PRIVATE src)
