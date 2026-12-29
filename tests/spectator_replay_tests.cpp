@@ -99,6 +99,9 @@ void StreamTest() {
   viewer.Poll(mailbox, received);
   Check(viewer.Advance(sim) == SpectatorPlayback::Tick::kMismatch && sim.value == 120,
         "a divergent scene gets no further inputs");
+  Check(viewer.FailureKind() == SpectatorPlayback::Failure::kChecksum &&
+        viewer.ExpectedChecksum() == 42 && viewer.ActualChecksum() == TestScene::Sum(120) &&
+        !viewer.FailureState().empty(), "report the exact failed state without weakening verification");
   std::filesystem::remove(dir);
 }
 
