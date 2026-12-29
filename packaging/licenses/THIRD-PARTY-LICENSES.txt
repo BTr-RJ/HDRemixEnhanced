@@ -1880,7 +1880,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ========================================================================
-GGPO-Next 1.0.0 (statically linked into the game)
+GGPO-Next 1.1.0 (statically linked into the game)
 ========================================================================
 
 Source: https://github.com/irregularthanis/ggpo-next (tag v1.1.0, commit f298c2222323cf93d5850c4fca07016642cfecb4)
