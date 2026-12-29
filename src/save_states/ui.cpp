@@ -3,6 +3,7 @@
 #include "modal_dialog.h"
 #include "localization/ui_text.h"
 #include "online/desktop_eos.h"
+#include "online/fight_telemetry.h"
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/ui/imgui_drawer.h>
@@ -27,9 +28,7 @@ namespace ssf2t::save_states {
 namespace {
 std::atomic<bool> open_requested{false};
 rex::ui::Window* window = nullptr;
-constexpr const char* names[] = {"Ryu", "E. Honda", "Blanka", "Guile", "Ken", "Chun-Li", "Zangief", "Dhalsim",
-    "Balrog", "Vega", "Sagat", "M. Bison", "Cammy", "T. Hawk", "Fei Long", "Dee Jay", "Akuma", "Evil Ryu", "Violent Ken"};
-const char* Name(uint8_t id) { return id < std::size(names) ? names[id] : "?"; }
+const char* Name(uint8_t id) { return online::IsCharacterId(id) ? online::CharacterName(id) : "?"; }
 class Slots final : public ModalDialog {
  public:
   explicit Slots(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) { Submit(Request::kList); }
