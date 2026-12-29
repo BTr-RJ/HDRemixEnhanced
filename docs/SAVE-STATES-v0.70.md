@@ -86,6 +86,24 @@ latest additions still await physical execution. Runtime hooks linked on all
 three platforms, but the production load coordinator is not connected yet.
 End-to-end account preservation therefore remains unverified.
 
+The profile-write path is also guarded. TU023's native result accumulator
+(`823C3970`, already wrapped by the Ultra result hook) changes 616-byte user
+records before copying them to the profile cache. Reconstruction skips this
+accumulation and the host Ultra result book; otherwise a later ordinary match
+could persist replayed wins. Direct `XamUserWriteProfileSettings` calls retain
+the SDK's validation and overlap-completion semantics without reading their
+payload while the gate is active. Outside reconstruction the original paths
+remain active. Windows passed 391 dispatcher checks and eleven actual import/
+native-hook checks. The affected core units also compiled for ARM64.
+
+With this protection, replaying the existing 6,625-frame campaign journal
+again matched all 121 guest checksums and full-state hashes, with identical
+sample ordering and seven equal-sized, byte-identical snapshots. The comparison
+now rejects missing snapshots and mismatched lengths as well as differing
+content. This is Windows evidence; the new physical Android/Linux regression
+and preservation of real account records across subsequent live play remain
+pending. Reference: `state-probe/campaign-profile-guard-20261228-2142`.
+
 A longer Windows diagnostic entered Arcade through the native menus, defeated
 Dee Jay 2-1 with ordinary controller inputs, and saved on reaching Chun-Li.
 After closing and restarting the process, all 6,625 frames, 121 guest checksums,
