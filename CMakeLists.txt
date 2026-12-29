@@ -470,6 +470,15 @@ target_compile_definitions(ssf2t_hd_remix PRIVATE
 # Headless regression tests of the patched runtime, not part of the default build (tools/test.ps1):
 #   cmake --build <dir> --target ssf2t_runtime_tests
 add_custom_target(ssf2t_runtime_tests)
+add_executable(ssf2t_save_state_gamepad_tests EXCLUDE_FROM_ALL tests/save_state_gamepad_tests.cpp)
+target_include_directories(ssf2t_save_state_gamepad_tests PRIVATE src)
+target_link_libraries(ssf2t_save_state_gamepad_tests PRIVATE rex::runtime)
+target_compile_options(ssf2t_save_state_gamepad_tests PRIVATE -UNDEBUG)
+if(WIN32)
+    set_property(TARGET ssf2t_save_state_gamepad_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+    target_link_options(ssf2t_save_state_gamepad_tests PRIVATE "LINKER:/alternatename:__imp_itoa=__imp__itoa")
+endif()
+add_dependencies(ssf2t_runtime_tests ssf2t_save_state_gamepad_tests)
 foreach(_test physical_heap_stress title_thread_shutdown_tests)
     set(_name ssf2t_${_test})
     add_executable(${_name} EXCLUDE_FROM_ALL tests/${_test}.cpp)
