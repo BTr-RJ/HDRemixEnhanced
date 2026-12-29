@@ -1,0 +1,105 @@
+{
+  "status": "Second paired observation; not a complete performance GO",
+  "scenario": "Moto Edge 50 Pro; HD Remix Training Ryu/Ken, Ryu stage, orange Ryu and green Ken; idle controls; 120 seconds requested per version.",
+  "order": [
+    "070",
+    "065"
+  ],
+  "versions": {
+    "065": {
+      "pid": 21520,
+      "samples": 110,
+      "process_observation_seconds": 119.590957,
+      "cpu_one_core_percent_mean": 155.1288818181818,
+      "rss_peak_bytes": 1003180032,
+      "unique_presentations": 7211,
+      "presentation_rate": 59.2887406108979,
+      "presentation_interval_ms": {
+        "median": 16.706719,
+        "p95": 16.70698,
+        "p99": 16.707396,
+        "maximum": 50.120313
+      },
+      "thermal_status": {
+        "before": 0,
+        "after": 0
+      },
+      "files": {
+        "presentation.csv": "ce1962cac47ac08f31ef767314bafb928ce5d515736392774762b3830cdd9856",
+        "process.csv": "fc374ed25006e57c41e59ce3e7b5590350497ea635b06e1fd7dfcf0d4c0b896c",
+        "scope.json": "3f3ea9c3270a8b6ce669bad9dc198f9812d56dd6c8eb80092222109e78737729",
+        "thermal-after.txt": "8eee249f2ca6ef3e1a7bd13e855d2410be247d81621621190ff61fd6862325b5",
+        "thermal-before.txt": "3bb3f95fc3c8c6029a2141794dd4f782514bbfb011e45469bbc4f85ae62f5c25"
+      }
+    },
+    "070": {
+      "pid": 18500,
+      "samples": 111,
+      "process_observation_seconds": 119.068909,
+      "cpu_one_core_percent_mean": 130.52308108108107,
+      "rss_peak_bytes": 1011826688,
+      "unique_presentations": 7227,
+      "presentation_rate": 59.6662216587556,
+      "presentation_interval_ms": {
+        "median": 16.706719,
+        "p95": 16.706927,
+        "p99": 16.707135,
+        "maximum": 50.120261
+      },
+      "thermal_status": {
+        "before": 0,
+        "after": 0
+      },
+      "files": {
+        "presentation.csv": "a35e755518c9d93a8b41baa4a41dfba7f5418332f6d6f36aba45ffc9514d3abe",
+        "process.csv": "3d5efddccafae898c1540366a6a803a5c6f8483380728bbf3c4f5aed1c19242d",
+        "scope.json": "e140672479be5ec6bf2578c991d077ea05f22484f804466ee5b4b87e9c66445d",
+        "thermal-after.txt": "3e8d194b2d1579addb7b8c4bf7e8c93e8f3133d004bd71765d52cfcbddcbb905",
+        "thermal-before.txt": "f5788e497a9dfa9ef88c2f3f1c480f4c597b040221789ca678cee1eb204664cc"
+      }
+    }
+  },
+  "candidate_apk_sha256": "1af0f2e6ef2b5ef8424e13e9ad9e79e0bb333386ee0144d7c85489b4e9842208",
+  "baseline_apk_sha256": "97efb199df401db76946b8e33d5eb51b43978d8e2f484b012b8649f79cda7ad2",
+  "limitations": [
+    "Baseline native/DEX/assets are identical to public v0.65; private versionCode 70000 enables data-preserving comparison, not an updater test.",
+    "Two paired observations cannot establish a statistically significant gain or regression.",
+    "SurfaceFlinger reports physical presentations, not logical frames; median refresh interval exceeds 16.6667ms on this device.",
+    "Whole-process CPU includes background services; this offline sample does not isolate rollback CPU or network traffic.",
+    "The two runs had equivalent visible scene/settings; Android scheduling and background authentication were not controlled independently."
+  ],
+  "preservation": {
+    "files": 55,
+    "bytes": 397101978,
+    "unchanged_files": 54,
+    "changed_files": [
+      "shared_prefs/EOS_KeychainPreferences.xml"
+    ],
+    "note": "Only EOS keychain preferences changed during authentication. No credential values were exported; game originals, both slots, controls and other preferences are byte-identical.",
+    "saves": {
+      "files/save_states/slot-0.hdrstate": {
+        "bytes": 11684,
+        "sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb"
+      },
+      "files/save_states/slot-1.hdrstate": {
+        "bytes": 15499,
+        "sha256": "511a59d7a7dbd28cbdad96f927e62664cf92ffb87a093cbf60f02a228526e0f7"
+      }
+    },
+    "candidate_reinstalled": true
+  },
+  "exit_scope": {
+    "candidate": "Native clean exit at 10:30:35.783; live PID 18500 retained, main SDL/guest/GPU-command threads absent.",
+    "baseline": "Exit confirmation remained open in the screenshot and SDL threads were active. Candidate installation replaced this process; this is NOT native-exit acceptance."
+  },
+  "date": "2026-12-29",
+  "first_pair_reference": "v070-performance-moto.json",
+  "interpretation": "Presentation-rate direction reverses between the two pairs. Neither a consistent regression nor a performance gain is established.",
+  "visual_evidence": {
+    "touch-tests/perf-b-training-ready.png": "48501022275c09e111d8a68e325fd9fd801556af4594a8e93f782d7b2ae452c5",
+    "touch-tests/perf-b-baseline-ready.png": "1978388e1962de935033f3ceac23bb3f1a540d5b0c41d81c5e50372a6b326fd9",
+    "touch-tests/perf-b-candidate-exit.png": "09c81cd709f08d3ab36540055843a7c5cfc35375903b92ff0daf1e603b7937f8",
+    "touch-tests/perf-b-baseline-exit.png": "3e11c9d538f236461bb27c4fe9e177ee950ff8016db7adf18a635456835baaa3",
+    "touch-tests/perf-b-restored-account.png": "2f199c9a675f85000f7c1c05badcec34bbe5c7e4fc09db492348547cdb13ad3c"
+  }
+}
