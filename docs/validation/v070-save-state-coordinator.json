@@ -1,0 +1,133 @@
+{
+  "source_pid": 31136,
+  "new_pid": 18292,
+  "saved": {
+    "bytes": 30024,
+    "sha256": "a4db514b4cc441a428e355642be2b1f2a738cfa81585de1b652bb8f8ca249159",
+    "frames": 6007,
+    "architecture": 1,
+    "mode": 0,
+    "style": 1,
+    "difficulty": 3,
+    "characters": [
+      0,
+      5
+    ],
+    "colours": [
+      3,
+      1
+    ],
+    "stage": 5,
+    "campaign": 1,
+    "journal_bytes": 25968,
+    "barriers": 2,
+    "checkpoints": 102
+  },
+  "fresh_process_verified": true,
+  "same_process_verified": true,
+  "resaved_after_restore": {
+    "bytes": 31749,
+    "sha256": "2750140aa07560c7c1db59fba1ae5269a23844ed9b1338e90e4de7248ae76c7e",
+    "frames": 6964,
+    "architecture": 1,
+    "mode": 0,
+    "style": 1,
+    "difficulty": 3,
+    "characters": [
+      0,
+      5
+    ],
+    "colours": [
+      3,
+      1
+    ],
+    "stage": 5,
+    "campaign": 1,
+    "journal_bytes": 27081,
+    "barriers": 2,
+    "checkpoints": 119
+  },
+  "limitations": [
+    "Diagnostic mailbox invokes the production API; keyboard/controller/touch UI is not accepted by this test.",
+    "Windows only. New native-option preservation requires its own affected regression."
+  ],
+  "native_options_regression": {
+    "frames": 3040,
+    "difficulty": 1,
+    "source_pid": 29996,
+    "restart_pid": 30860,
+    "bytes": 6108,
+    "sha256": "a514772c3a13cc1f4d1f953d38b284282aa1fa3292be9429ab7dde30f32c6d70",
+    "same_process": true,
+    "fresh_process": true,
+    "negative_cases": [
+      {
+        "case": "corrupt",
+        "passed": true,
+        "state": [
+          [
+            2,
+            1,
+            1,
+            1,
+            3085,
+            0
+          ],
+          "Save-state integrity check failed"
+        ]
+      },
+      {
+        "case": "architecture",
+        "passed": true,
+        "state": [
+          [
+            2,
+            1,
+            1,
+            1,
+            3116,
+            0
+          ],
+          "This state is incompatible with the current game, architecture or gameplay settings."
+        ]
+      },
+      {
+        "case": "cancel releases reservation at native menu",
+        "passed": true,
+        "state": [
+          [
+            1,
+            1,
+            0,
+            1,
+            3133,
+            3040
+          ],
+          "Loading cancelled."
+        ]
+      },
+      {
+        "case": "normal difficulty same-process reload",
+        "passed": true,
+        "frames": 3040,
+        "state": [
+          [
+            2,
+            1,
+            1,
+            1,
+            3052,
+            3040
+          ],
+          "State loaded."
+        ]
+      }
+    ]
+  },
+  "sources": {
+    "runtime.cpp": "7b0029c14d22f25f839579351d7281b7f2a1a696b1215723695e2507c82bc62a",
+    "native_entry.cpp": "9a5f8f5871a9dfe28e71606b96d391f19921c2698354a3a8a8b51bd8c437f8d8",
+    "menu_flow.cpp": "79ff884471b09598312feed029de742853806d7b14fd03cd62e201773d000984",
+    "ui.cpp": "7ee7eb1dea458425bd3583a492abf585a89a64a9834a48f60411ce6d42ed972a"
+  }
+}

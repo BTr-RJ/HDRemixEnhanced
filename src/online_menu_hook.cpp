@@ -26,6 +26,7 @@
 #include "player_match.h"
 #include "player_match_guest.h"
 #include "settings.h"
+#include "save_states/menu_flow.h"
 #include "skip_intro.h"
 #include "title_update_image.h"
 
@@ -194,6 +195,17 @@ struct OnlineMenuHooks {
   static void ParseXml(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const uint32_t text = ctx.r4.u32;
     const char* guest_text = text ? reinterpret_cast<const char*>(GuestPtr(base, text)) : nullptr;
+    if (guest_text && std::string_view(G::kName) == "tu023") {
+      if (auto flow = ssf2t::save_states::PatchSaveStateMenuFlow(guest_text)) {
+        if (REXCVAR_GET(ssf2t_skip_intro)) {
+          if (auto intro = ssf2t::PatchGameflowIntro(*flow)) flow = std::move(intro);
+        }
+        if (ParsePatched(ctx, base, original, *flow)) {
+          REXLOG_DEBUG("Save-state native menu navigation installed guest={}", G::kName);
+          return;
+        }
+      }
+    }
     if (guest_text && StartsLikeScreenSet(guest_text)) {
       const auto patch = ssf2t::PatchScreenSet(guest_text, TournamentMenu());
       std::string moves_xml = patch ? patch->xml : std::string(guest_text);

@@ -47,6 +47,7 @@ class ImGuiGamepad {
 #endif
   };
   SocialButtons ReadSocialButtons();
+  bool ReadSaveStateShortcut();
 
 #if defined(_WIN32)
   enum class OverlayDirection { kNone, kUp, kDown, kLeft, kRight };

@@ -26,6 +26,8 @@
 #include "achievement_ui.h"
 #include "achievements_overlay.h"
 #include "active_log.h"
+#include "save_states/runtime.h"
+#include "save_states/ui.h"
 #include "aspect_ratio.h"
 #include "character/character_packages.h"
 #include "character/ultra_move_storage.h"
@@ -347,6 +349,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     QueueStartupInfiniteTimeNotice(
         InfiniteTimeActive(REXCVAR_GET(ssf2t_infinite_time), REXCVAR_GET(ssf2t_online_enabled)));
     music::configure(user_data_root(),game_settings_.GetBool("audio_mute",false));
+    save_states::Configure(user_data_root(), game_data_root());
     ReXApp::LaunchModule();
   }
 
@@ -380,6 +383,7 @@ class SuperStreetFighterApp : public rex::ReXApp {
     }
     if (window() && imgui_drawer()) {
       CreateFrameCounter(imgui_drawer());
+      save_states::CreateUi(imgui_drawer(), window());
       CreatePingDisplay(imgui_drawer());
       CreateMessageBoxUi(imgui_drawer(),
                          [this](std::function<void()> work) { app_context().CallInUIThreadDeferred(std::move(work)); });
@@ -397,6 +401,8 @@ class SuperStreetFighterApp : public rex::ReXApp {
   }
 
   void OnShutdown() override {
+    save_states::DetachUi();
+    save_states::Shutdown();
     music::shutdown();
     online::StopDesktopEos();
     online::StopOnlineSession(DetailedLoggingEnabled());

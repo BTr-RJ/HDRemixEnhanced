@@ -175,6 +175,12 @@ bool ProgramInForeground() {
 
 ImGuiGamepad::~ImGuiGamepad() { CloseAll(); }
 
+bool ImGuiGamepad::ReadSaveStateShortcut() {
+  if (!ProgramInForeground()) return false;
+  Input input; Read(input);
+  return ButtonDown(input.down, ImGuiKey_GamepadBack) && ButtonDown(input.down, ImGuiKey_GamepadStart);
+}
+
 ImGuiGamepad::SocialButtons ImGuiGamepad::ReadSocialButtons() {
   if (!ProgramInForeground()) return {};
   Input input;

@@ -1,0 +1,50 @@
+# Save States (v0.70 development candidate)
+
+Save States record an offline Arcade campaign. F4 opens ten slots; slot 0 is
+Quick Save. F5 saves and F12 loads slot 0. These three keys can be changed in
+the launcher's Controls page. Back + Start opens the slots with a controller.
+On Android, use **Save States** in the in-game settings dialog. The launcher
+can restore the settings icon if it was hidden.
+
+Slots identify the fighters, HD Remix or Classic Arcade, stage, campaign
+position, difficulty and local save date. Files live under `save_states` in
+the existing Standard or Portable user-data directory. They are independent
+of the installation directory and are retained by an update.
+
+Loading starts Arcade through the game's native menus and reconstructs the
+recorded campaign. It can take as long as the saved play time. Progress is
+shown and loading can be cancelled from the slots dialog. The implementation
+checks the complete simulation state at recorded checkpoints and refuses a
+divergent reconstruction. Live input resumes only after the final check.
+Training and local Versus are not currently supported.
+
+The versioned journal stores bounded input deltas, random state and asset
+barriers, with SHA-256 integrity and atomic replacement. It contains no
+native-pointer memory dump, account identifiers or achievement records.
+Limits are six hours and 16 MiB per file; reaching a limit disables saving
+that campaign without replacing a previous slot. Changing gameplay settings
+requires starting a new campaign before saving again.
+
+Save States are unavailable during online searches, joins, lobbies, queues,
+spectating and matches, including Casual, Ranked and Tournament. The load
+reservation is invalidated by a late online connection. Reconstruction
+suppresses achievement, profile-result and statistics writes; it does not
+restore the account's records. Another architecture, a different game image,
+an incompatible implementation or different gameplay settings is rejected.
+Save portability across platforms or releases is not advertised.
+
+## Validation status
+
+Windows production coordinator: a 6,007-frame campaign reached the next
+opponent and passed all 102 full-state checkpoints both in a fresh process
+and on another load in the same process. Saving continued after restoration.
+A subsequent native-option preservation fix passed a Normal-difficulty
+3,040-frame reload in the same process and after a complete process restart.
+Corruption, architecture mismatch and cancellation were exercised through
+a separate diagnostic command mailbox using the production coordinator.
+
+Keyboard/controller/touch acceptance, Linux and Android integration,
+non-default mappings, Classic Arcade, Continue, full campaign completion and
+score-specific evidence remain pending. The physical Android UI and the
+normal exit path are not certified by a command-mailbox test. This document
+does not constitute release approval.

@@ -13,6 +13,9 @@
 #include "netplay/fight_snapshot.h"
 #include "netplay_setting.h"
 #include "title_update_image.h"
+#include "save_states/runtime.h"
+#include "save_states/native_entry.h"
+#include <type_traits>
 
 namespace ssf2t::character {
 
@@ -149,7 +152,9 @@ struct VersusCpuHooks {
 
   static void EnterSelect(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     if (Mode(base) == kLocalVersusGameMode) GlobalVersusCpu().LeaveLobby();
+    if constexpr (std::is_same_v<G, TitleUpdate023VersusCpu>) save_states::PrepareNativeEntry(ctx, base);
     original(ctx, base);
+    if constexpr (std::is_same_v<G, TitleUpdate023VersusCpu>) save_states::EnterCampaign(base);
   }
 
   // The confirmed fighter keeps its pose and sound; only the wait before the lock goes, so the guest's own lock, prompts

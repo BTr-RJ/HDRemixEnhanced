@@ -37,6 +37,7 @@
 #include "netplay/frame_stats.h"
 #include "netplay_runtime.h"
 #include "settings.h"
+#include "save_states/runtime.h"
 #include "window_title.h"
 
 namespace {
@@ -313,4 +314,5 @@ REX_HOOK_RAW(__imp__VdSwap) {
   CountGuestFrame();
   ssf2t::FrameStats::Swap();
   ssf2t::PumpNetplayNetwork(base);
+  ssf2t::save_states::Pump(base);
 }

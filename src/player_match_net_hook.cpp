@@ -21,6 +21,8 @@
 #include "social_ui.h"
 #include "online/tournament.h"
 #include "title_update_image.h"
+#include "save_states/menu_flow.h"
+#include "save_states/native_entry.h"
 
 REXCVAR_DECLARE(bool, ssf2t_online_enabled);
 
@@ -429,6 +431,13 @@ struct NetHooks {
 
   static void GetIsReady(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const int32_t slot = ctx.r3.s32;
+    if (std::string_view(G::kName) == "tu023") {
+      if (const auto answer = ssf2t::save_states::QueryMenu(uint32_t(slot), base)) {
+        if (slot == 80) ssf2t::save_states::CaptureNativeEntry(ctx, base);
+        ctx.r3.u64 = *answer;
+        return;
+      }
+    }
     if (slot == 69 && std::string_view(G::kName) == "tu023") {
       ctx.r3.u64 = !LiveNow() || FollowLobbyOrder(base, true);
       if (!ctx.r3.u64) LogChange("GameLobby waiting for rotated pair", 1);

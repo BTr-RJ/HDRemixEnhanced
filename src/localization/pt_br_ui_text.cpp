@@ -1118,6 +1118,40 @@ Repair and recovery	Reparação e recuperação
 Akuma, Evil Ryu and Violent Ken are in an Online Match only when both players have them on. Turn them on in Enhanced.	Akuma, Evil Ryu e Violent Ken aparecem na partida online se os dois jogadores os ativarem em Melhorias.
 Mute game audio	Silenciar áudio do jogo
 Silence the game without changing voice chat.	Silencia o jogo sem alterar o chat de voz.
+Save States	Estados salvos
+Quick Save	Salvamento rápido
+Quick Load	Carregamento rápido
+Slot %d	Slot %d
+Empty	Vazio
+Invalid state	Estado inválido
+Load	Carregar
+Cancel loading	Cancelar carregamento
+Stage %d - Campaign %d - Difficulty %d	Cenário %d - Campanha %d - Dificuldade %d
+Arcade only. Loading reconstructs the campaign and may take as long as the saved play time.	Somente Arcade. O carregamento reconstrói a campanha e pode levar o mesmo tempo de jogo salvo.
+Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.	Arcade offline: F4 abre os slots. No controle, use Back + Start.
+Open the save-state slots.	Abre os slots de estados salvos.
+Saves to the Quick Save slot.	Grava no slot de salvamento rápido.
+Loads the Quick Save slot. Disabled online.	Carrega o slot de salvamento rápido. Desativado online.
+Save States are available in Arcade.	Estados salvos estão disponíveis no Arcade.
+Arcade campaign recording started.	Registro da campanha Arcade iniciado.
+Saving state...	Salvando estado...
+State saved.	Estado salvo.
+Reading state...	Lendo estado...
+Preparing Arcade...	Preparando Arcade...
+Restoring Arcade...	Restaurando Arcade...
+State loaded.	Estado carregado.
+Loading cancelled.	Carregamento cancelado.
+Save States are disabled during online sessions.	Estados salvos são desativados durante sessões online.
+A save-state operation is already in progress.	Já há uma operação de estado salvo em andamento.
+Start an Arcade campaign before saving.	Inicie uma campanha Arcade antes de salvar.
+The restored state did not match. Loading was stopped.	O estado restaurado divergiu. O carregamento foi interrompido.
+This state is incompatible with the current game, architecture or gameplay settings.	Este estado é incompatível com o jogo, a arquitetura ou as configurações atuais.
+Gameplay settings changed. Start a new campaign before saving.	As configurações de jogo mudaram. Inicie uma nova campanha antes de salvar.
+Could not initialize a repeatable Arcade campaign.	Não foi possível preparar a campanha Arcade para restauração.
+Save-state integrity check failed	Falha na verificação de integridade do estado
+Save-state slot is empty or unreadable	O slot está vazio ou ilegível
+Choose different keys for Save States, Quick Save and Quick Load.	Escolha teclas diferentes para os slots, o salvamento rápido e o carregamento rápido.
+
 )PTBR";
 
 }  // namespace ssf2t::localization
