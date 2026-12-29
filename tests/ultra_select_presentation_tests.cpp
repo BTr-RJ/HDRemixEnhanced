@@ -4,6 +4,7 @@
 
 #include "character/fighter_identity.h"
 #include "character/portrait_loan.h"
+#include "character/portrait_colour.h"
 #include "character/ultra_navigation.h"
 #include "character/ultra_select_presentation.h"
 #include "guest_memory.h"
@@ -200,7 +201,10 @@ void RunPass(GuestPortraits& guest, std::array<FighterIdentity, 2> requested, st
   const LoanArt evil = any_evil ? LoanArt{GuestPortraits::kEvilArt, GuestPortraits::kEvilBeaten} : LoanArt{};
   const LoanArt violent = any_violent ? LoanArt{GuestPortraits::kViolentArt, GuestPortraits::kViolentBeaten} : LoanArt{};
   if (!presentation.any()) return pass();
-  DrawWithPortraitLoans(GuestPortraits::Tables(), presentation, hover, evil, violent, guest.base(), pass);
+  std::array<LoanArt, 2> art{};
+  for (size_t side = 0; side < 2; ++side)
+    art[side] = presentation.evil[side] ? evil : presentation.violent[side] ? violent : LoanArt{};
+  DrawWithSidePortraitLoans(GuestPortraits::Tables(), presentation, hover, art, guest.base(), pass);
 }
 
 void CheckRosterIntact(const GuestPortraits& guest, const GuestPortraits& untouched, const char* what) {
@@ -304,6 +308,61 @@ void TestLoanRefusesForeignIds() {
   Check(guest.memory == before, "a refused loan restores nothing");
 }
 
+void TestMirrorSideLoans() {
+  using F = FighterIdentity;
+  for (const bool violent : {false, true}) {
+    GuestPortraits guest;
+    const auto carrier = uint32_t(violent ? kKenGuestCharacter : kRyuGuestCharacter);
+    const std::array<uint32_t, 2> hover{carrier,carrier};
+    const auto who = violent ? F::kViolentKen : F::kEvilRyu;
+    const auto presentation = ResolveSelectPresentation({who,who},{true,true},hover);
+    const std::array<LoanArt, 2> art{{{0xE0000010,0xE0000011},{0xE0000020,0xE0000021}}};
+    guest.SetHover(hover); const auto before = guest.memory;
+    for (const bool interrupt : {false,true}) {
+      try {
+        DrawWithSidePortraitLoans(GuestPortraits::Tables(),presentation,hover,art,guest.base(),[&] {
+          Check(guest.LargeOfHover(0) == art[0].large, "mirror P1 keeps its own portrait");
+          Check(guest.LargeOfHover(1) == art[1].large, "mirror P2 gets its own colour texture");
+          const auto first = guest.Word(GuestPortraits::kHoverP1);
+          const auto second = guest.Word(GuestPortraits::kHoverP1+4);
+          Check(first != second && first < kLargePortraitIds && second < kLargePortraitIds,
+                "mirror uses separate bounded table entries");
+          if (interrupt) throw 7;
+        });
+      } catch (int value) { Check(value==7 && interrupt, "mirror draw exception remains visible"); }
+      Check(guest.memory==before, "mirror draw restores every guest byte, including on exception");
+    }
+  }
+}
+
+void TestMirrorPortraitColours() {
+  EvilRyuHdPalette palette{};
+  const std::array<uint8_t, 4> red{255,0,0,227}, gold{255,79,143,171};
+  std::copy(red.begin(),red.end(),palette.colours[0].begin()+4);
+  std::copy(gold.begin(),gold.end(),palette.colours[10].begin()+4);
+  Check(MirrorPortraitRgb(227,0,0,false,palette)==std::array<uint8_t,3>{171,143,79},
+        "portrait anchor uses the existing mirror colour");
+  Check(MirrorPortraitRgb(162,106,89,false,palette)==std::array<uint8_t,3>{162,106,89},
+        "skin remains outside the red fabric material");
+  std::array<uint8_t,12> argb{255,227,0,0, 0,227,0,0, 255,255,0,255};
+  MirrorPortraitPixels(argb.data(),argb.size(),true,false,palette);
+  Check(argb==std::array<uint8_t,12>{255,171,143,79, 0,227,0,0, 255,255,0,255},
+        "HUD conversion preserves alpha, transparent pixels and colour key");
+  std::array<uint8_t,4> abgr{128,0,0,227};
+  MirrorPortraitPixels(abgr.data(),abgr.size(),false,false,palette);
+  Check(abgr==std::array<uint8_t,4>{128,79,143,171}, "indexed palette byte order and alpha remain correct");
+  palette.colours[10]=palette.colours[0];
+  Check(MirrorPortraitRgb(189,20,20,false,palette)==std::array<uint8_t,3>{189,20,20},
+        "unchanged palette leaves the portrait byte-exact");
+  const std::array<uint8_t,4> skin{255,138,182,228}, mirror_skin{255,119,144,172};
+  std::copy(skin.begin(),skin.end(),palette.colours[0].begin()+32*4);
+  std::copy(mirror_skin.begin(),mirror_skin.end(),palette.colours[10].begin()+32*4);
+  Check(MirrorPortraitRgb(228,182,138,true,palette)==std::array<uint8_t,3>{172,144,119},
+        "Violent Ken mirrors the skin ramp explicitly changed by his resource");
+  Check(MirrorPortraitRgb(244,240,228,true,palette)==std::array<uint8_t,3>{244,240,228},
+        "Violent Ken keeps his unchanged white hair");
+}
+
 void TestInterruptedDrawRestoresState() {
   using F = FighterIdentity;
   GuestPortraits guest;
@@ -355,6 +414,8 @@ int main() {
   TestNeighbourTablesNeverChange();
   TestStateIsRestored();
   TestLoanRefusesForeignIds();
+  TestMirrorSideLoans();
+  TestMirrorPortraitColours();
   TestInterruptedDrawRestoresState();
   TestViolentIdIsAlwaysSafe();
   if (failures == 0) std::printf("ultra select presentation tests passed\n");

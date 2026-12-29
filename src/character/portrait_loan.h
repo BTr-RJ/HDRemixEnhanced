@@ -70,6 +70,33 @@ class PortraitLoan {
   std::array<uint8_t, kPortraitRowBytes> saved_row_{};
 };
 
+// Mirror matches need two independent textures even for the same character.
+// Only the two hovered ids are read during this pass; the spare id is safe
+// because both visible sides are the same Ultra fighter in the collision case.
+template <typename Draw>
+void DrawWithSidePortraitLoans(const PortraitTables& tables, const SelectPresentation& presentation,
+                              const std::array<uint32_t, 2>& hover, const std::array<LoanArt, 2>& art,
+                              uint8_t* base, Draw&& draw) {
+  std::array<uint32_t, 2> id{};
+  for (size_t side = 0; side < 2; ++side)
+    id[side] = presentation.evil[side] ? kEvilPortraitSlot : presentation.violent[side] ?
+        ViolentPortraitId(presentation, hover) : kNoLargePortrait;
+  if (id[0] != kNoLargePortrait && id[0] == id[1])
+    id[1] = id[0] == kViolentSpareLargeId ? uint32_t(kKenGuestCharacter) : kViolentSpareLargeId;
+  PortraitLoan first(tables, id[0], art[0], base);
+  PortraitLoan second(tables, id[1], art[1], base);
+  struct Restore {
+    const PortraitTables& tables; const std::array<uint32_t, 2>& hover; uint8_t* base;
+    ~Restore() { for (size_t side = 0; side < 2; ++side) GuestStoreBE32(base, tables.hover[side], hover[side]); }
+  } restore{tables, hover, base};
+  for (size_t side = 0; side < 2; ++side) {
+    if (presentation.evil[side] || presentation.violent[side])
+      GuestStoreBE32(base, tables.hover[side], side == 0 ? first.Replacement() : second.Replacement());
+    if (presentation.hide[side]) GuestStoreBE32(base, tables.hover[side], kNoLargePortrait);
+  }
+  draw();
+}
+
 // Runs one portraits pass with each Ultra side pointed at its lent id; every lent word is back when it returns.
 template <typename Draw>
 void DrawWithPortraitLoans(const PortraitTables& tables, const SelectPresentation& presentation,
