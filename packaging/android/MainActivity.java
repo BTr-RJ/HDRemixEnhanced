@@ -43,6 +43,23 @@ public final class MainActivity extends SDLActivity {
     private static native int onlineTouch(float x, float y, boolean begin, boolean pressed);
     private static native boolean requestModalBack();
     static native void openSaveStates();
+    private boolean modalBackHeld;
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        // SDL consumes key events before Activity.onBackPressed is reached.
+        // Let an open native dialog own both halves of Back, so release cannot
+        // escape to the game or close the Activity after the dialog disappears.
+        if (!mBrokenLibraries && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) modalBackHeld = requestModalBack();
+                if (modalBackHeld) return true;
+            } else if (event.getAction() == KeyEvent.ACTION_UP && modalBackHeld) {
+                modalBackHeld = false;
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override public void onBackPressed() {
         if (mBrokenLibraries) {
