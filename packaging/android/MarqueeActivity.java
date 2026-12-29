@@ -701,12 +701,12 @@ public final class MarqueeActivity extends Activity {
         specialThanks(thanks, "SauloB", "SSF2T-HDREMIX-RECOMPILED 0.4.0",
             "Thank you for the original native recompilation that laid the foundation for this project.",
             "https://github.com/saulob/ssf2t-hd-remix-recompiled/");
-        specialThanks(thanks, "irregularthanis", "GGPO-NEXT 1.0",
+        specialThanks(thanks, "irregularthanis", "GGPO-NEXT 1.1.0",
             "Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play.",
             "https://github.com/irregularthanis/ggpo-next/");
         LinearLayout about = card(content, "Credits");
         body(about, "HD Remix Enhanced / BTr-RJ");
-        namedLink(about, "GGPO-Next · irregularthanis", "https://github.com/irregularthanis/ggpo-next");
+        namedLink(about, "GGPO-Next 1.1.0 · irregularthanis", "https://github.com/irregularthanis/ggpo-next");
         namedLink(about, "HD Remix Enhanced", "https://github.com/BTr-RJ/HDRemixEnhanced");
         body(about, tr("Original game and trademarks belong to their respective owners."));
         body(about, tr("You must supply your own Original Game Package and Title Update."));
