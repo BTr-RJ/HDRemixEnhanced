@@ -27,7 +27,7 @@ if ($cmakeText -notmatch 'project\(ssf2t_hd_remix VERSION (\d+\.\d+\.\d+)') { th
 $version = $Matches[1]
 if ($Prerelease) { $version += "-$Prerelease" }
 $characterTool = Join-Path $root 'tools/release/character_delivery.py'
-$includeCharacters = $version -eq '0.65.0' -and $EosLiveConfig
+$includeCharacters = $version -in '0.65.0','0.70.0' -and $EosLiveConfig
 if ($includeCharacters) {
     & python $characterTool review windows
     if ($LASTEXITCODE) { throw 'The Windows release lacks character distribution coverage.' }

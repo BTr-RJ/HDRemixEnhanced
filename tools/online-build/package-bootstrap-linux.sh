@@ -18,7 +18,7 @@ eos_runtime="${10:-}"
 live_client="${11:-}"
 marquee="${12:-}"
 character_tool="$root/tools/release/character_delivery.py"
-if [[ "$version" == 0.65.0 && -n "$live_client" ]]; then
+if [[ "$version" =~ ^0\.(65|70)\.0$ && -n "$live_client" ]]; then
   python3 "$character_tool" review linux
 fi
 
@@ -183,7 +183,7 @@ for path in kit.rglob('*'):
             raise SystemExit(f'Original or recompiled game content: {path}')
 PY
 
-if [[ "$version" == 0.65.0 && -n "$live_client" ]]; then
+if [[ "$version" =~ ^0\.(65|70)\.0$ && -n "$live_client" ]]; then
   python3 "$character_tool" stage linux "$kit"
 fi
 python3 "$root/tools/release/check_linux_scripts.py" --normalize "$kit"
