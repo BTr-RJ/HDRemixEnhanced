@@ -1,5 +1,5 @@
 {
-  "status": "Reproduced startup failure; source correction and private full-state fixtures passed; physical regression pending",
+  "status": "Reproduced startup failure corrected; full-state fixtures and physical three-platform regression passed",
   "trigger": "Room owner loses and becomes a viewer; former Android P2 becomes publishing P1 against Linux. Combatants completed 3941 frames/130 checksums without mismatch; Windows viewer timed out before accepting the start.",
   "cause": {
     "resource": "Producer snapshot retained TU023 resource 0x84b14968 at fixed slot 0x389c0, absent from the explicit ordinal table.",
@@ -14,7 +14,109 @@
     "before": "Private producer fixture exit 27 (record rejected); cross-history fixture exit 23. After adding the resource alone, six full-state bytes still differed.",
     "after": "36 byte-for-byte source/viewer history combinations passed on Windows and Focal; malformed record and unknown neighbouring resource rejected.",
     "source_builds": "Windows x64, Focal Linux x64, Android ARM64 compiled and linked incrementally; Linux online service 419 checks, zero failures.",
-    "physical": "Pending with signed APK c46e91ad... installed -r, preserving package data."
+    "physical": {
+      "status": "PASS for host-to-viewer startup and three-device rotation; release acceptance remains pending",
+      "profile": "Competitive delay 1 rollback 8; same LAN; EOS direct",
+      "sequence": [
+        "Windows/Android Guile/Guile; Linux joins late",
+        "Windows/Linux Zangief/Guile; Linux wins, Android watches",
+        "Android/Linux Guile/Guile; Windows room owner watches"
+      ],
+      "combatants": {
+        "windows": [
+          {
+            "frames": 4213,
+            "restores": 3,
+            "replay": 11,
+            "checksums": 139,
+            "mismatches": 0,
+            "waits": 68
+          },
+          {
+            "frames": 3326,
+            "restores": 159,
+            "replay": 187,
+            "checksums": 110,
+            "mismatches": 0,
+            "waits": 0
+          }
+        ],
+        "linux": [
+          {
+            "frames": 3326,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 110,
+            "mismatches": 0,
+            "waits": 0
+          },
+          {
+            "frames": 3232,
+            "restores": 0,
+            "replay": 0,
+            "checksums": 107,
+            "mismatches": 0,
+            "waits": 9
+          }
+        ],
+        "android": [
+          {
+            "frames": 4213,
+            "restores": 1,
+            "replay": 1,
+            "checksums": 139,
+            "mismatches": 0,
+            "waits": 132
+          },
+          {
+            "frames": 3232,
+            "restores": 121,
+            "replay": 270,
+            "checksums": 107,
+            "mismatches": 0,
+            "waits": 28
+          }
+        ]
+      },
+      "unique_frames": 10771,
+      "unique_checksums": 356,
+      "spectators": {
+        "windows": {
+          "last_logged_verified_frame": 3000,
+          "stop": [
+            [
+              "3210",
+              "assignment changed"
+            ]
+          ]
+        },
+        "linux": {
+          "last_logged_verified_frame": 3900,
+          "stop": [
+            [
+              "4170",
+              "assignment changed"
+            ]
+          ]
+        },
+        "android": {
+          "last_logged_verified_frame": 3300,
+          "stop": [
+            [
+              "3300",
+              "assignment changed"
+            ]
+          ]
+        }
+      },
+      "native_exit": "Windows, Linux and Android clean exit; Android SDL main and thread ended before read-only instrumentation restarted the app.",
+      "moto_slot_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+      "limitations": [
+        "Same LAN, three participants; not six participants or different networks.",
+        "Historical frame-1020 failure is separate and not causally resolved.",
+        "No POCO F6 reproduction or general Android exit claim."
+      ]
+    }
   },
   "original_frame1020": "Separate historical mismatch was not reproduced by the exact Cammy/Guile -> Zangief/Guile sequence with selection timeout. No causal resolution claim.",
   "files": {
@@ -69,6 +171,30 @@
     "validation/HDRemixEnhanced-v0.70.0-host-viewer-android-arm64.apk": {
       "bytes": 50170503,
       "sha256": "c46e91add9515133cb41e35c829183bd2fedda2ec28335ddf46852646cfc6b9f"
+    },
+    "online-diagnostic-host-viewer-j/game.log": {
+      "bytes": 130067,
+      "sha256": "ce7df3e2f74945a24b5eb161a86a8d1bf614e8d8c5b8c2b3fc2ee342482ba66f"
+    },
+    "online-diagnostic-host-viewer-j/linux-game.log": {
+      "bytes": 114182,
+      "sha256": "31d9d283364084f2a705b1bec97a04e3885c0993a69a398b79fba8ee0f05248e"
+    },
+    "online-diagnostic-host-viewer-j/moto-evidence/save-state-events.log": {
+      "bytes": 120339,
+      "sha256": "05bf0373e33aedaa39f206a9e9c43e97cb34badaadfdfd1ff154cf68ca50b0fd"
+    },
+    "online-diagnostic-host-viewer-j/result.json": {
+      "bytes": 2541,
+      "sha256": "33f8f717c2c9864ba9fa3e122d181f88a89f9c097131c07b0e0aaaff88cf9bca"
+    },
+    "online-diagnostic-host-viewer-j/host-viewer-live.png": {
+      "bytes": 622710,
+      "sha256": "b8ab9aa8e56c5f3cb3a2349f3bbcd44b4a055c53e8530717886b8787e5a32368"
+    },
+    "online-diagnostic-host-viewer-j/moto-exit-logcat.log": {
+      "bytes": 57327,
+      "sha256": "5b27f3dc348d9ff79402ca554c1b500911099068d2d2b9b8f5ab9ec4f35a6e41"
     }
   },
   "linux": {
