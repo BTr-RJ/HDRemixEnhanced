@@ -1132,6 +1132,7 @@ Save-state integrity check failed	Integritätsprüfung des Spielzustands fehlges
 Save-state slot is empty or unreadable	Der Speicherplatz ist leer oder nicht lesbar
 Choose different keys for Save States, Quick Save and Quick Load.	Wähle unterschiedliche Tasten für Spielzustände, Schnellspeichern und Schnellladen.
 
+Reach the main menu before loading a state.	Öffne das Hauptmenü, bevor du einen Spielzustand lädst.
 )DEDE";
 
 }  // namespace ssf2t::localization

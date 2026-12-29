@@ -29,3 +29,9 @@ The observer and its fixed offsets must never enter a production package.
 Its 27 assertions cover individual attacks, diagonal combinations, independent
 pointer release, the floating stick, cancellation and a relocated button.
 This is a view/JNI contract test, not a measurement of guest input latency.
+
+`SaveStateEvidenceInstrumentation` is read-only with respect to the game
+profile. After leaving gameplay, it exports slot 0 (bounded to 16 MiB) and
+filtered save/exit log lines to a uniquely named external evidence folder.
+It must never be used as evidence of clean shutdown: instrumentation restarts
+the target process. The helper is excluded from every game package.

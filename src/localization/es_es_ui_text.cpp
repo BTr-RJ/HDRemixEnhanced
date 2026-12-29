@@ -1132,6 +1132,7 @@ Save-state integrity check failed	Falló la verificación de integridad del esta
 Save-state slot is empty or unreadable	La ranura está vacía o no se puede leer
 Choose different keys for Save States, Quick Save and Quick Load.	Elige teclas distintas para los estados, el guardado rápido y la carga rápida.
 
+Reach the main menu before loading a state.	Accede al menú principal antes de cargar un estado.
 )ESES";
 
 }  // namespace ssf2t::localization

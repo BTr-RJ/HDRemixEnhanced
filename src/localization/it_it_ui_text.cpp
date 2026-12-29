@@ -1132,6 +1132,7 @@ Save-state integrity check failed	Verifica di integrità dello stato non riuscit
 Save-state slot is empty or unreadable	Lo slot è vuoto o illeggibile
 Choose different keys for Save States, Quick Save and Quick Load.	Scegli tasti diversi per gli stati, il salvataggio rapido e il caricamento rapido.
 
+Reach the main menu before loading a state.	Accedi al menu principale prima di caricare uno stato.
 )ITIT";
 
 }  // namespace ssf2t::localization
