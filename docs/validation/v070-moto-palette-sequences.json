@@ -1,0 +1,89 @@
+{
+  "status": "PASS for the listed Moto visual sequences; not full release acceptance",
+  "device": "Moto Edge 50 Pro, Android ARM64",
+  "apk_sha256": "d723fd5bf33d235c9b000e059056c1ca7dfe57ebbfbbbaf56864fbb659dc20df",
+  "pid": 9468,
+  "cpu_policy": "Random",
+  "classic_player_option": true,
+  "cases": [
+    {
+      "character": "Akuma",
+      "style": "HD Remix",
+      "files": {
+        "touch-tests/palette-final-classic-akuma-00.png": "c7ecf3e19a54b132b0c83135785e14504e17264b4e49396814ce7c4a19bec7d3",
+        "touch-tests/palette-final-classic-akuma-05.png": "f6b468bdc0f48e4f302ac52e4340cd5ac4eca632d26e72adea2ffc900d147844",
+        "touch-tests/palette-final-classic-akuma-10.png": "02549a50975c0edb256bd9917729bc11744e16f6ef70eb55a8ae7540abde9390",
+        "touch-tests/palette-final-classic-akuma-12.png": "64fc278fc845091dcb9dc578443fa181d7e5442246f59f827f3c67a5ef763de4"
+      }
+    },
+    {
+      "character": "Akuma",
+      "style": "Classic Arcade",
+      "files": {
+        "touch-tests/palette-actual-classic-akuma-selection.png": "0bc916526788e2e4adb2c4e8f3ab9333a4fd4ad600231a5d4cada33f27d139ed",
+        "touch-tests/palette-actual-classic-akuma-08.png": "644870e1762f01392ffd68ab91355c04bb8b50395e7a7087794ef667b716bdb1",
+        "touch-tests/palette-actual-classic-akuma-13.png": "6bb2ce66a5c9fd0b904d3fb18daefac6e98c5e2c7b5de7420e858ae3b5aa8cf7",
+        "touch-tests/palette-actual-classic-akuma-18.png": "2bc0b3b65e5e58620b826ab53b556847cf49b66af2a4030d788f4874f9508134",
+        "touch-tests/palette-actual-classic-akuma-19.png": "3984d528e8fe3a2c283cb9bc48e0ce8deb480cc4cfef3d04d11247b04159a22c"
+      }
+    },
+    {
+      "character": "Evil Ryu",
+      "style": "Classic Arcade",
+      "files": {
+        "touch-tests/palette-actual-classic-evil-selection.png": "f2cb0f481d26651aa35d81c892a66d4affc4a1d47db2d4c5d2ecd7dc4f02f521",
+        "touch-tests/palette-actual-classic-evil-12.png": "00497b45cc3bba06179102c44ccfb06ae0a11c86aa0546dd56bee156541ad4e3",
+        "touch-tests/palette-actual-classic-evil-17.png": "aa81af14d6133c598389835c4b024ae14d4a64eab7b6b880e9b735058040f5bc",
+        "touch-tests/palette-actual-classic-evil-18.png": "a572d693a66639185fbabed8c15b7eaef8d89121f6f88d813bcd084e7b3becd2"
+      }
+    },
+    {
+      "character": "Evil Ryu",
+      "style": "HD Remix",
+      "files": {
+        "touch-tests/palette-actual-hdr-evil-selection.png": "5e71cdfe283c123349f28dfc49064fbe73a0e8a8fa9c194103defb1c8cf626a9",
+        "touch-tests/palette-actual-hdr-evil-11.png": "678c0ca3bf140123787e39125b530d3ad2e2ff4e34dbf5949e10725ee93ac846",
+        "touch-tests/palette-actual-hdr-evil-17.png": "2d021f2fe3735ce38731503dee466a78892429beeeee464d98ec33ff0c1553fc",
+        "touch-tests/palette-actual-hdr-evil-19.png": "6a00d6977987bfa6eb9ee8c3981779067f6e735a8ba127c539dcac314fa4b232",
+        "touch-tests/palette-actual-hdr-evil-25.png": "2291e44645e0488b06ec5bde921ebdd1616acbcbd884bac7a9434b77e885ddf3",
+        "touch-tests/palette-actual-hdr-evil-26.png": "57fb680901969ff966f20723ec7a3fcc7f080bb0188d9717986d9ff5d5b4127c",
+        "touch-tests/palette-actual-hdr-evil-28.png": "a00627e8648a750ac49612a5d5f0f264d36eaca94ef401c08d65eb7f04e0fcd8"
+      }
+    },
+    {
+      "character": "Violent Ken",
+      "style": "Classic Arcade",
+      "files": {
+        "touch-tests/palette-actual-classic-violent-selection.png": "da26537bfa61b66b70253d58d3bc0f74422323726cee6af58ff92d9d16bbb954",
+        "touch-tests/palette-actual-classic-violent-14.png": "e5bf3abf14b237eb128b8b0b7cd80ab49640f853383c66a9e00c95a39562d0e0",
+        "touch-tests/palette-actual-classic-violent-15.png": "89340b0a08ed74ac27d524bd384dbb34bbb2a65fcda54867dddcafb2369c7c43",
+        "touch-tests/palette-actual-classic-violent-17.png": "a6de0c8deca53150a468dc8865184149ffc7ec118c7f34508a2ad651880690a7"
+      }
+    },
+    {
+      "character": "Violent Ken",
+      "style": "HD Remix",
+      "files": {
+        "touch-tests/palette-actual-hdr-violent-selection.png": "1c5061fd1f5221b7fae0480d99b338cc3c5a8d612cbad4e9fd715fda20449caa",
+        "touch-tests/palette-actual-hdr-violent-12.png": "a3933d093cca623b771ffa58848565e399886bd359125a9cae825033ff3c1843",
+        "touch-tests/palette-actual-hdr-violent-15.png": "29878301122e8899dcff8e2ebd0e982cb85eb389cf8c2c8ec78467f6ffdb7698",
+        "touch-tests/palette-actual-hdr-violent-18.png": "3f44201ec39a53c77c89ac352d89e7895da2441d66c8abe2cfe8d1aa1df97228",
+        "touch-tests/palette-actual-hdr-violent-32.png": "cfafd60e430d5112c52ed734419fd283d7ee594bb63a441b4e9577506792daaa",
+        "touch-tests/palette-actual-hdr-violent-35.png": "2d1c6e2dd2ab50c49eb236aa655f5c7ad9044a551724bcf7864876cb9ec64bda"
+      }
+    }
+  ],
+  "native_exit": {
+    "clean": "06:10:20.524",
+    "SDL_main_finished": "06:10:20.757",
+    "SDL_thread_ended": "06:10:21.384"
+  },
+  "limitations": [
+    "Filename prefix palette-final-classic-akuma belongs to HD Remix; the later palette-actual-classic-akuma sequence explicitly selected Classic Arcade.",
+    "Only individually reviewed screenshots are acceptance evidence. Several files named vs still show selection; they are excluded.",
+    "Random CPU colours matched between rounds, final KO and post-fight portraits in these sequences; this is not an exhaustive image for every native colour index.",
+    "Akuma retains the supplied silhouette portrait; no artwork was reconstructed.",
+    "Android mirror matches and physical gamepad remain separate gates."
+  ],
+  "exit_log_sha256": "6d8536115b944ce859ad21d35f6c0e96979deab29b83fe093d281287fd361055"
+}

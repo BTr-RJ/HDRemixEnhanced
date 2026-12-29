@@ -1,0 +1,24 @@
+{
+  "status": "PASS for Linux Classic Violent Ken mirror presentation through native post-fight screen",
+  "scope": "Two distinct palette variants in local Versus versus CPU; visual regression only. All game inputs native; read-only observer.",
+  "case": "linux-save-mirror-bison-draw-o",
+  "label": "classic-violent-mirror-final",
+  "style": 0,
+  "mode": 1,
+  "executable_sha256": "d4afc15b6ba3ecb35a33bf0bc291d7079e68d510529f6fc1ab7c288a7f46d3dc",
+  "review": [
+    "Selection and VS show independent side portraits.",
+    "The fight retains normal and mirror variants across rounds.",
+    "The phase-5 capture actually contains both final portraits; the earlier stale capture remains excluded.",
+    "The orange marks on the losing face are in the supplied original resource."
+  ],
+  "files": {
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-phase-0-0-0.png": "90ef97957874d263a36a9c234450f8a1a1683d54688f151b286643bb1fb41c77",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-phase-0-0-1.png": "ae39036f458ba03248291fa945b3278739e6d6ae4381076c05ff00c6ff190ac9",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-phase-0-0-2.png": "b25e0dc9c6827a1c958a525726db8d40c355e5a8536cdf763e9aecfc369c41b4",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-phase-3-0-0.png": "5500c929339b2f4789e36b81238773760838d2a639823907919d811f4a09347e",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-phase-5-0-2.png": "c8e64a52dd42cbf0fec0163f9b9fee2e80a834c6471318bdbfb8f2292aaf74e5",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final-selection.png": "e6743c6d7e0866c0de903b533e0542b8d0127094eab27b2b3d6b5c5e682c1fc4",
+    "state-probe/linux-save-mirror-bison-draw-o/classic-violent-mirror-final.json": "93344d4c79e3b385ca0f69c7812a6b42463bc1810aa643246e95ddf2ab61c0b5"
+  }
+}
