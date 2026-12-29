@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-29",
+  "online_candidate": {
+    "profile": "Balanced 2/8",
+    "route": "Direct requested, same LAN",
+    "scenario": "Ryu mirror, idle combat, native Exit Game; one observation, not release acceptance",
+    "platforms": {
+      "android": {
+        "fight": {
+          "frames": 13174,
+          "restores": 0,
+          "replay": 0,
+          "checksums": 438,
+          "mismatches": 0,
+          "waits": 351
+        },
+        "start": "2026-12-29 07:39:27.286",
+        "end": "2026-12-29 07:43:09.856",
+        "cpu_one_core_percent": {
+          "mean": 173.70148529411765,
+          "samples": 204
+        },
+        "rss_bytes": {
+          "maximum": 972566528,
+          "mean": 960257967.6862745
+        }
+      },
+      "linux": {
+        "fight": {
+          "frames": 13183,
+          "restores": 1,
+          "replay": 3,
+          "checksums": 438,
+          "mismatches": 0,
+          "waits": 208
+        },
+        "start": "2026-12-29 07:39:27.643",
+        "end": "2026-12-29 07:43:14.815",
+        "cpu_one_core_percent": {
+          "mean": 145.16755701754386,
+          "samples": 228
+        },
+        "rss_bytes": {
+          "maximum": 837656576,
+          "mean": 825008056.1403508
+        }
+      }
+    },
+    "android_presentation": {
+      "scope": "Complete sampler interval including character select, combat and exit dialogs; not combat-only",
+      "frames": 14912,
+      "duration_seconds": 254.009044539,
+      "rate": 58.702634101324676,
+      "interval_ms": {
+        "median": 16.706719,
+        "p95": 16.706927,
+        "p99": 33.413438,
+        "max": 50.120468
+      },
+      "method": "SurfaceFlinger actual presentation timestamps, unique rows, read-only"
+    },
+    "limitations": [
+      "Different final frame totals during native disconnect; both peers reported 438 checksums and zero divergences.",
+      "No isolated rollback CPU or game-specific network-byte measurement in this case.",
+      "No claim of performance improvement until the equivalent baseline and broader conditions are checked."
+    ]
+  },
+  "online_baseline_blocker": {
+    "status": "BLOCKED; not a valid performance baseline",
+    "reason": "Known v0.65 desktop/Android cursor simulation defect reproduced; no new investigation needed",
+    "reference": "docs/validation/v070-cursor-crossplay.json",
+    "frame": 30,
+    "linux": "8398FF74",
+    "android": "AFD9190C",
+    "android_artifact": "Private diagnostic APK; native/DEX/assets identical to public 0.65; only versionCode raised for data-preserving install",
+    "linux_binary_sha256": "fc531dd0e8163dd02c0e0932cdaefadc45df1c849fa326c2ee8b723f36b6166b",
+    "action": "Retain previous Windows/Linux online performance comparison; add Android offline paired observation. Restore candidate after baseline."
+  },
+  "offline_pair": {
+    "scenario": "Moto Edge 50 Pro, HD Remix Training, idle Ryu/Ken at Ryu stage, same visible colours and touch layout, 120 s per sample",
+    "versions": {
+      "065": {
+        "samples": 109,
+        "cpu_one_core_percent_mean": 150.12333027522936,
+        "rss_peak_bytes": 1023086592,
+        "presentation_rate": 58.94947493878976,
+        "presentation_interval_ms": {
+          "median": 16.706719,
+          "p95": 16.706979,
+          "p99": 33.413385,
+          "maximum": 50.120209
+        },
+        "thermal_status_before": "0",
+        "thermal_status_after": "0"
+      },
+      "070": {
+        "samples": 110,
+        "cpu_one_core_percent_mean": 141.9585181818182,
+        "rss_peak_bytes": 1004556288,
+        "presentation_rate": 58.11986395331573,
+        "presentation_interval_ms": {
+          "median": 16.706719,
+          "p95": 16.706979,
+          "p99": 33.41349,
+          "maximum": 50.120469
+        },
+        "thermal_status_before": "0",
+        "thermal_status_after": "0"
+      }
+    },
+    "limitations": [
+      "One sample per version; no statistical performance claim.",
+      "This offline observation does not measure GGPO rollback cost.",
+      "Whole-process CPU includes background threads; Epic authentication activity was not isolated.",
+      "SurfaceFlinger timestamps measure actual presentation; guest logical frames were not instrumented."
+    ]
+  },
+  "status": "Partial directed evidence; presentation-rate difference requires controlled follow-up; not a performance GO",
+  "quick_save_preserved_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+  "candidate_restored": true
+}
