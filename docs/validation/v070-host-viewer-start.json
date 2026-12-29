@@ -1,0 +1,78 @@
+{
+  "status": "Reproduced startup failure; source correction and private full-state fixtures passed; physical regression pending",
+  "trigger": "Room owner loses and becomes a viewer; former Android P2 becomes publishing P1 against Linux. Combatants completed 3941 frames/130 checksums without mismatch; Windows viewer timed out before accepting the start.",
+  "cause": {
+    "resource": "Producer snapshot retained TU023 resource 0x84b14968 at fixed slot 0x389c0, absent from the explicit ordinal table.",
+    "history": "Role changes also retain scalar bytes at 0x3d7, 0x3dd and 0x3939c..0x3939f. Comparing actual consecutive frame-zero states exposed six missing bytes."
+  },
+  "change": [
+    "Append one verified resource ordinal; reject neighbouring or unknown addresses.",
+    "PM08 extends the existing bounded start record by six fixed scalar bytes. PM05/06/07 retain their prior decoding behavior. No new EOS operation, native-address packet, GGPO change or checksum exclusion.",
+    "Full reconstruction occurs in a private copy and must match the complete original state before loading."
+  ],
+  "validation": {
+    "before": "Private producer fixture exit 27 (record rejected); cross-history fixture exit 23. After adding the resource alone, six full-state bytes still differed.",
+    "after": "36 byte-for-byte source/viewer history combinations passed on Windows and Focal; malformed record and unknown neighbouring resource rejected.",
+    "source_builds": "Windows x64, Focal Linux x64, Android ARM64 compiled and linked incrementally; Linux online service 419 checks, zero failures.",
+    "physical": "Pending with signed APK c46e91ad... installed -r, preserving package data."
+  },
+  "original_frame1020": "Separate historical mismatch was not reproduced by the exact Cammy/Guile -> Zangief/Guile sequence with selection timeout. No causal resolution claim.",
+  "files": {
+    "host-spectator-producer-before.log": {
+      "bytes": 56,
+      "sha256": "fe182fc85ed41e08f617761c8b117c2163c268abfe34a4c3c2bea3449b957ab6"
+    },
+    "host-spectator-fixture-before.log": {
+      "bytes": 118,
+      "sha256": "9389128cae49d75fd7d3af89c310fe65bc2f8225f8d5fa5c26aaac8e93b705cf"
+    },
+    "host-spectator-fixture-resource.log": {
+      "bytes": 1402,
+      "sha256": "ca7283c9a9609ebb4efb4d7608d9e7d82cdbb0c022d11166bdccf958f359bcb3"
+    },
+    "host-spectator-fixture-after.log": {
+      "bytes": 70,
+      "sha256": "865aaf0922317bce181f55f20e5e6a52be6f9ca18d4ea1cfe40ebed16249323d"
+    },
+    "host-viewer-fixture-focal.log": {
+      "bytes": 33,
+      "sha256": "6c1c795eca512851d52cf956ac8837d19ff68dd311faa3f9d1081f021df6ca08"
+    },
+    "host-spectator-windows-build.log": {
+      "bytes": 46,
+      "sha256": "63eb20cfa61fde1b883d559ace581b7e27e9ec97fc6828758373a357b0e8ab74"
+    },
+    "host-spectator-android-build.log": {
+      "bytes": 218,
+      "sha256": "dbb80eccbdb607c9101880b7b32fb9d6227025579a1422dfe2d1fafeb4d2a66d"
+    },
+    "host-spectator-linux-build.log": {
+      "bytes": 1368,
+      "sha256": "f8f456cfee831df2e46443d207c5ff3656f03a07ab29e40687f2cb577adcf514"
+    },
+    "online-diagnostic-exact-i/linux-fifth-sample-0.bin": {
+      "bytes": 237252,
+      "sha256": "cdbab1ae8e264e95784e8cc2a66453b2500b92708ddc9541ca71ba74e8b5f2bf"
+    },
+    "online-diagnostic-exact-i/result.json": {
+      "bytes": 2699,
+      "sha256": "d061b14ada8904bebdc074da02ee939d77261bade0d37a6e0279904e9a7b6bfa"
+    },
+    "core070/ssf2t_hd_remix.exe": {
+      "bytes": 110748672,
+      "sha256": "4a46466d1fc542395bca3c680fd4d6a2285a5031e5cc9934baa94f573bde2b8c"
+    },
+    "android-release-native/libssf2t_hd_remix.so": {
+      "bytes": 63429136,
+      "sha256": "1c51a5e2602fb516d9b2c56e0d3ffda9afb859d11c5ea625a87a673e53ae9c66"
+    },
+    "validation/HDRemixEnhanced-v0.70.0-host-viewer-android-arm64.apk": {
+      "bytes": 50170503,
+      "sha256": "c46e91add9515133cb41e35c829183bd2fedda2ec28335ddf46852646cfc6b9f"
+    }
+  },
+  "linux": {
+    "bytes": 143532192,
+    "sha256": "0eb01d408611f9976cbca9958339d6cd492dda82569505c443538ec4d6e2c9b0"
+  }
+}

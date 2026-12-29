@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
         rematch[offset + side + 1] = 3;
       }
       const auto scored = PlayerMatchStart::Encode(rematch, 3, 0, 42, 2);
-      if (!scored.starts_with("PM07") || PlayerMatchStart::Read(scored + 'x')) return 27;
+      if ((!scored.starts_with("PM07") && !scored.starts_with("PM08")) || PlayerMatchStart::Read(scored + 'x')) return 27;
       states.push_back(std::move(rematch));
     }
     auto retained = states.front();
@@ -45,6 +45,10 @@ int main(int argc, char** argv) {
     states.push_back(retained);
     ssf2t::StoreBE32(retained.data(), 0x389c0, 0xfc2a0701);
     if (!PlayerMatchStart::Encode(retained, 3, 0, 42, 2).empty()) return 28;
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0x84b14968);
+    states.push_back(retained);
+    ssf2t::StoreBE32(retained.data(), 0x389c0, 0x84b14969);
+    if (!PlayerMatchStart::Encode(retained, 3, 0, 42, 2).empty()) return 29;
     for (const auto& host : states) {
       SpectatorBlock block;
       block.start = PlayerMatchStart::Encode(host, 3, 0, 42, 2);
@@ -53,7 +57,17 @@ int main(int argc, char** argv) {
       const auto decoded = SpectatorStream::Decode(SpectatorStream::Encode(11, block));
       if (!decoded || decoded->block != block) return 22;
       for (auto viewer : states) {
-        if (!PlayerMatchStart::Reconstruct(decoded->block->start, viewer) || viewer != host) return 23;
+        if (!PlayerMatchStart::Reconstruct(decoded->block->start, viewer)) return 23;
+        if (viewer != host) {
+          unsigned differences = 0;
+          for (size_t i = 0; i < host.size(); ++i) if (viewer[i] != host[i]) {
+            if (differences < 24) std::cerr << "start difference offset=" << std::hex << i
+                << " expected=" << unsigned(host[i]) << " actual=" << unsigned(viewer[i]) << '\n';
+            ++differences;
+          }
+          std::cerr << std::dec << "different bytes=" << differences << '\n';
+          return 23;
+        }
         if (PlayerMatchStart::Reconstruct(block.start.substr(0, block.start.size() - 1), viewer)) return 24;
         if (block.start.starts_with("PM06")) {
           auto invalid = block.start;
@@ -89,7 +103,7 @@ int main(int argc, char** argv) {
   corrupt[wire.size() - 6] ^= 1;
   if (SpectatorStream::Decode(corrupt) || SpectatorStream::Decode(wire.substr(1))) return 7;
   auto bad = block.start;
-  bad[bad.size() - 2] = char(255);
+  bad[bad.size() - (bad.starts_with("PM08") ? 58 : bad.starts_with("PM07") ? 52 : bad.starts_with("PM06") ? 19 : 2)] = char(255);
   auto copy = local;
   if (PlayerMatchStart::Reconstruct(bad, copy) || PlayerMatchStart::Reconstruct(bad.substr(1), copy)) return 8;
   if (!PlayerMatchStart::Reconstruct(message->block->start, local) || zero != local) return 9;
