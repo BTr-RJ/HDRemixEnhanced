@@ -14,11 +14,12 @@
         "touch-tests/mirror-hdr-evil-sequence/03.png": "3a483a11c6a5e3465ec140a2d54b01da792ada21da895c6aa2f15f1700a88f4c",
         "touch-tests/mirror-hdr-evil-sequence/12.png": "cd8fc99d5265662465539227eea83d3964f9a30cb8278faf74bb9c5f67bfcaee",
         "touch-tests/mirror-hdr-evil-sequence/13.png": "4d3830bad8fb65e5b5bd893ee188d2fe5b80aa9aa9ffc7a668bad4277b52e15b",
-        "touch-tests/mirror-hdr-evil-sequence/14.png": "3e1dabcec7679d357c8427ae819290189e449752d7af09febdc2d2b64fba018f"
+        "touch-tests/mirror-hdr-evil-sequence/14.png": "3e1dabcec7679d357c8427ae819290189e449752d7af09febdc2d2b64fba018f",
+        "touch-tests/mirror-hdr-evil-vs-retry/01.png": "e7a50e0242941fc117d83898b0cd3dbebea9f712abb0470b32bc3ab65fded0e6"
       },
       "selection": "Native cursor remains on the added fighter tile; portraits visible before automatic duplicate-colour resolution",
       "fight": "Distinct effective P1/P2 mirror colours agree with their HUD portraits",
-      "vs": "Not captured in the first short sequence"
+      "vs": "Distinct red/gold mirror portraits verified in a short follow-up capture, PID29118"
     },
     {
       "style": "HD Remix",
@@ -72,8 +73,17 @@
   },
   "limitations": [
     "Local Versus uses the native statistics Results screen, not Arcade post-fight portraits. Do not count it as an Arcade post-fight mirror proof.",
-    "The initial HD Evil Ryu VS transition was too short for the first capture cadence; that view remains unobserved.",
     "Notification-obscured captures are excluded from acceptance and publication.",
     "The earlier six Moto Arcade sequences remain the separate evidence for Arcade KO and post-fight colours."
-  ]
+  ],
+  "follow_up": {
+    "pid": 29118,
+    "scope": "Only the previously missing HD Evil Ryu VS view; native pause/menu exit afterward",
+    "exit_lines": [
+      "12-29 07:25:40.913 29118 29234 I ReXGlue : [info] [core] [t29234] Execution complete: clean exit, uptime 00:02:56",
+      "12-29 07:25:41.069 29118 29234 V SDL     : Finished main function",
+      "12-29 07:25:41.700 29118 29118 V SDL     : SDLActivity thread ends"
+    ],
+    "exit_log_sha256": "614c127ca339205d8fcf7cb6176f40a21a30f2c4a8b891f0301aa1d0675d245b"
+  }
 }

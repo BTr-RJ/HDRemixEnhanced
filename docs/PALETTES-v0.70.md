@@ -84,6 +84,14 @@ rounds, KO e retratos. O índice registra os limites e corrige nomes antigos
 de capturas: `validation/v070-moto-palette-sequences.json`.
 Evidências: `validation/v070-palette-ko-tail.json`.
 
-Espelhos físicos Android, cobertura visual restante da matriz e
-homologação integrada. Esta evidência não encerra a issue nem substitui
+Os quatro espelhos físicos Android de Evil Ryu e Violent Ken em HD Remix e
+Classic passaram pelas capturas revisadas de seleção, VS, luta e HUD.
+A entrada VS de Evil Ryu HD exigiu uma captura curta complementar; foi
+conferida antes de aceitá-la. Os cursores extras permanecem nas casas corretas.
+Versus local usa a tela nativa de estatísticas, sem retratos Arcade pós-luta;
+não contar essa tela como prova desses retratos. Duas saídas nativas encerraram
+a função principal e a thread SDL. Consulte `validation/v070-moto-mirrors.json`.
+
+Permanecem a cobertura visual restante da matriz e a homologação integrada.
+Esta evidência não encerra a issue nem substitui
 crossplay, atualização assinada ou homologação final da v0.70.
