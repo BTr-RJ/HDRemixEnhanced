@@ -228,6 +228,15 @@ public final class MainActivity extends SDLActivity {
             inputManager.unregisterInputDeviceListener(deviceListener);
         }
         super.onDestroy();
+        // SDL may recreate the game in a fresh process after its previous main
+        // returned. In that case the original launcher Activity is no longer
+        // below us. Return to it only after SDL has completed its native main;
+        // never conceal a pending teardown by opening a replacement Activity.
+        if (isFinishing() && !mBrokenLibraries && mSDLMainFinished && mSDLThread == null) {
+            Intent launcher = new Intent(this, MarqueeActivity.class);
+            launcher.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(launcher);
+        }
     }
 
     private void preferGameRefreshRate() {
