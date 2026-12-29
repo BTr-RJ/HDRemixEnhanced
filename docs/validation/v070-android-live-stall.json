@@ -1,0 +1,66 @@
+{
+  "status": "Reproduced; cause isolated to indefinite Android swapchain acquisition; correction pending physical validation",
+  "pid": 26186,
+  "no_restart": true,
+  "linux_room_cancel": "PASS: lobby=destroyed after native leave",
+  "interrupted_fight": {
+    "linux": {
+      "frames": 3882,
+      "checksums": 128,
+      "mismatches": 0
+    },
+    "android": {
+      "frames": 3887,
+      "checksums": 128,
+      "mismatches": 0
+    }
+  },
+  "reentry": "Same room; guest froze in lobby before next fight; host timed out",
+  "native_thread": {
+    "SDLThread": 26516,
+    "function": "VulkanPresenter::PaintAndPresentImpl",
+    "call_return_offset": "0x458b6c",
+    "call": "vkAcquireNextImageKHR",
+    "timeout": "UINT64_MAX",
+    "guest_main": 26579,
+    "guest_wait": "PollGpuWait; TU023 fence",
+    "gpu_commands": 26560,
+    "gpu_wait": "CommandProcessor::WorkerThreadMain idle ring wait"
+  },
+  "runtime_sha256": "2c5b99b9ef45e865522d22ba0b3274d4dae7b7889114e34c5e7f010469dcb852",
+  "limitations": [
+    "AArch64 PAC on return addresses requires stripping before symbolization; ELF executable mapping file offsets differ from virtual offsets by 0x4000 in this runtime.",
+    "No assertion that POCO F6 has the same cause.",
+    "No forced process termination; original hung process retained for diagnostics."
+  ],
+  "sources": [
+    "https://docs.vulkan.org/refpages/latest/refpages/source/vkAcquireNextImageKHR.html",
+    "https://source.android.com/reference/tradefed/com/android/tradefed/testtype/junit4/DeviceTestRunOptions"
+  ],
+  "evidence": {
+    "linux-d-game.log": {
+      "sha256": "04c7727b646c34bdf209d26d55711b4dcfe226940eb32d5afa526bc774926612",
+      "bytes": 99928
+    },
+    "linux-d-eos.log": {
+      "sha256": "debd90dfa22847e5fa77902e27f62595ad53c819e0029b9f59b797c99c07a479",
+      "bytes": 691
+    },
+    "live-d-complete/boot-filtered.log": {
+      "sha256": "8d66ed833f6c4f36a3ea994c728dd3a8b2285ac7c381fb9f47dd7e74cfeecca4",
+      "bytes": 460958
+    },
+    "live-d-complete/threads.txt": {
+      "sha256": "a4ffabeed2ab5f0327d1f8f046a8bc34502903e5577f99a5f92e2ab0366e5f16",
+      "bytes": 33586
+    },
+    "live-d-complete/native-frames.txt": {
+      "sha256": "9461b16481e7494070e92002d4657b73d97388adc7244352c1ab93cf430a1311",
+      "bytes": 36393
+    },
+    "live-d-complete/maps.txt": {
+      "sha256": "63c0c886888878cf5ed53f679f55d415072d69b582505118e718864b766d263b",
+      "bytes": 495288
+    }
+  }
+}
