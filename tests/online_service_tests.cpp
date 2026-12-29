@@ -212,6 +212,36 @@ void TestAdvertisingBeforeTheBridgeAnswersWaitsForIt() {
   CHECK(rig.Count("pm.host") == 1);
 }
 
+void TestRetainedCasualRoomCanStillBeCancelled() {
+  Rig rig;
+  rig.SignIn();
+  rig.service->HostPlayerMatch({{"rounds", 2}});
+  rig.Created("host");
+  rig.Peer("join");
+  rig.service->SetNetplayLink(NetplayLink::kConnected, 40);
+  rig.service->LeaveMatch(true);
+  rig.service->SetNetplayLink(NetplayLink::kNone, std::nullopt);
+  CHECK(Contains(rig.LastRequest("match.leave"), "\"keep_casual_room\":true"));
+  CHECK(!rig.service->Peer() && !rig.service->Assignment());
+  CHECK(rig.service->WaitingInPlayerMatch());
+  rig.Reply("match.leave");
+  CHECK(!rig.service->TryBeginOfflineOperation());
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+  CHECK(!rig.service->WaitingInPlayerMatch());
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.Count("pm.cancel") == 1);
+
+  Rig guest;
+  guest.SignIn();
+  guest.Created("join");
+  guest.service->LeaveMatch(true);
+  CHECK(!Contains(guest.LastRequest("match.leave"), "keep_casual_room"));
+  CHECK(!guest.service->WaitingInPlayerMatch());
+  guest.service->CancelPlayerMatch();
+  CHECK(guest.Count("pm.cancel") == 0);
+}
+
 void TestSearchJoinAndTheMatchThatFollows() {
   Rig rig;
   rig.SignIn();
@@ -589,6 +619,7 @@ int main() {
   TestTheHelloCarriesNoIdentityOnlyTheSecretCharacters();
   TestARefusedHelloIsNotSignedIn();
   TestHostingAnAdvertisementAndCancellingIt();
+  TestRetainedCasualRoomCanStillBeCancelled();
   TestAdvertisingBeforeTheBridgeAnswersWaitsForIt();
   TestSearchJoinAndTheMatchThatFollows();
   TestTheHostIsPairedByTheBridge();
