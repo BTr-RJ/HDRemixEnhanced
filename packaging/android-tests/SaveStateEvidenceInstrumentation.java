@@ -30,9 +30,15 @@ public final class SaveStateEvidenceInstrumentation extends Instrumentation {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(log), "UTF-8"));
                      PrintWriter writer = new PrintWriter(new File(export, "save-state-events.log"), "UTF-8")) {
                     String line;
-                    while ((line = reader.readLine()) != null)
+                    while ((line = reader.readLine()) != null) {
+                        String lower = line.toLowerCase(java.util.Locale.ROOT);
+                        if (lower.contains("token") || lower.contains("secret") ||
+                            lower.contains("password") || lower.contains("credential")) continue;
                         if (line.contains("Save States:") || line.contains("Execution complete") ||
-                            line.contains("Window closing") || line.contains("INDIRECT RINGBUFFER")) writer.println(line);
+                            line.contains("Window closing") || line.contains("INDIRECT RINGBUFFER") ||
+                            line.contains("EOS GGPO") || line.contains("spectator ") ||
+                            line.contains("online session handoff") || line.contains("netplay disconnect")) writer.println(line);
+                    }
                 }
             }
             JSONObject report = new JSONObject();
