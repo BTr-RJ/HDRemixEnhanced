@@ -47,7 +47,8 @@ normally, and loaded it in a new process: 7,195 frames and all 121 mandatory
 checkpoints matched. The 15,499-byte archive remained identical after loading,
 and the existing Quick Save was preserved. Both native SDL shutdowns completed.
 See `validation/v070-moto-continue-restart.json`. This covers one Ryu/Zangief
-HD Remix campaign at difficulty 2 and score 0, not full-campaign or score coverage.
+HD Remix campaign at difficulty 2, not full-campaign or score coverage. The
+metadata score field remains a placeholder and is not evidence of the game score.
 
 After a native Continue, the revision-3 14,373-byte archive restored 6,519 frames
 and all 110 state checkpoints in new Windows and Linux processes. Windows
@@ -65,8 +66,8 @@ passed on Windows and Focal. ARM64 and the signed development APK compile.
 Moto ARM64 restored a 5,771-frame revision-3 archive with 98 mandatory checkpoints
 after native exit and app process replacement. Both native exits completed; the
 slot hash and touch preferences were preserved. See
-`validation/v070-save-state-moto-format3.json`. Continue was not accepted in this
-physical recording; its Android-specific replay remains unverified.
+`validation/v070-save-state-moto-format3.json`. Continue was not accepted in that
+earlier physical recording; the later 7,195-frame Continue proof above covers it.
 
 A further revision-3 Linux test saved after M. Bison defeated Fei Long and
 reached Ken. The source process exited natively before a new process loaded
@@ -75,8 +76,10 @@ checkpoints matched; campaign step 2, stage and difficulty remained in the
 slot UI. See `validation/v070-linux-campaign-restart.json`.
 
 The broader campaign matrix, account
-preservation across later live play, non-default controller ownership and
-integrated online exclusion still require completion. Earlier physical Moto
+preservation across later live play and non-default controller ownership still
+require completion. Physical Moto combatant and spectator contexts blocked
+Save States; the complete Casual/Ranked/Tournament/queue matrix is not inferred
+from those two contexts. Earlier physical Moto
 and desktop UI results below apply only where the changed format/input path
 does not invalidate them. Training and local Versus remain unavailable pending
 proof that their complete state can be safely reconstructed.
