@@ -1,0 +1,29 @@
+diff --git a/src/ui/vulkan/vulkan_presenter.cpp b/src/ui/vulkan/vulkan_presenter.cpp
+--- a/src/ui/vulkan/vulkan_presenter.cpp
++++ b/src/ui/vulkan/vulkan_presenter.cpp
+@@ -1579,11 +1579,24 @@
+   VkResult acquire_result;
+   {
+     const AndroidTraceSection trace("ReXGlue::AcquireSwapchainImage");
++    // Android may stop releasing SurfaceView buffers while lifecycle events
++    // are queued on this thread. An infinite acquire prevents those events
++    // (including shutdown) from ever being processed.
++#if REX_PLATFORM_ANDROID
++    constexpr uint64_t acquire_timeout_ns = 50'000'000;
++#else
++    constexpr uint64_t acquire_timeout_ns = UINT64_MAX;
++#endif
+     acquire_result =
+-        dfn.vkAcquireNextImageKHR(device, paint_context_.swapchain, UINT64_MAX, acquire_semaphore,
++        dfn.vkAcquireNextImageKHR(device, paint_context_.swapchain, acquire_timeout_ns, acquire_semaphore,
+                                   VK_NULL_HANDLE, &swapchain_image_index);
+   }
+   switch (acquire_result) {
++    case VK_TIMEOUT:
++    case VK_NOT_READY:
++      // Nothing was acquired and the semaphore was not signaled. Do not
++      // submit or present; release painting ownership and service events.
++      return PaintResult::kNotPresented;
+     case VK_SUCCESS:
+     case VK_SUBOPTIMAL_KHR:
+       break;
