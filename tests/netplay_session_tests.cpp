@@ -198,24 +198,34 @@ void TestGuestMismatchIsRejected() {
 
 void TestBuildMismatchIsRejected() {
   for (const uint16_t incompatible : {uint16_t{4}, uint16_t(kNetplayBuild + 1)}) {
+   for (const bool assigned : {false, true}) {
     Hub hub;
-    Node host_node(hub, kHostAddr), peer(hub, kJoinAddr);
-    Session host(HostConfig(), host_node);
+    Node host_node(hub, kHostAddr), peer(hub, kJoinAddr), stranger(hub, kThirdAddr);
+    auto config = HostConfig();
+    if (assigned) config.peer = kJoinAddr;
+    Session host(config, host_node);
     host.Start(0);
     uint8_t buffer[kMaxPacketSize];
     Hello hello;
     hello.build = incompatible;
     hello.nonce = 4;
     const size_t n = Encode({0, 0, 0}, hello, buffer, sizeof buffer);
+    stranger.Send(kHostAddr, buffer, n);
+    hub.now = 5;
+    host.Poll(hub.now);
+    CHECK(host.state() == SessionState::kWaiting);
     peer.Send(kHostAddr, buffer, n);
     hub.now = 10;
     host.Poll(hub.now);
-    CHECK(host.state() == SessionState::kWaiting);
+    CHECK(host.state() == (assigned ? SessionState::kRejected : SessionState::kWaiting));
+    CHECK(host.core() == nullptr);
+    if (assigned) CHECK(host.reject_reason() == RejectReason::kBuildMismatch);
     Endpoint from;
     const size_t got = peer.Receive(buffer, sizeof buffer, from);
     const auto reply = Decode(buffer, got);
     const HelloAck* ack = reply ? std::get_if<HelloAck>(&reply->body) : nullptr;
     CHECK(ack && ack->reject == RejectReason::kBuildMismatch && ack->nonce == 4);
+   }
   }
 }
 
