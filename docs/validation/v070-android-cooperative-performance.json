@@ -1,0 +1,75 @@
+{
+  "status": "Targeted offline regression observation; not a full performance GO",
+  "scenario": "HD Remix Training, idle Ryu/Ken at Ryu stage, orange Ryu/green Ken; 120 seconds per accepted sample.",
+  "versions": {
+    "065": {
+      "folder": "moto-perf065-training-b",
+      "pid": 21520,
+      "samples": 110,
+      "seconds": 119.590957,
+      "cpu_one_core_percent_mean": 155.1288818181818,
+      "rss_peak_bytes": 1003180032,
+      "unique_presentations": 7211,
+      "presentation_rate": 59.2887406108979,
+      "presentation_interval_ms": {
+        "median": 16.706719,
+        "p95": 16.70698,
+        "p99": 16.707396,
+        "maximum": 50.120313
+      },
+      "thermal_status": {
+        "before": 0,
+        "after": 0
+      },
+      "files": {
+        "presentation.csv": "ce1962cac47ac08f31ef767314bafb928ce5d515736392774762b3830cdd9856",
+        "process.csv": "fc374ed25006e57c41e59ce3e7b5590350497ea635b06e1fd7dfcf0d4c0b896c",
+        "scope.json": "3f3ea9c3270a8b6ce669bad9dc198f9812d56dd6c8eb80092222109e78737729",
+        "thermal-after.txt": "8eee249f2ca6ef3e1a7bd13e855d2410be247d81621621190ff61fd6862325b5",
+        "thermal-before.txt": "3bb3f95fc3c8c6029a2141794dd4f782514bbfb011e45469bbc4f85ae62f5c25"
+      }
+    },
+    "070": {
+      "folder": "moto-perf070-cooperative-a",
+      "pid": 30605,
+      "samples": 111,
+      "seconds": 119.794252,
+      "cpu_one_core_percent_mean": 144.0828108108108,
+      "rss_peak_bytes": 1001566208,
+      "unique_presentations": 7193,
+      "presentation_rate": 59.011011984450285,
+      "presentation_interval_ms": {
+        "median": 16.706719,
+        "p95": 16.706928,
+        "p99": 33.413386,
+        "maximum": 50.120313
+      },
+      "thermal_status": {
+        "before": 0,
+        "after": 0
+      },
+      "files": {
+        "presentation.csv": "4ed05226f5136659354d0085b6c28175d0c54c1a2b5a555e5186c2365b39e4de",
+        "process.csv": "d80d407ffc4f2aadf98c78b5633466b7872d2283bac230af115deace3cf5b417",
+        "scope.json": "5d1744c0e3fa60e782a522ccfd4ee7efdd063c59f569f85780bf2cd3f612fbc6",
+        "thermal-after.txt": "046d3ea80d7835e187fe8ee266ef5537d59d0539b8e0ab08e9be29141fb6a3af",
+        "thermal-before.txt": "59e9fccafc07836ea2f6d9644687e7c7c037ed63bf19d1d117edafa536c54378"
+      }
+    }
+  },
+  "reference_reused": true,
+  "candidate_apk_sha256": "1bb32160f5a3cca99c80b962fbc7fd36fd789e8155a5f97da1a3fa6ce5b34148",
+  "candidate_runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+  "excluded_reference": {
+    "folder": "moto-perf065-cooperative-a",
+    "reason": "Interrupted at 72 seconds; Android USER REQUESTED/REMOVE TASK, PID1240 at11:24:08.024"
+  },
+  "limitations": [
+    "The valid v0.65 reference is reused from the earlier same-scene measurement; these are not consecutive runs.",
+    "Whole-process CPU includes background authentication/services; ambient conditions were not independently controlled.",
+    "Physical presentations do not equal logical simulation advances. Neither run alone certifies 60 logical FPS.",
+    "No statistically significant improvement or regression can be inferred from this single comparison.",
+    "This offline scene does not exercise rollback or measure network traffic.",
+    "The reference APK retains original v0.65 native/DEX/assets with private versionCode70000; this is not a65000-to70000 updater test."
+  ]
+}

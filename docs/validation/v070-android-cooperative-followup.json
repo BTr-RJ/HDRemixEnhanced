@@ -1,0 +1,67 @@
+{
+  "status": "Targeted offline exit PASS; online normal exit remains unverified",
+  "candidate_runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+  "offline_exit": {
+    "pid": 30605,
+    "clean_exit": "2026-12-29 11:20:42.108",
+    "same_pid": true,
+    "remaining_guest_sdl_gpu_threads": 0
+  },
+  "profile_preservation": {
+    "files": 55,
+    "unchanged": 54,
+    "changed": [
+      "shared_prefs/EOS_KeychainPreferences.xml"
+    ],
+    "slots_controls_originals_preserved": true
+  },
+  "online": {
+    "linux_case": "linux-save-online-diagnostic-cooperative-f",
+    "linux_pid": 2631,
+    "moto_pid": 5118,
+    "profile": "High Latency, rollback12",
+    "transport": "Relay verified by EOS bridge",
+    "linux_fight": {
+      "frames": 12447,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 413,
+      "mismatches": 0,
+      "waits": 171
+    },
+    "end": "Linux timeout at11:33:20; later Android REMOVE TASK at11:35:15.462. These timestamps do not establish removal as the cause of the earlier timeout.",
+    "limitations": [
+      "Moto log from the original PID has not yet been exported; Linux counters alone are not bilateral checksum acceptance.",
+      "No normal online exit, completed match, or rematch acceptance for this revision.",
+      "Legacy handoff log says direct; effective EOS transport is verified Relay."
+    ]
+  },
+  "relink": {
+    "result": "PASS",
+    "previous_archive_sha256": "4b22addc2a4c7b4e16cbace2aab476a123573f044958d80b3a52f4b57fce7cbe",
+    "archive_sha256": "ad6ec503271aa09055412b27909014b7b8ad1c0db1e90a440e1b589b50b74c45",
+    "changed_objects": {
+      "src/core/CMakeFiles/rexcore.dir/threading_posix.cpp.o": "643ad69a45954e00380f690e6027d01fc91efafb1ef5cff71618b9c436e00c4b",
+      "src/system/CMakeFiles/rexruntime.dir/xthread.cpp.o": "aea7e63d86cf1381c6b4282f017cd0a9d21550a6511c851eb6d48935491915d2",
+      "src/system/CMakeFiles/rexruntime.dir/xobject.cpp.o": "660e91a8edde5638a4e287b89b880d0e88ea12cb1415e2cc1bac8f5c76fc9515",
+      "src/system/CMakeFiles/rexruntime.dir/kernel_state.cpp.o": "f5d728b857ee11354e043ec1d7e35a16441eef1f139920137ce42b15a56bb103"
+    },
+    "runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+    "normalized_runtime_sha256": "380d623fa90923c6dbd8d5054ef3966b42c70a1bd9bc5a84cc02f0d5e60d78e2",
+    "canonical_archive_unchanged": true,
+    "published": false
+  },
+  "external_limits": [
+    "User confirmed no second Android; real65000-to70000 update remains unverified without erasing Moto data.",
+    "POCO F6 unavailable; no claim that its reported fault is resolved."
+  ],
+  "files": {
+    "android-thread-exit/profile-after-d-restore.json": "87ad7ea3fbaefd286a283120385c4a7e0d7eac28cb58043ed7a76b70d0057d80",
+    "android-thread-exit/live-d-after/threads.txt": "aaba3396f64d7e203bd684a458e8d5db46d571681fd9b97d4565b3521846b80e",
+    "android-thread-exit/live-d-after/boot-filtered.log": "373cafbcc6b5f18cf2a7de745a48d2a3efe6376c919d3bbb8bb9a76e4af93bd2",
+    "android-thread-exit/online-f/linux-game.log": "291f711d93deeb99825f0cb1786f6078c8868234ca199c023aa0c5350381fc46",
+    "android-thread-exit/online-f/linux-eos.log": "f565e99b986d750464f8480268ef9aa6764447a814fabf7ca7c68af9827b8a8c",
+    "android-thread-exit/online-f/exit-info.txt": "bf1eaa8867bb5657eec8ac3dcdf3861ab8b3d6f8cc8d8c0349b4e3ec059598f6",
+    "android-thread-exit/relink-validation/receipt.json": "797e83adfc5d9b84fb30289bb2646da8f2240b2269df5f14eb381795ac4d5988"
+  }
+}
