@@ -1,0 +1,97 @@
+{
+  "status": "PASS: targeted Android guest-thread teardown; broader release acceptance remains open",
+  "date": "2026-12-29",
+  "device": "Moto Edge 50 Pro ARM64",
+  "cause": [
+    "A live parked-thread trace reached GuestWait -> BeginTitleExecution -> ParkStoppedThread in the historical stop policy.",
+    "A physical pthread probe established that Android pthread_exit executes TLS/cleanup handlers but skips automatic C++ destructors; Linux unwinds those scopes.",
+    "An actual runtime core test reproduced a retained closure and locked mutex with the old Exit API. The opt-in cooperative boundary released both."
+  ],
+  "implementation": [
+    "Keep existing Thread::Exit semantics; guest threads opt into a C++ entry-boundary exit.",
+    "Reserve the guest lifetime before native creation; retain the guest wrapper through entry-boundary cleanup; count it through TLS completion.",
+    "Bound blocking guest waits to safe-point slices while preserving the overall deadline, result, and one-time SignalAndWait signal.",
+    "Resume suspended guest threads during shutdown and wait for actual lifetime completion before releasing kernel resources.",
+    "Android guest stop no longer parks threads or exits the process on timeout. A slow drain logs a diagnostic and retains resources while waiting.",
+    "Revision 2 preserves host-thread behavior and avoids queuing stale native callbacks during guest shutdown."
+  ],
+  "cycles": [
+    {
+      "label": "a",
+      "pid": 27203,
+      "native_exit": "2026-12-29 10:59:43.105",
+      "same_pid_verified": true,
+      "remaining_guest_sdl_gpu_threads": 0,
+      "revision": 1
+    },
+    {
+      "label": "b",
+      "pid": 28085,
+      "native_exit": "2026-12-29 11:04:38.379",
+      "same_pid_verified": true,
+      "remaining_guest_sdl_gpu_threads": 0,
+      "revision": 1
+    },
+    {
+      "label": "c",
+      "pid": 29223,
+      "native_exit": "2026-12-29 11:09:40.851",
+      "same_pid_verified": true,
+      "remaining_guest_sdl_gpu_threads": 0,
+      "revision": 2
+    }
+  ],
+  "replay": {
+    "frames": 5771,
+    "mandatory_checks": 98,
+    "slot_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "revision1_loaded": "2026-12-29 11:03:45.609",
+    "revision2_loaded": "2026-12-29 11:08:40.635"
+  },
+  "preservation": {
+    "files": 55,
+    "unchanged": 54,
+    "changed": [
+      "shared_prefs/EOS_KeychainPreferences.xml"
+    ],
+    "slots_and_controls_preserved": true
+  },
+  "runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+  "apk_sha256": "1bb32160f5a3cca99c80b962fbc7fd36fd789e8155a5f97da1a3fa6ce5b34148",
+  "patch": "patches/rexglue-android/0029-android-cooperative-guest-exit.patch",
+  "limitations": [
+    "Revision 2 has one physical offline exit after reconstruction; integrated online exit and performance regression remain pending.",
+    "This does not reproduce or establish the cause of the POCO F6 report.",
+    "No claim of leak-free host/EOS teardown or a new title in the same native runtime. Existing SDL process policy is unchanged.",
+    "The registered CMake executables were compiled and executed directly with the existing NDK/device; full CTest orchestration was not run.",
+    "The signed release-candidate packages remain on the previous runtime until consolidation. No publication."
+  ],
+  "files": {
+    "android-thread-exit/result.json": "3a7a1e2356b562f92591acc53c5d6ef705f804b7c15aa222f06c891ba4436cf5",
+    "android-thread-exit/runtime-test-result.json": "8c688c5c5da2fc5aaab7c0a15a7df796803820e529ed8ad9b8bb7da38a93ffe7",
+    "android-thread-exit/cooperative-wait-result.json": "004714fff591d67c43a528c2490886afffc20a2697264c306ceb799082f2d803",
+    "android-thread-exit/guest-drain-v1-proof.json": "0d99666e972f5105ba8e2adeef5c9208aabf9f4f6fd7b89629f2570cee0eb276",
+    "android-thread-exit/guest-drain-v1.patch": "ce5bc930599e411ebd87386cbbb3171841ed227bc3b298c3c5bf9021c7725579",
+    "android-thread-exit/staged-patch.json": "544e5d28bac8084ee8b9e32efaa2e4c91a345989a9f4448e9d0920efddb44a1c",
+    "android-thread-exit/profile-before.json": "d5cac2a8948d57b3845b4a8f2eb2cd3d886573447e81fec9f4ebd4cdebfd7c60",
+    "android-thread-exit/profile-after-c.json": "8ebe8007e035f615d3c94beb4f3eba0c2455aee038faf892f0eab19e152c6c61",
+    "android-thread-exit/apk/result.json": "968a47cbd61933815b0d4c77cb9c47fa5c386cabf3b8e1909788e43be309c5d7",
+    "android-thread-exit/apk-v2/result.json": "9cd2c8415a87ba82321941ae5c9f7fb35ea535e2ae64b00362ccfcd4f1948d27",
+    "android-thread-exit/live-a-after/boot-filtered.log": "fe5ed62e27b9cfcbd9a06f201642e57fce01c438d1d34e2729df124c5bae63d7",
+    "android-thread-exit/live-a-after/maps.txt": "483a9c217b26117e6219c2cde381a00773e77ef5c8c53225573dcf617b4e360c",
+    "android-thread-exit/live-a-after/native-frames.txt": "2762b394460dad06121a447aa9610a7aea3d82262dc8ebb1edad3195bb40f743",
+    "android-thread-exit/live-a-after/threads.txt": "6223dc4c76f2639f61c89a7b6e747344d18cd9665ed8e79dcbbaa3129880e647",
+    "android-thread-exit/live-b-after/boot-filtered.log": "7616192a7c11c4bbdf315325bf48cad94048859df850f73616b77625436c0d33",
+    "android-thread-exit/live-b-after/maps.txt": "629cd3a9c6a8317aededa75d3e4f577e155c173c0b2603a920c23dc56ba1ca5d",
+    "android-thread-exit/live-b-after/native-frames.txt": "2c03aa9384c4dac81097d3ab62f219772a435c461e7ce45d059fc44cc8c6267a",
+    "android-thread-exit/live-b-after/threads.txt": "5ab18f5a8d382ce25c0a53a57260b921736160b4fb0502438d188d10b5ebdf23",
+    "android-thread-exit/live-c-after/boot-filtered.log": "80b7975403e10ef6bac946d69a59e2c4f38f0fa1f31ae38ca79845c917f78cc4",
+    "android-thread-exit/live-c-after/maps.txt": "b6d33c97f73a0242be6a4e4e0ffd1e5caccdce543b11c7bc78b669389f8d8692",
+    "android-thread-exit/live-c-after/native-frames.txt": "b5a055f6c9710e39e5a32cca5838bc749c8ac763015023bb67875c0fc6e34f36",
+    "android-thread-exit/live-c-after/threads.txt": "245d4ebe905fed761f863befd0a93832880d550bae98230a9156348d2d6d4ab6",
+    "touch-tests/cooperative-a-fight.png": "1562f66e598c379042d221ef8be791c556f63154642dd740c35094bfc0224a1a",
+    "touch-tests/cooperative-a-native-exit.png": "580996e0039af57dad837a827d42b850d1328a665c67bec578ef8d49ae9d52a3",
+    "touch-tests/cooperative-b-return-menu.png": "09c81cd709f08d3ab36540055843a7c5cfc35375903b92ff0daf1e603b7937f8",
+    "touch-tests/cooperative-c-native-exit.png": "580996e0039af57dad837a827d42b850d1328a665c67bec578ef8d49ae9d52a3"
+  }
+}
