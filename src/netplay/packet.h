@@ -13,8 +13,9 @@ namespace ssf2t::netplay {
 
 inline constexpr uint32_t kPacketMagic = 0x53465254;  // "SFRT"
 inline constexpr uint8_t kProtocolVersion = 1;
-// Build 4 includes the native Character Select reseed in the startup agreement and rollback snapshots.
-inline constexpr uint16_t kNetplayBuild = 4;
+// Build 5 keeps cursor layout out of simulation state. Older compact-cursor
+// builds cannot produce the same full snapshots and are refused before input.
+inline constexpr uint16_t kNetplayBuild = 5;
 inline constexpr size_t kHeaderSize = 16;
 inline constexpr size_t kMaxInputsPerPacket = 32;
 inline constexpr size_t kMaxPacketSize = 256;
