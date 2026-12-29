@@ -11,7 +11,7 @@
   "validation": [
     "Windows x64 and Android ARM64 incremental source compilation and linking passed.",
     "Linux Focal compilation/linking passed; online service contracts 419 checks, zero failures.",
-    "Visual slot acceptance still pending."
+    "Physical Linux slot created from M. Bison / Fei Long. Archive IDs [8,14], integrity verified; slot screenshot displays M. Bison / Fei Long. Windows/Android visual acceptance still pending."
   ],
   "files": {
     "core070/ssf2t_hd_remix.exe": "b0925fe107d9dfdf5aaa1cbc1ac8107a2455d0f929d6d023c8c419f4f5ad48c8",
@@ -23,5 +23,10 @@
   "linux": {
     "bytes": 143530256,
     "sha256": "a7686fdc9ae8060f5815a613b03b25bf00b9b16c02784aaad958e044a45a6a64"
+  },
+  "physical_linux": {
+    "slot_sha256": "806b61bb7aaca38b6bbf47ea33a1eec623955fb5a13ce56e6932d030ac3d6ecf",
+    "frames": 1110,
+    "screenshot_sha256": "2c4d5ecc2fcc2799783097a1b38f2a65e6f13590bd1469d5e1114ee94825d176"
   }
 }
