@@ -12,6 +12,7 @@
 namespace {
 
 std::atomic<bool> g_enabled{ssf2t::kDefaultInfiniteTime};
+std::atomic<uint64_t> g_revision{0};
 std::atomic<bool> g_xex_supported{false};
 
 template <typename G>
@@ -35,8 +36,11 @@ void TimerTick(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
 namespace ssf2t {
 
 void SetInfiniteTimeEnabled(bool enabled) {
-  g_enabled.store(enabled, std::memory_order_relaxed);
+  if (g_enabled.exchange(enabled, std::memory_order_acq_rel) != enabled)
+    g_revision.fetch_add(1, std::memory_order_release);
 }
+bool InfiniteTimeEnabled() { return g_enabled.load(std::memory_order_acquire); }
+uint64_t InfiniteTimeRevision() { return g_revision.load(std::memory_order_acquire); }
 
 void SetInfiniteTimeXexSupported(bool supported) {
   g_xex_supported.store(supported, std::memory_order_relaxed);

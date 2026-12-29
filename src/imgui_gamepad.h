@@ -39,6 +39,7 @@ class ImGuiGamepad {
 
   bool Update(ImGuiIO& io, bool capture_cancel = false);
   void Release(ImGuiIO& io);
+  bool ReadSaveStateShortcut();
 
  private:
   struct Input {

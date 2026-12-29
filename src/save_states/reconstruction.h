@@ -72,6 +72,7 @@ class Reconstruction {
   State state() const { return state_; }
   uint32_t frame() const { return frame_; }
   const Metadata& metadata() const { return archive_.metadata; }
+  const std::array<uint32_t, 33>& random_state() const { return archive_.random_state; }
   std::optional<Archive> ReleaseCompleted() {
     if (state_ != State::kComplete) return {};
     state_ = State::kReleased;

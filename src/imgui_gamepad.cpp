@@ -166,6 +166,12 @@ ImGuiGamepad::~ImGuiGamepad() {
 #endif
 }
 
+bool ImGuiGamepad::ReadSaveStateShortcut() {
+  if (!ProgramInForeground()) return false;
+  Input input; Read(input);
+  return input.down[0] && input.down[1];
+}
+
 bool ImGuiGamepad::Update(ImGuiIO& io, bool capture_cancel) {
   // The union of every connected pad, so any of them navigates. All-false when none is connected or another program
   // is in front, which is what releases the keys of a pad that was unplugged or is in use elsewhere.

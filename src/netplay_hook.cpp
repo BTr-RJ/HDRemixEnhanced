@@ -1,4 +1,6 @@
 #include <algorithm>
+#include "save_states/runtime.h"
+#include "updater/sha256.h"
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
@@ -2189,6 +2191,36 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
     return;
   }
   g_spectator_owns_tail = false;
+  struct Completion {
+    uint8_t* base; bool live = false;
+    ~Completion() { if (live && !std::uncaught_exceptions()) ssf2t::save_states::AfterLiveFrame(base); }
+  } completion{base};
+  if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
+    if (CodeMatches<G>(base) && ssf2t::save_states::WantsFrames()) {
+      struct Access { PPCContext& ctx; uint8_t* base; const GuestCalls& calls; } access{ctx, base, calls};
+      const auto action = ssf2t::save_states::BeforeFrame({base, &access, [](void* opaque, ssf2t::save_states::Digest& digest) {
+        auto& a = *static_cast<Access*>(opaque);
+        const auto saved = a.ctx;
+        GuestSimulation<G> simulation(a.ctx, a.base, a.calls, np::FrameKind::kRollbackFrame);
+        static thread_local std::vector<uint8_t> bytes;
+        const bool ok = simulation.Save(bytes);
+        a.ctx = saved;
+        if (ok) { trg::update::Sha256 hash; hash.Update(bytes.data(), bytes.size()); digest = hash.Final(); }
+        return ok;
+      }});
+      if (action == ssf2t::save_states::FrameAction::kReplay) {
+        calls.step(ctx, base);
+        ssf2t::save_states::AfterReplayFrame(base);
+        return;
+      }
+      if (action == ssf2t::save_states::FrameAction::kHold) {
+        g_spectator_owns_tail = true;
+        ssf2t::StoreBE32(base, G::kPaceCounter, ssf2t::LoadBE32(base, G::kPaceCounter) + 1);
+        return;
+      }
+      completion.live = true;
+    }
+  }
 #if defined(SSF2T_GGPO_SYNCTEST) && SSF2T_TITLE_UPDATE_IMAGE
   if constexpr (G::kGuest == np::GuestId::kTitleUpdate023) {
     if (g_player_viewer.awaiting_until) {
@@ -2621,7 +2653,15 @@ REX_HOOK_RAW(tu023_sub_8241D320) {
 }
 REX_HOOK_RAW(tu023_sub_823C2490) {
   const bool vs_step = np::SkipVsBarrierWait<np::TitleUpdate023Netplay>(uint32_t(ctx.lr), np::InRollbackFrame());
+  const bool state_step = np::TitleUpdate023Netplay::kGuest == np::GuestId::kTitleUpdate023 && !np::InRollbackFrame() &&
+      uint32_t(ctx.lr) == np::TitleUpdate023Netplay::kVsBarrierReturn && !base[np::TitleUpdate023Netplay::kNetActive] && base[np::TitleUpdate023Netplay::kGameMode] == 0 &&
+      ssf2t::save_states::WantsFrames();
   __imp__tu023_sub_823C2490(ctx, base);
+  if (state_step) {
+    if (ssf2t::save_states::Replaying())
+      ctx.r3.u64 = ssf2t::save_states::CurrentFrame() < ssf2t::save_states::BarrierTarget().value_or(UINT32_MAX);
+    if (!(ctx.r3.u32 & 0xff)) ssf2t::save_states::AcceptedBarrier();
+  }
   if (vs_step && (ctx.r3.u32 & 0xFF)) ctx.r3.u64 = 0;
 }
 #ifdef SSF2T_GGPO_SYNCTEST

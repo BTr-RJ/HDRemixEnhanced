@@ -209,6 +209,7 @@ final class AndroidGameOptions {
         new AlertDialog.Builder(context)
             .setTitle("Android settings")
             .setView(scroll)
+            .setNeutralButton(AndroidLauncherFiles.translate("Save States"), (dialog, button) -> MainActivity.openSaveStates())
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (dialog, button) -> {
                 SharedPreferences.Editor edit = preferences.edit()

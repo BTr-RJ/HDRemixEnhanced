@@ -1065,6 +1065,18 @@ class LauncherDialog final : public rex::ui::ImGuiDialog {
   }
 
   static void PageControls(trg::Ui& ui) {
+    ui.Info("Save States", "Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.");
+    ui.Choice("Save States", "Open the save-state slots.", "ssf2t_save_states_key", "F4",
+              {{"F1", "F1"}, {"F2", "F2"}, {"F4", "F4"}, {"F5", "F5"}, {"F12", "F12"}});
+    ui.Choice("Quick Save", "Saves to the Quick Save slot.", "ssf2t_quick_save_key", "F5",
+              {{"F1", "F1"}, {"F2", "F2"}, {"F4", "F4"}, {"F5", "F5"}, {"F12", "F12"}});
+    ui.Choice("Quick Load", "Loads the Quick Save slot. Disabled online.", "ssf2t_quick_load_key", "F12",
+              {{"F1", "F1"}, {"F2", "F2"}, {"F4", "F4"}, {"F5", "F5"}, {"F12", "F12"}});
+    const auto slots_key = ui.settings().Get("ssf2t_save_states_key", "F4");
+    const auto save_key = ui.settings().Get("ssf2t_quick_save_key", "F5");
+    const auto load_key = ui.settings().Get("ssf2t_quick_load_key", "F12");
+    if (slots_key == save_key || slots_key == load_key || save_key == load_key)
+      ui.Help("Choose different keys for Save States, Quick Save and Quick Load.");
     ui.Info("Controller", "Automatic: Xbox controllers work without setup.");
     ui.Toggle("Keyboard", "Use the keyboard for gameplay controls together with the controller.", "mnk_mode", true,
               "Off", "On");

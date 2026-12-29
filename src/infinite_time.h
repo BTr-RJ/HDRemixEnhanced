@@ -126,6 +126,8 @@ class InfiniteTimeNotice {
 };
 
 void SetInfiniteTimeEnabled(bool enabled);
+bool InfiniteTimeEnabled();
+uint64_t InfiniteTimeRevision();
 void SetInfiniteTimeXexSupported(bool supported);
 // default.xex, and its Title Update when one is installed, are the supported build: sizes, CRC32s and SHA-256s all match.
 bool InfiniteTimeXexSupported(const std::filesystem::path& game_dir);

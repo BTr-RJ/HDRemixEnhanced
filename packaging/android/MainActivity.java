@@ -42,6 +42,7 @@ public final class MainActivity extends SDLActivity {
     static native void updateTouch(int buttons, boolean cancel);
     private static native int onlineTouch(float x, float y, boolean begin, boolean pressed);
     private static native boolean requestModalBack();
+    static native void openSaveStates();
 
     @Override public void onBackPressed() {
         if (mBrokenLibraries) {

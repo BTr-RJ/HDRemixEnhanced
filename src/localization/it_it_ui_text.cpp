@@ -1098,6 +1098,40 @@ Select a control	Seleziona un comando
 Selected control size	Dimensione del comando selezionato
 Restore default layout	Ripristina disposizione predefinita
 Arcade stick	Stick arcade
+Save States	Stati salvati
+Quick Save	Salvataggio rapido
+Quick Load	Caricamento rapido
+Slot %d	Slot %d
+Empty	Vuoto
+Invalid state	Stato non valido
+Load	Carica
+Cancel loading	Annulla caricamento
+Stage %d - Campaign %d - Difficulty %d	Scenario %d - Campagna %d - Difficoltà %d
+Arcade only. Loading reconstructs the campaign and may take as long as the saved play time.	Solo Arcade. Il caricamento ricostruisce la campagna e può durare quanto il tempo di gioco salvato.
+Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.	Arcade offline: F4 apre gli slot. Con il controller, usa Back + Start.
+Open the save-state slots.	Apre gli slot degli stati salvati.
+Saves to the Quick Save slot.	Salva nello slot rapido.
+Loads the Quick Save slot. Disabled online.	Carica lo slot rapido. Disattivato online.
+Save States are available in Arcade.	Gli stati salvati sono disponibili in Arcade.
+Arcade campaign recording started.	Registrazione della campagna Arcade avviata.
+Saving state...	Salvataggio dello stato...
+State saved.	Stato salvato.
+Reading state...	Lettura dello stato...
+Preparing Arcade...	Preparazione di Arcade...
+Restoring Arcade...	Ripristino di Arcade...
+State loaded.	Stato caricato.
+Loading cancelled.	Caricamento annullato.
+Save States are disabled during online sessions.	Gli stati salvati sono disattivati durante le sessioni online.
+A save-state operation is already in progress.	È già in corso un’operazione su uno stato salvato.
+Start an Arcade campaign before saving.	Avvia una campagna Arcade prima di salvare.
+The restored state did not match. Loading was stopped.	Lo stato ripristinato non corrisponde. Caricamento interrotto.
+This state is incompatible with the current game, architecture or gameplay settings.	Questo stato non è compatibile con il gioco, l’architettura o le impostazioni attuali.
+Gameplay settings changed. Start a new campaign before saving.	Le impostazioni di gioco sono cambiate. Avvia una nuova campagna prima di salvare.
+Could not initialize a repeatable Arcade campaign.	Impossibile preparare la campagna Arcade per il ripristino.
+Save-state integrity check failed	Verifica di integrità dello stato non riuscita
+Save-state slot is empty or unreadable	Lo slot è vuoto o illeggibile
+Choose different keys for Save States, Quick Save and Quick Load.	Scegli tasti diversi per gli stati, il salvataggio rapido e il caricamento rapido.
+
 )ITIT";
 
 }  // namespace ssf2t::localization
