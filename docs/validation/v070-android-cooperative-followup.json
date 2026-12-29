@@ -29,9 +29,17 @@
       "mismatches": 0,
       "waits": 171
     },
+    "moto_fight": {
+      "frames": 12461,
+      "restores": 0,
+      "replay": 0,
+      "checksums": 414,
+      "mismatches": 0,
+      "waits": 200
+    },
     "end": "Linux timeout at11:33:20; later Android REMOVE TASK at11:35:15.462. These timestamps do not establish removal as the cause of the earlier timeout.",
     "limitations": [
-      "Moto log from the original PID has not yet been exported; Linux counters alone are not bilateral checksum acceptance.",
+      "Persistent Moto log exported by a later PID; useful for the original session counters, never proof of original-process teardown. Both report zero mismatches; timeout tails differ by14frames/1check.",
       "No normal online exit, completed match, or rematch acceptance for this revision.",
       "Legacy handoff log says direct; effective EOS transport is verified Relay."
     ]
