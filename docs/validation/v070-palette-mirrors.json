@@ -1,0 +1,228 @@
+{
+  "scope": "Draw-only mirror regression; no protocol or simulation colour changes",
+  "cases": [
+    {
+      "platform": "windows",
+      "style": 1,
+      "character": "evil",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed.json",
+          "sha256": "3f8abd175d9b5c8b85e2dde7e098a356d6d9977edb178602213b44f6ddcea630"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-phase-0-round-0-0.png",
+          "sha256": "f56793aa06671ca6c8d9d70997881a4340ab761b4a0c7f1c4d43d1ce78325d76"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-phase-0-round-0-1.png",
+          "sha256": "a3feac224bf896c415c6c2bb1a6f7fea2179dd369ea2e835d6ad495f66d30c9f"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-phase-0-round-0-2.png",
+          "sha256": "8af75e9aed3b9a911406f88f8f8220fab92a8baec5420cc7780df0b01f926b89"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-phase-3-round-0-0.png",
+          "sha256": "4428fdb981e467334efc98e4ca4bb425e621bd4105085923e74518018752f5f2"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-phase-5-round-0-2.png",
+          "sha256": "b1da2f37e9a1fbb3981ee74a1a753a9986ad8deb9f3fbf1f63088c70e48d415b"
+        },
+        {
+          "path": "palette-mirror-v2/hdr-evil-fixed-selection.png",
+          "sha256": "e0137785a55192009909ea1152e0b4e0d5088fc78464a4308ceb04a271fe8166"
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "style": 1,
+      "character": "violent",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed.json",
+          "sha256": "4fdaa65ea04c267a051c964819e802c631865e4c9c110c3f16be179232328db0"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-phase-0-round-0-0.png",
+          "sha256": "d6e88281713fd3820174140877d0eba3019f35168e3d515655100c848516bfcd"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-phase-0-round-0-1.png",
+          "sha256": "4da86bcd5327cf4799bea1cec3570846a32039573a78779c4009e2fc73067447"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-phase-0-round-0-2.png",
+          "sha256": "84326bf0488f5dab21b6972861277636d891d8840aacba5291e145324f4d5a04"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-phase-3-round-0-0.png",
+          "sha256": "fcb157a152f658fc6e7a1550ecf1f7931f50763875050792910e407049c61b16"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-phase-5-round-0-2.png",
+          "sha256": "29e5ae50f4920e93ed021a6feff4ebdfe05f9a595af6727792bfd2b15b626111"
+        },
+        {
+          "path": "palette-mirror-v3/hdr-violent-skin-fixed-selection.png",
+          "sha256": "68700e9a71e0ee4f1a2e125dae5d542c6f87c0a034d4d2cdf61d92a764248f69"
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "style": 0,
+      "character": "evil",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed.json",
+          "sha256": "277736e04dc5fe03ee1765bc316cfbb02d04b35eb680adea7eba49dd9413a39f"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-phase-0-round-0-0.png",
+          "sha256": "5112fa7678ef7a16d8b61cd4083d435a31b4624d9d8bba92520353b7602a8138"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-phase-0-round-0-1.png",
+          "sha256": "a4b8b79bc3016fc918a3a3476d112745befbe03505411a6d1bd26c73113134b9"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-phase-0-round-0-2.png",
+          "sha256": "f4d7447093922a73d85598369788a4c4350fc7956a6a6b71dc8fa55a3452642c"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-phase-3-round-0-0.png",
+          "sha256": "a6757cc3691094c08d9da933224559db14b11b92b65bd91b924840634b225976"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-phase-5-round-0-2.png",
+          "sha256": "15e9e8c3fb4c1f79369cfe47c9d50cb49d6ace3647137156df0b1b6e3ba53ba5"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-evil-fixed-selection.png",
+          "sha256": "e0137785a55192009909ea1152e0b4e0d5088fc78464a4308ceb04a271fe8166"
+        }
+      ]
+    },
+    {
+      "platform": "windows",
+      "style": 0,
+      "character": "violent",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed.json",
+          "sha256": "481aade074b5fd6854c593a3d28eb059be327ea4a6fd2bd9854ea6e7a191ecc7"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-phase-0-round-0-0.png",
+          "sha256": "0f1ba8dce8dac88ae7eb31d58a8fa3407f71eac592c773e54e8b7870b4e8b61e"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-phase-0-round-0-1.png",
+          "sha256": "853e71100911f34ec155a87c698677dbdac227e5560479da81fe8f92c7b8bb35"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-phase-0-round-0-2.png",
+          "sha256": "36326d8def2ea7a2148bf9b0390e7f5cc055ee141301382db2e9e83183a36882"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-phase-3-round-0-0.png",
+          "sha256": "69abc2b0a5bf4c7ac8fb410052aa76db6deb8dd748783fea40dbe9748db9796f"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-phase-5-round-0-2.png",
+          "sha256": "2229cbfbe980333ec566d127447d22a271f53033f19e2af417519d81b22545ea"
+        },
+        {
+          "path": "palette-mirror-classic-v4/classic-violent-fixed-selection.png",
+          "sha256": "a60129ed229eca3e0c944c60d9f976009ffd4a59308bcdb090ef1ecb417a3213"
+        }
+      ]
+    },
+    {
+      "platform": "linux",
+      "style": 0,
+      "character": "evil",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux.json",
+          "sha256": "f11393ff99aa907416c671ca2a33bdd6c8064cc8b596b7101792ea2523eb212a"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-phase-0-0-0.png",
+          "sha256": "0f4f12231a8547090f933302662856f1ce057430f6329e5eb83daec95376ae32"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-phase-0-0-1.png",
+          "sha256": "26f38fd098e995e153263f01591f78a2842af8882820a4a9fc842d3e4c77ea1f"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-phase-0-0-2.png",
+          "sha256": "d73f599273b068fe136af7e2f266e8c50754166984443485b67235a83bc75122"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-phase-3-0-0.png",
+          "sha256": "cc4b941e26f2d55e5ad099b9031b54360cd1347d09a26b8c8ef6587fadbf708c"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-phase-5-0-2.png",
+          "sha256": "f1486f093c3eb3e4e650ba5ec5cab7a355770481c578cf8f9314a46c330e9354"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-evil-linux-selection.png",
+          "sha256": "395d2364bc878b6780c509f026bb6e9d8bf48bf1d34458c837acbd64d4898b72"
+        }
+      ]
+    },
+    {
+      "platform": "linux",
+      "style": 0,
+      "character": "violent",
+      "result": "phase progression passed; screenshots reviewed separately",
+      "evidence": [
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux.json",
+          "sha256": "2705cf110a26b5b97db2872d739a7f430df734ea91533b9c95c9e3e2fa005ffc"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-phase-0-0-0.png",
+          "sha256": "3bbf59189e8db84296a8870b0f2ae8b3123a2c29f497b62e88bbb2cd75c8b2f6"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-phase-0-0-1.png",
+          "sha256": "957e3fc11f7f9c0dad93f7401180e11433224dc086d1325fefa49cbcb09c422a"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-phase-0-0-2.png",
+          "sha256": "76b3efdf08bf93d6803c28b63fc116902c1bad84c31f69bbb49444300db08ab4"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-phase-3-0-0.png",
+          "sha256": "50d4c0d926d4a80238581e127e83f21e3c2d646e100ec7d7fc52a4823dd7819d"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-phase-5-0-2.png",
+          "sha256": "e539230b90eb728a0e33549327e0d9b003a46cd57397799d62d8bb7b1cd46c0d"
+        },
+        {
+          "path": "state-probe/linux-save-mirror-classic-g/classic-violent-linux-selection.png",
+          "sha256": "6e1d87fcf88440c58e50d66a1eb1b2b25722acf4dc2eaa9ea3f6564bc24fcfa6"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Android mirror visual acceptance pending",
+    "Not every native character/colour combination has individual screenshots",
+    "Linux Violent phase-5 capture is delayed: fight frame; not a post-fight portrait proof",
+    "Windows Classic process was externally closed; not native teardown acceptance"
+  ],
+  "preservation": "Original 16 resources unchanged; side-specific texture cache; guest portrait loans restored, including exception paths."
+}

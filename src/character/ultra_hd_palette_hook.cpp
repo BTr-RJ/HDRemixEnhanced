@@ -15,6 +15,7 @@
 #include "character/evil_ryu_sprites.h"
 #include "character/fighter_identity.h"
 #include "character/portrait_loan.h"
+#include "character/portrait_colour.h"
 #include "character/ultra_fight.h"
 #include "character/ultra_fighters.h"
 #include "character/ultra_navigation.h"
@@ -200,7 +201,8 @@ struct EvilTexture {
 
 // Mirrors the guest texture file loader so the art is an ordinary indexed texture every guest draw path accepts.
 template <typename H>
-bool UploadArt(EvilTexture& texture, const EvilSpriteImage& image, bool mirrored, PPCContext& ctx, uint8_t* base) {
+bool UploadArt(EvilTexture& texture, const EvilSpriteImage& image, bool mirrored, PPCContext& ctx, uint8_t* base,
+               const uint8_t* palette_override = nullptr) {
   const PPCContext saved = ctx;
   ctx.r3.u64 = uint32_t(image.width);
   ctx.r4.u64 = uint32_t(image.height);
@@ -250,7 +252,7 @@ bool UploadArt(EvilTexture& texture, const EvilSpriteImage& image, bool mirrored
     ctx = saved;
     if (!PlausibleGuestPointer(memory)) return false;
     uint8_t* target = GuestHost(base, memory);
-    std::memcpy(target, image.palette.data(), kPaletteBytes);
+    std::memcpy(target, palette_override ? palette_override : image.palette.data(), kPaletteBytes);
     ClearPaletteColourKey(target, kPaletteBytes);
     ctx.r3.u64 = object;
     H::UnlockPalette(ctx, base);
@@ -263,14 +265,22 @@ bool UploadArt(EvilTexture& texture, const EvilSpriteImage& image, bool mirrored
 }
 
 template <typename H>
-const EvilTexture* TextureFor(EvilArt art, PPCContext& ctx, uint8_t* base, bool violent = false) {
-  static std::array<std::array<EvilTexture, kEvilArtCount>, 2> textures;
-  EvilTexture& texture = textures[violent ? 1 : 0][size_t(art)];
+const EvilTexture* TextureFor(EvilArt art, PPCContext& ctx, uint8_t* base, bool violent = false, bool mirror_colour = false) {
+  static std::array<std::array<std::array<EvilTexture, kEvilArtCount>, 2>, 2> textures;
+  EvilTexture& texture = textures[violent ? 1 : 0][mirror_colour ? 1 : 0][size_t(art)];
   if (texture.failed) return nullptr;
   if (texture.object != 0) return &texture;
   const EvilSpriteImage* image = violent ? LoadedViolentKenArt(art) : LoadedEvilArt(art);
   const bool mirrored = art == EvilArt::kLargePortrait || art == EvilArt::kLosePortrait;
-  if (!image || !UploadArt<H>(texture, *image, mirrored, ctx, base)) {
+  std::array<uint8_t, kEvilPaletteBytes> palette{};
+  const auto* body = mirror_colour ? (violent ? LoadedViolentKenHdPalette() : LoadedEvilRyuHdPalette()) : nullptr;
+  const uint8_t* replacement = nullptr;
+  if (image && image->has_palette && body) {
+    palette = image->palette;
+    MirrorPortraitPixels(palette.data(), palette.size(), false, violent, *body);
+    replacement = palette.data();
+  }
+  if (!image || !UploadArt<H>(texture, *image, mirrored, ctx, base, replacement)) {
     texture.failed = true;
     REXLOG_WARN("{} art {} unavailable", violent ? "Violent Ken" : "Evil Ryu", int(art));
     return nullptr;
@@ -280,10 +290,10 @@ const EvilTexture* TextureFor(EvilArt art, PPCContext& ctx, uint8_t* base, bool 
 
 // The USF2 beaten face; a package without one falls back on the fighter's large portrait, never on the carrier's.
 template <typename H>
-const EvilTexture* BeatenTexture(bool violent, PPCContext& ctx, uint8_t* base) {
+const EvilTexture* BeatenTexture(bool violent, PPCContext& ctx, uint8_t* base, bool mirror_colour = false) {
   const EvilSpriteImage* image = violent ? LoadedViolentKenArt(EvilArt::kLosePortrait) : LoadedEvilArt(EvilArt::kLosePortrait);
   const bool own_art = image && !image->indices.empty();
-  return TextureFor<H>(own_art ? EvilArt::kLosePortrait : EvilArt::kLargePortrait, ctx, base, violent);
+  return TextureFor<H>(own_art ? EvilArt::kLosePortrait : EvilArt::kLargePortrait, ctx, base, violent, mirror_colour);
 }
 
 struct SpriteRestore {
@@ -541,17 +551,18 @@ void DrawBeatenPortrait(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
   const SelectPresentation presentation = ResolveSelectPresentation(requested, on_cell, hover);
   const bool violent = presentation.violent[size_t(side)];
   if (!violent && !presentation.evil[size_t(side)]) return original(ctx, base);
-  const EvilTexture* texture = BeatenTexture<H>(violent, ctx, base);
+  const bool mirror_colour = side == 1 && (violent ? presentation.violent[0] : presentation.evil[0]);
+  const EvilTexture* texture = BeatenTexture<H>(violent, ctx, base, mirror_colour);
   if (!texture) return original(ctx, base);
   CarrierPortraitLoan<H> loan(violent ? uint32_t(kKenGuestCharacter) : uint32_t(kRyuGuestCharacter), *texture, base);
   original(ctx, base);
 }
 
 template <typename H>
-LoanArt LoanArtFor(bool violent, PPCContext& ctx, uint8_t* base) {
-  const EvilTexture* large = TextureFor<H>(EvilArt::kLargePortrait, ctx, base, violent);
+LoanArt LoanArtFor(bool violent, PPCContext& ctx, uint8_t* base, bool mirror_colour) {
+  const EvilTexture* large = TextureFor<H>(EvilArt::kLargePortrait, ctx, base, violent, mirror_colour);
   if (!large) return {};
-  const EvilTexture* beaten = BeatenTexture<H>(violent, ctx, base);
+  const EvilTexture* beaten = BeatenTexture<H>(violent, ctx, base, mirror_colour);
   return {large->wrapper, (beaten ? beaten : large)->wrapper};
 }
 
@@ -572,12 +583,15 @@ void DrawPortraits(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
                                 LoadBE32(GuestHost(base, kSelectHoverWords[1]), 0)};
   const SelectPresentation presentation = ResolveSelectPresentation(requested, on_cell, hover);
   if (!presentation.any()) return original(ctx, base);
-  const bool any_evil = presentation.evil[0] || presentation.evil[1];
-  const bool any_violent = presentation.violent[0] || presentation.violent[1];
-  const LoanArt evil = any_evil ? LoanArtFor<H>(false, ctx, base) : LoanArt{};
-  const LoanArt violent = any_violent ? LoanArtFor<H>(true, ctx, base) : LoanArt{};
+  std::array<LoanArt, 2> art{};
+  for (size_t side = 0; side < 2; ++side) {
+    const bool violent = presentation.violent[side];
+    if (!violent && !presentation.evil[side]) continue;
+    const bool mirror_colour = side == 1 && (violent ? presentation.violent[0] : presentation.evil[0]);
+    art[side] = LoanArtFor<H>(violent, ctx, base, mirror_colour);
+  }
   const PortraitTables tables{H::kMysteryLargePortrait, H::kLoserPortraitSlot, H::kPortraitPaletteRows};
-  DrawWithPortraitLoans(tables, presentation, hover, evil, violent, base, [&] { original(ctx, base); });
+  DrawWithSidePortraitLoans(tables, presentation, hover, art, base, [&] { original(ctx, base); });
 }
 
 }  // namespace

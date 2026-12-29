@@ -9,6 +9,7 @@
 #include "character/evil_ryu_sprites.h"
 #include "character/fighter_identity.h"
 #include "character/guest_argb_texture.h"
+#include "character/portrait_colour.h"
 #include "character/ultra_fighters.h"
 #include "character/violent_ken_data.h"
 #include "guest_memory.h"
@@ -78,13 +79,23 @@ struct IconState {
 };
 
 template <typename H>
-uint32_t IconCell(bool violent, PPCContext& ctx, uint8_t* base) {
-  static std::array<IconState<H>, 2> states;
-  IconState<H>& state = states[violent ? 1 : 0];
+auto& IconStates() {
+  static std::array<std::array<IconState<H>, 2>, 2> states;
+  return states;
+}
+
+template <typename H>
+uint32_t IconCell(bool violent, bool mirror_colour, PPCContext& ctx, uint8_t* base) {
+  IconState<H>& state = IconStates<H>()[violent ? 1 : 0][mirror_colour ? 1 : 0];
   if (state.failed) return 0;
   if (state.cell == 0) {
     const EvilHudIcon* icon = violent ? LoadedViolentKenHudIcon() : LoadedEvilHudIcon();
-    state.wrapper = icon ? BuildArgbTexture<H>(icon->data(), kHudIconSize, kHudIconSize, kIconFileFlags, ctx, base) : 0;
+    const auto* body = mirror_colour ? (violent ? LoadedViolentKenHdPalette() : LoadedEvilRyuHdPalette()) : nullptr;
+    if (icon && body) {
+      auto coloured = *icon;
+      MirrorPortraitPixels(coloured.data(), coloured.size(), true, violent, *body);
+      state.wrapper = BuildArgbTexture<H>(coloured.data(), kHudIconSize, kHudIconSize, kIconFileFlags, ctx, base);
+    } else state.wrapper = icon ? BuildArgbTexture<H>(icon->data(), kHudIconSize, kHudIconSize, kIconFileFlags, ctx, base) : 0;
     state.cell = state.wrapper != 0 ? GuestAlloc(4) : 0;
     if (state.cell == 0) {
       state.failed = true;
@@ -111,15 +122,18 @@ uint32_t FindImage(uint32_t hash, PPCContext& ctx, uint8_t* base) {
 }
 
 template <typename H>
-void ApplyPortrait(int side, bool evil, bool violent, PPCContext& ctx, uint8_t* base) {
+void ApplyPortrait(int side, bool evil, bool violent, bool mirror_colour, PPCContext& ctx, uint8_t* base) {
   static std::array<std::array<uint32_t, 2>, 2> native_cells{};
   const uint32_t element = FindImage<H>((violent ? kKenPortrait : kRyuPortrait)[size_t(side)], ctx, base);
   if (element == 0) return;
   std::array<uint32_t, 2>& native_cell = native_cells[violent ? 1 : 0];
-  const uint32_t cell = IconCell<H>(violent, ctx, base);
+  const uint32_t cell = IconCell<H>(violent, mirror_colour, ctx, base);
   if (cell == 0) return;
   const uint32_t current = LoadBE32(GuestHost(base, element + kImageTextureCell), 0);
-  const uint32_t routed = RoutePortraitCell(evil, current, cell, native_cell[size_t(side)]);
+  const auto& variants = IconStates<H>()[violent ? 1 : 0];
+  const bool ours = (current != 0) && (current == variants[0].cell || current == variants[1].cell);
+  if (evil && !ours) native_cell[size_t(side)] = current;
+  const uint32_t routed = evil ? cell : ours ? native_cell[size_t(side)] : current;
   if (routed != current) GuestStoreBE32(base, element + kImageTextureCell, routed);
 }
 
@@ -167,7 +181,11 @@ void UpdateHud(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
       const bool show = shown[size_t(kind)];
       bool& was = applied[size_t(kind)][size_t(side)];
       if (!show && !was) continue;
-      ApplyPortrait<H>(side, show, kind == 1, ctx, base);
+      const auto other = RequestedIdentity(0);
+      const uint32_t carrier = uint32_t(kind == 1 ? kKenGuestCharacter : kRyuGuestCharacter);
+      const bool mirror_colour = side == 1 && show && other == requested &&
+          LoadBE32(GuestHost(base, H::kCharacter[0]), 0) == carrier;
+      ApplyPortrait<H>(side, show, kind == 1, mirror_colour, ctx, base);
       if (show) ApplyName<H>(side, kind == 1, ctx, base);
       was = show;
     }

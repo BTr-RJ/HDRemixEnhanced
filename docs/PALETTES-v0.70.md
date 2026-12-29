@@ -1,8 +1,8 @@
 # Paletas v0.70 — correção em desenvolvimento da issue #4
 
 A issue permanece aberta. Esta etapa corrige a aplicação das cores offline
-nos retratos nativos; ainda falta homologar toda a matriz, incluindo os espelhos
-de Evil Ryu e Violent Ken.
+nos retratos nativos; a homologação integrada permanece pendente. Os espelhos receberam
+uma correção de apresentação validada nos casos descritos abaixo.
 
 ## Causa e implementação
 
@@ -39,16 +39,36 @@ desenho, e os contextos online continuam excluídos da política offline.
   personagem adicional são idênticas entre si. As dez paletas Classic desses
   personagens também são idênticas. Portanto, a mesma cor do retrato nesses
   índices corresponde ao recurso distribuído; não faltam dez variantes de arte.
-  A entrada HD 10 é diferente e atende o espelho, ainda pendente de validação.
+  A entrada HD 10 é diferente e atende o espelho.
 
 Logs, leituras e capturas ficam em `desenvolvimento/out-v070/palette-visual`
 e nos arquivos `palette-*-tests.log` e `core/arm-*-build.log` dessa rodada.
 O alvo `ssf2t_offline_palette_tests` força asserts mesmo em Release.
 
+## Espelhos e retratos independentes por lado
+
+Os retratos usam índices diferentes dos sprites. A variante de P2 agora
+transfere a mudança dos materiais pelas âncoras das paletas existentes,
+preservando sombras, transparência e cabelo. As texturas normais e de espelho
+são armazenadas separadamente. Os empréstimos temporários das tabelas de
+retratos usam identificadores distintos por lado e restauram todos os bytes,
+inclusive quando o desenho termina por exceção. Nenhum BIN é alterado.
+
+Evil Ryu e Violent Ken foram verificados em espelhos HD Remix e Classic no
+Windows: seleção, VS, luta/HUD e pós-luta. Evil Ryu também passou no Linux
+glibc 2.31. A luta/HUD de Violent Ken passou no Linux; sua captura marcada
+fase 5 ainda mostra o último quadro da luta e não comprova o retrato final.
+As marcas alaranjadas do retrato derrotado de Violent Ken existem no recurso
+original; não foram introduzidas pela conversão de cores.
+
+Contratos de empréstimos, limites das tabelas, canais ABGR/ARGB, transparência,
+pele e cabelo passaram em Windows e Linux. Os três núcleos foram recompilados.
+O índice de evidências e hashes está em `validation/v070-palette-mirrors.json`.
+Os dez índices normais e sorteios entre rounds reutilizam os testes anteriores
+aprovados nas três plataformas, pois a política determinística não mudou.
+
 ## Pendências
 
-Concluir a matriz de personagens/cores/modos e verificar os espelhos dos
-personagens adicionais. As paletas
-dos retratos próprios não coincidem com as dos corpos; não reutilizá-las por
-índice sem uma correspondência comprovada. Esta evidência não encerra a issue
-nem substitui crossplay, atualização assinada ou homologação final da v0.70.
+Aceite visual do novo núcleo Android, cobertura visual restante da matriz e
+homologação integrada. Esta evidência não encerra a issue nem substitui
+crossplay, atualização assinada ou homologação final da v0.70.
