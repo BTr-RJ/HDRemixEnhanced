@@ -1,0 +1,19 @@
+{
+  "host_version": "0.65.0",
+  "client_version": "0.70.0",
+  "host_platform": "Windows x64",
+  "client_platform": "Linux x64 glibc 2.31",
+  "host_build": 4,
+  "client_build": 5,
+  "refused_at_frame": 0,
+  "visible_message": "Incompatible online builds. Update both games.",
+  "evidence": {
+    "game.log": "00291e3ffcfa27844e83085295042360ea05657a26d29aa3fb1626f493a6e82a",
+    "linux-refusal.log": "8034150c8be612eede5180c4f2c9e797b3b239a595a62ed56d81b02ac79018ef",
+    "linux-build-mismatch-popup.png": "831d049deeba3100daaef577b8dbf4f39091453285707659b3fac46e17bf3a22"
+  },
+  "limits": [
+    "Android compilation passed; this popup evidence is Linux only.",
+    "Reverse host/client direction remains to validate."
+  ]
+}

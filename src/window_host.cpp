@@ -313,6 +313,6 @@ REX_HOOK_RAW(__imp__VdSwap) {
   ssf2t::latency::Record("guest_swap_end");
   CountGuestFrame();
   ssf2t::FrameStats::Swap();
-  ssf2t::PumpNetplayNetwork(base);
+  ssf2t::PumpNetplayNetwork(ctx, base);
   ssf2t::save_states::Pump(base);
 }
