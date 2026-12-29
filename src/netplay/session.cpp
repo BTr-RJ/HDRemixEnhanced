@@ -260,6 +260,13 @@ void Session::HandleHello(const Packet&, const Hello& hello, const Endpoint& fro
   if (hello.build != kNetplayBuild) {
     ack.reject = RejectReason::kBuildMismatch;
     SendTo(from, ack, 0);
+    // EOS supplies the assigned opponent before the handshake. Surface its
+    // incompatibility to the host too; unrelated probes must not retire a
+    // waiting host, and an established session must remain untouched.
+    if (state_ == SessionState::kWaiting && config_.peer.address && config_.peer.port && from == config_.peer) {
+      reject_reason_ = ack.reject;
+      state_ = SessionState::kRejected;
+    }
     return;
   }
   if (state_ == SessionState::kWaiting) {

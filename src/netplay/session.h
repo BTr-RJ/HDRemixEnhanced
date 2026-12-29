@@ -63,7 +63,7 @@ constexpr const NetProfile* NetProfileByDelay(uint32_t input_delay) {
 struct SessionConfig {
   Role role = Role::kHost;
   GuestId guest = GuestId::kBase013;
-  Endpoint peer;                // joiner: the host
+  Endpoint peer;                // joiner: host; EOS host: assigned opponent (optional for open diagnostics)
   uint32_t session_id = 1;      // host: nonzero, identifies the match
   uint32_t nonce = 1;           // joiner: identifies this attempt
   uint32_t input_delay = 1;     // host: sent to the joiner

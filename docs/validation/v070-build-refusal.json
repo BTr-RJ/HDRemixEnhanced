@@ -13,7 +13,19 @@
     "linux-build-mismatch-popup.png": "831d049deeba3100daaef577b8dbf4f39091453285707659b3fac46e17bf3a22"
   },
   "limits": [
-    "Android compilation passed; this popup evidence is Linux only.",
-    "Reverse host/client direction remains to validate."
-  ]
+    "Android compiled; physical incompatibility popup evidence is Windows/Linux only."
+  ],
+  "reverse_direction": {
+    "host": "Linux x64 v0.70.0",
+    "client": "Windows x64 v0.65.0",
+    "host_build": 5,
+    "client_build": 4,
+    "refused_before_simulation": true,
+    "message_visible": "Incompatible online builds. Update both games.",
+    "checks": "1223 session assertions passed Windows and Focal; unassigned third-party rejection does not retire host",
+    "evidence": {
+      "linux-host-refusal.log": "0233aab4f3130f1b03b43a8a823f2cd1f4b280474172b905f9e2c57977b96394",
+      "linux-host-build-mismatch-popup.png": "31699b5c7235d1223a34c7c6b75a6054bd85315507097fe823f59a7d93194e6b"
+    }
+  }
 }

@@ -198,24 +198,34 @@ void TestGuestMismatchIsRejected() {
 
 void TestBuildMismatchIsRejected() {
   for (const uint16_t incompatible : {uint16_t{4}, uint16_t(kNetplayBuild + 1)}) {
+   for (const bool assigned : {false, true}) {
     Hub hub;
-    Node host_node(hub, kHostAddr), peer(hub, kJoinAddr);
-    Session host(HostConfig(), host_node);
+    Node host_node(hub, kHostAddr), peer(hub, kJoinAddr), stranger(hub, kThirdAddr);
+    auto config = HostConfig();
+    if (assigned) config.peer = kJoinAddr;
+    Session host(config, host_node);
     host.Start(0);
     uint8_t buffer[kMaxPacketSize];
     Hello hello;
     hello.build = incompatible;
     hello.nonce = 4;
     const size_t n = Encode({0, 0, 0}, hello, buffer, sizeof buffer);
+    stranger.Send(kHostAddr, buffer, n);
+    hub.now = 5;
+    host.Poll(hub.now);
+    CHECK(host.state() == SessionState::kWaiting);
     peer.Send(kHostAddr, buffer, n);
     hub.now = 10;
     host.Poll(hub.now);
-    CHECK(host.state() == SessionState::kWaiting);
+    CHECK(host.state() == (assigned ? SessionState::kRejected : SessionState::kWaiting));
+    CHECK(host.core() == nullptr);
+    if (assigned) CHECK(host.reject_reason() == RejectReason::kBuildMismatch);
     Endpoint from;
     const size_t got = peer.Receive(buffer, sizeof buffer, from);
     const auto reply = Decode(buffer, got);
     const HelloAck* ack = reply ? std::get_if<HelloAck>(&reply->body) : nullptr;
     CHECK(ack && ack->reject == RejectReason::kBuildMismatch && ack->nonce == 4);
+   }
   }
 }
 
@@ -961,7 +971,31 @@ void TestNewMatchIgnoresThePreviousMatch() {
 
 }  // namespace
 
+void TestStaleBuildRejectionCannotRejectANewAttempt() {
+  Hub hub;
+  Node host(hub, kHostAddr), peer(hub, kJoinAddr);
+  auto config = JoinConfig(GuestId::kTitleUpdate023);
+  Session client(config, peer);
+  client.Start(0);
+  uint8_t buf[kMaxPacketSize];
+  Endpoint from;
+  auto sent = Decode(buf, host.Receive(buf, sizeof buf, from));
+  const auto* hello = sent ? std::get_if<Hello>(&sent->body) : nullptr;
+  CHECK(hello && hello->build == 5 && hello->guest == GuestId::kTitleUpdate023);
+  HelloAck ack;
+  ack.nonce = config.nonce - 1;
+  ack.reject = RejectReason::kBuildMismatch;
+  host.Send(kJoinAddr, buf, Encode({0, 0, 0}, ack, buf, sizeof buf));
+  client.Poll(++hub.now);
+  CHECK(client.state() == SessionState::kConnecting && client.reject_reason() == RejectReason::kNone);
+  ack.nonce = config.nonce;
+  host.Send(kJoinAddr, buf, Encode({0, 1, 0}, ack, buf, sizeof buf));
+  client.Poll(++hub.now);
+  CHECK(client.state() == SessionState::kRejected && client.reject_reason() == RejectReason::kBuildMismatch);
+}
+
 int main() {
+  TestStaleBuildRejectionCannotRejectANewAttempt();
   std::printf("netplay session tests\n");
   TestHandshakeAndMatch();
   TestHostProfileReachesTheJoiner();
