@@ -1,6 +1,6 @@
 {
   "date": "2026-12-29",
-  "status": "Contracts and source builds passed; physical regression pending",
+  "status": "Contracts, three source builds and physical four-fight late-rotation regression passed; separate spectator investigation remains open",
   "trigger": "Two-fighter native room grows to three during a match; the outgoing fighter stays on Results while host and incoming fighter report the next order.",
   "cause": "The bridge had no remembered outgoing pair before its first multi-seat rotation. Its existing outgoing-player readiness guard was skipped.",
   "change": "Remember roles from the successful initial duel handshake. Later transitions still require existing native P/R order agreement; no new messages or seat limits.",
@@ -11,7 +11,6 @@
     "Windows DLL and Android ARM64 bridge compiled. Linux built under glibc 2.31, maximum required GLIBC_2.14; EOS self-test passed."
   ],
   "limitations": [
-    "Physical acceptance pending.",
     "Original Linux spectator frame-1020 checksum mismatch remains open.",
     "Reconnect after native timeout still needs validation."
   ],
@@ -31,6 +30,60 @@
     "native-rotation-before.log": "fa5bb56c23639fc7be99b193e1d899ab8f61fa875ea317752e4ee9a0e2f05691",
     "native-rotation-after.log": "9eefc85842f5fc1edcc7aedcad58a1381507369f324aec855d8127c2fe8c8f91",
     "rotation-linux-build-after.log": "ad63f59a5458a19ddf2ae1de4c0223affce1a00f16cfd5068db1b38b57bb8eef",
-    "rotation-bridge-build.log": "e243c51827273e611cfb2a5f9a2a4240a15693ca70907cc996ab9950a2edb2ac"
+    "rotation-bridge-build.log": "e243c51827273e611cfb2a5f9a2a4240a15693ca70907cc996ab9950a2edb2ac",
+    "online-diagnostic-rotation-e/game.log": "5c7f297f2a5d8368e72256ef163dc5cf3f5f5d61a96cc6eff4870d12b4eace9a",
+    "online-diagnostic-rotation-e/linux-game.log": "f2b91b43b5b0a65c57492e85f023934d27ac46c91ded662c036b0334623fad4d",
+    "online-diagnostic-rotation-e/moto-evidence/save-state-events.log": "6a331ed750d436516f31c9973b91f549ef0a28cacd42daddea0bffb2b9743f5e",
+    "online-diagnostic-rotation-e/moto-evidence/slot-0.hdrstate": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "online-diagnostic-rotation-e/rotation-wait-outgoing.png": "c234395d411ec428484d8514298652aa5c13d960b32902994adc1ed51050cd16"
+  },
+  "physical": {
+    "case": "online-diagnostic-rotation-e",
+    "frames": 19002,
+    "checksums": 629,
+    "combatant_mismatches": 0,
+    "fights": [
+      {
+        "pair": "Windows/Linux",
+        "characters": "Ryu/Ryu",
+        "frames": 4640,
+        "checksums": 154,
+        "spectator": "Moto",
+        "last_logged_verified_frame": 4500
+      },
+      {
+        "pair": "Windows/Android",
+        "characters": "Zangief/Guile",
+        "frames": 4571,
+        "checksums": 151,
+        "spectator": "Linux",
+        "last_logged_verified_frame": 4500
+      },
+      {
+        "pair": "Windows/Linux",
+        "characters": "Zangief/Ryu",
+        "frames": 5743,
+        "checksums": 190,
+        "spectator": "Moto",
+        "last_logged_verified_frame": 5700
+      },
+      {
+        "pair": "Windows/Android",
+        "characters": "Zangief/Guile",
+        "frames": 4048,
+        "checksums": 134,
+        "spectator": "Linux",
+        "last_logged_verified_frame": 3900
+      }
+    ],
+    "delayed_results": "Host attempted the next fight while outgoing Linux remained on Results. The pair did not rotate until Linux acknowledged Results; all subsequent rotations completed.",
+    "shutdown": {
+      "Windows": "clean exit 04:12:53.474",
+      "Linux": "clean exit 04:14:07.484",
+      "Android": "native clean exit 04:14:00.187 and Marquee screenshot; SDL thread log no longer available when collected"
+    },
+    "online_save_guard": "Touch UI refused Save States while online; slot SHA-256 unchanged",
+    "slot_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "scope": "Exact earlier Cammy/Guile sequence not exercised in this round. No general spectator-fix or performance claim."
   }
 }
