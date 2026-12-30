@@ -50,14 +50,14 @@ bool Valid(const Archive& a) {
   if ((m.architecture != Architecture::kX64 && m.architecture != Architecture::kArm64) ||
       uint8_t(m.mode) > uint8_t(Mode::kLocalVersus) || m.style > 1 || m.difficulty > 7 ||
       m.character[0] > 18 || m.character[1] > 18 || m.colour[0] > 10 || m.colour[1] > 10 ||
-      m.stage > 15 || m.campaign > 16 || m.cpu_side > 1 || !m.frames || m.frames > kMaxFrames) return false;
+      m.stage > 15 || m.campaign > 16 || m.cpu_side > 1 || !m.frames) return false;
   if (!a.guest_snapshot.empty()) {
     return a.guest_snapshot.size() <= 1024 * 1024 &&
            a.guest_snapshot.size() >= 0x39a00 && a.input_journal.empty() &&
            a.asset_barriers.empty() && a.checkpoints.empty() &&
            Hash(a.guest_snapshot) == m.final_state;
   }
-  if (
+  if (m.frames > kMaxFrames ||
       a.input_journal.size() > kMaxFileBytes || !ValidJournal(a.input_journal, m.frames) ||
       a.asset_barriers.size() > m.frames || a.checkpoints.empty() || a.checkpoints.size() > m.frames ||
       a.checkpoints.back().frame != m.frames || a.checkpoints.back().state != m.final_state) return false;
@@ -183,7 +183,8 @@ std::optional<Archive> Decode(std::span<const uint8_t> bytes, std::string& error
   for (auto& value : a.random_state) value = r.U32();
   const uint32_t input_bytes = r.U32(), barriers = r.U32(), checks = r.U32();
   const uint64_t remaining = uint64_t(input_bytes) + uint64_t(barriers) * 4 + uint64_t(checks) * 36;
-  if (!r.good || !m.frames || m.frames > kMaxFrames || input_bytes > kMaxFileBytes ||
+  if (!r.good || !m.frames || (version == kFormatVersion && m.frames > kMaxFrames) ||
+      input_bytes > kMaxFileBytes ||
       barriers > m.frames || checks > m.frames || remaining != payload.size() - r.at) {
     error = "Invalid save-state record lengths"; return {};
   }
