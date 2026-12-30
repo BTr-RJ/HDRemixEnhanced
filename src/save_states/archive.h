@@ -12,6 +12,7 @@ namespace ssf2t::save_states {
 
 using Digest = std::array<uint8_t, 32>;
 inline constexpr uint32_t kFormatVersion = 3;
+inline constexpr uint32_t kDirectFormatVersion = 4;
 inline constexpr uint32_t kSlotCount = 10;  // slot 0 is Quick Save
 inline constexpr uint32_t kMaxFrames = 6 * 60 * 60 * 60;
 inline constexpr size_t kMaxFileBytes = 16 * 1024 * 1024;
@@ -36,6 +37,7 @@ struct Metadata {
   uint8_t style = 0, difficulty = 0;
   std::array<uint8_t, 2> character{}, colour{};
   uint8_t stage = 0, campaign = 0;
+  uint8_t cpu_side = 1;
   uint32_t score = 0;
   uint64_t utc_seconds = 0;
   uint32_t frames = 0;
@@ -58,6 +60,11 @@ struct Archive {
   std::vector<uint8_t> input_journal;  // input_journal.h, validated typed scalar deltas
   std::vector<uint32_t> asset_barriers;
   std::vector<Checkpoint> checkpoints;
+  // TU023 guest callback state and the port's scalar host-state codec.
+  // Guest references are 32-bit addresses in the verified title layout.
+  // Native pointers, PPCContext, kernel objects and GPU allocations are excluded.
+  // Resources must be initialized through the local title before applying it.
+  std::vector<uint8_t> guest_snapshot;
   friend bool operator==(const Archive&, const Archive&) = default;
 };
 
