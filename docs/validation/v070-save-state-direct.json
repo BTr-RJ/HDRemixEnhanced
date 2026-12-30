@@ -1,0 +1,112 @@
+{
+  "status": "DIRECT RESTORE VALIDATED; overall v0.70 remains NO-GO",
+  "published": false,
+  "format": 4,
+  "blob_bytes": 237252,
+  "file_bytes": 237628,
+  "replays_inputs": false,
+  "references": "32-bit TU023 guest virtual references; no persistent host addresses or kernel/renderer pointers. Guest arena/work/fighter layout is checked before load; assets are recreated by the title.",
+  "validation": {
+    "windows": {
+      "case": "direct-native-init-final-a",
+      "loaded_frame": 6532,
+      "loaded": "2026-12-30 13:53:44.770"
+    },
+    "linux": {
+      "case": "linux-save-direct-final-c",
+      "pid": 8071,
+      "loaded_frame": 6772,
+      "loaded": "2026-12-30 13:57:00.134",
+      "glibc_max": "2.29"
+    },
+    "android": {
+      "pid": 22702,
+      "slot": 4,
+      "loaded": "2026-12-30 13:57:19.063",
+      "apk_sha256": "7b0c219d4587444a19161690fe6d33cc6c82a64b16486aeb75696326d10b0e7d",
+      "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+      "old_format_rejected": true
+    }
+  },
+  "campaign": {
+    "source": "direct-campaign-a",
+    "fresh_process": "direct-campaign-restart-a",
+    "saved_frame": 6532,
+    "ending_frame": 113475,
+    "ending_phase": 10,
+    "opponents": [
+      15,
+      5,
+      7,
+      3,
+      6,
+      12,
+      10,
+      11,
+      9,
+      8
+    ],
+    "final_boss_result": "2-0",
+    "ending_screenshot": "state-probe/direct-campaign-restart-a/complete-campaign-ending.png",
+    "native_exit": "2026-12-30 13:49:19.178",
+    "inputs": "ordinary controller input only; observation used read-only process access"
+  },
+  "continuation": {
+    "original": "direct-continuation-inplace-a",
+    "restored": "direct-continuation-source-restart-a",
+    "frames": 120,
+    "checksums": 13,
+    "native_checksums_equal": true,
+    "restored_blob_identical": true,
+    "future_complete_blob_sha_equal": false,
+    "binary_differences": {
+      "0": [],
+      "10": [
+        {
+          "offset": "0x39a1f",
+          "original": 0,
+          "restored": 1
+        },
+        {
+          "offset": "0x39abb",
+          "original": 6,
+          "restored": 3
+        }
+      ],
+      "120": [
+        {
+          "offset": "0x39a1f",
+          "original": 1,
+          "restored": 0
+        },
+        {
+          "offset": "0x39abb",
+          "original": 1,
+          "restored": 4
+        }
+      ]
+    },
+    "explanation": "Only the two local input-repeat halfword counters at input-entry +30 differ in the sampled future blobs. TU023 sub_823D3968 updates these during local input polling. No bytes or checks were removed. Native checksum and complete readback checks remain enabled."
+  },
+  "performance": {
+    "same_resource_quick_load_ms": 30,
+    "native_load_readback_microseconds": [
+      318,
+      99
+    ],
+    "cold_resources_seconds": "approximately 7-15 in observed desktop runs; not claimed instantaneous; independent of campaign input-history length"
+  },
+  "preservation": {
+    "moto_install_profile_files_equal": 55,
+    "original_quick_save_restored_sha256": "a37c3891fa9bf10b9c7d727e86ea12a7ab994151df7c17b022b590e9709cf6fb",
+    "original_slot1_untouched": true,
+    "additional_test_slot": 4
+  },
+  "limits": [
+    "Arcade only; Training/local Versus persistent state has not been validated.",
+    "No general cross-architecture or cross-version portability claim.",
+    "Score is contained in the title state; a separate numerical score observation is still pending.",
+    "Cold resource initialization is not instantaneous.",
+    "The complete GGPO/profile/topology and palette matrices, real Android 65000-to-70000 update and external RecompLauncher acceptance remain open."
+  ]
+}

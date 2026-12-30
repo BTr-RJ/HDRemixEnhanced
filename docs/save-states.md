@@ -1,74 +1,43 @@
-# Save States (v0.70 development candidate)
+# Save States (v0.70 private development candidate)
 
-Save States record an offline Arcade campaign. F4 opens ten slots; slot 0 is
-Quick Save. F5 saves and F12 loads slot 0. These three keys can be changed in
-the launcher's Controls page. Back + Start opens the slots with a controller.
-On Android, use **Save States** in the in-game settings dialog. The launcher
-can restore the settings icon if it was hidden.
+F4 opens ten offline Arcade slots. Slot 0 is Quick Save: F5 saves and F12
+loads it. The launcher can change these keys. Back + Start opens slots with
+a controller. Android exposes Save States in its settings dialog; the launcher
+can re-enable a hidden settings icon. Close the slots dialog before using a
+Quick Save/Quick Load keyboard shortcut.
 
-Slots identify the fighters, HD Remix or Classic Arcade, stage, campaign
-position, difficulty and local save date. Files live under `save_states` in
-the existing Standard or Portable user-data directory. They are independent
-of the installation directory and are retained by an update.
+Slots show fighters, game style, stage, campaign position, difficulty and date.
+Files live in `save_states` under the existing Standard or Portable user-data
+root and survive installation updates. Training and local Versus are not yet
+supported by this candidate.
 
-Loading starts Arcade through the game's native menus and reconstructs the
-recorded campaign. It can take as long as the saved play time. Progress is
-shown and loading can be cancelled from the slots dialog. The implementation
-checks the complete simulation state at recorded checkpoints and refuses a
-divergent reconstruction. Live input resumes only after the final check.
-Training and local Versus are not currently supported.
+Format 4 stores the title callback state, RNG, timers, input edges and scalar
+port state directly. Loading does not replay campaign input history. The title
+initializes local character/stage resources before restoring a state after a
+process restart. State application and full readback are fast; cold resource
+initialization still takes several seconds. Its cost does not grow with the
+campaign's input history. A same-resource Quick Load was observed at 30 ms
+between status messages; this is a bounded observation, not a latency guarantee.
 
-The versioned journal stores bounded input deltas, random state and asset
-barriers, with SHA-256 integrity and atomic replacement. It contains no
-native-pointer memory dump, account identifiers or achievement records.
-Limits are six hours and 16 MiB per file; reaching a limit disables saving
-that campaign without replacing a previous slot. Changing gameplay settings
-requires starting a new campaign before saving again.
+Files have version and size bounds, SHA-256 integrity, implementation/game/
+architecture/configuration identities and atomic replacement. Guest references
+are 32-bit title virtual addresses bound to the checked guest layout; host,
+renderer and kernel pointer dumps are not a persistent format. Resources are
+owned by the current process. The complete captured blob must match its
+immediate restored readback before live play resumes. Incompatible, truncated
+or corrupted states are refused. Pre-release input-journal states remain on
+disk but are incompatible with this direct runtime. No public v0.65 states
+need migration.
 
-Save States are unavailable during online searches, joins, lobbies, queues,
-spectating and matches, including Casual, Ranked and Tournament. The load
-reservation is invalidated by a late online connection. Reconstruction
-suppresses achievement, profile-result and statistics writes; it does not
-restore the account's records. Another architecture, a different game image,
-an incompatible implementation or different gameplay settings is rejected.
-Save portability across platforms or releases is not advertised.
+Saving and loading are restricted to offline Arcade. Search, joins, lobbies,
+queues, spectators and matches (Casual, Ranked and Tournament) exclude the
+operation through the online service reservation. Loading never imports ELO,
+leaderboards, account results or achievement records. Persistent account writes
+are gated while restoration initializes resources; normal account records are
+not rolled back. Cross-platform/version save portability is not advertised.
 
-## Validation status
-
-Windows production coordinator: a 6,007-frame campaign reached the next
-opponent and passed all 102 full-state checkpoints both in a fresh process
-and on another load in the same process. Saving continued after restoration.
-A subsequent native-option preservation fix passed a Normal-difficulty
-3,040-frame reload in the same process and after a complete process restart.
-Corruption, architecture mismatch and cancellation were exercised through
-a separate diagnostic command mailbox using the production coordinator.
-
-Classic Arcade also passed a fresh-process 3,149-frame restore with 54 full
-checkpoints. Linux x64 passed F5 Quick Save, the F4 slots interface, and F12
-restore in a fresh process: 1,020 frames and 18 full checkpoints. One Windows
-x64 campaign was subsequently loaded on Linux x64: 6,007 frames and all 102
-full checkpoints matched, including progression to the next opponent. This
-is bounded evidence, not a general cross-platform or cross-version guarantee.
-
-Subsequent production UI checks covered desktop Quick Save/Quick Load and
-Android touch Save/Load. Native Continue restored after complete process exit:
-Windows 8,279 frames / 140 checkpoints, Linux 9,440 / 160, and Moto 7,195 / 121.
-See `validation/v070-save-state-continue.json` and
-`validation/v070-moto-continue-restart.json`. Physical controller ownership,
-non-default mappings, full campaign completion and score-specific evidence
-remain pending. Account protection across later live play also remains open.
-The metadata score field is currently a placeholder, not a measured game score.
-This document does not constitute release approval.
-
-## Moto — regressão física de 29/12/2026
-
-Save e Load pela interface de toque: PID 29914 → 3169, 4.286 quadros,
-73 checkpoints completos, arquivo de 8.694 bytes. O arquivo permaneceu
-idêntico após a restauração; o runtime confirmou `State loaded.`.
-Ambas as saídas pelo menu retornaram ao Marquee e encerraram a thread SDL.
-Isso não certifica o encerramento de sessões online nem o POCO F6.
-
-O carregamento fica desabilitado na tela de título até o menu principal,
-evitando uma navegação que ainda não pode ocorrer. A regressão desse bloqueio
-e a restauração posterior passaram no Moto. Voltar fecha o diálogo antes de
-o SDL consumir o evento; pressão e soltura pertencem ao mesmo diálogo.
+Direct restart loads passed on Windows x64, Linux x64 and Moto ARM64. Multiple
+slots and Quick Save/Quick Load were exercised. A Windows Arcade campaign saved
+at its second opponent resumed in a new process and reached the ending credits.
+See [the bounded evidence and remaining limits](validation/v070-save-state-direct.json).
+The overall release remains NO-GO pending the other release gates.

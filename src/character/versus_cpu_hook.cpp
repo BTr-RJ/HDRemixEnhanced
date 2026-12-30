@@ -191,6 +191,11 @@ struct VersusCpuHooks {
 
   // Before the load state, not at the guest's later copy of the side table: the fighter assets depend on the owner.
   static void LoadMatch(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
+    if constexpr (std::is_same_v<G, TitleUpdate023VersusCpu>) {
+      save_states::PrepareMatch(base, [&](const save_states::Archive& archive) {
+        return save_states::BeginDirectMatch(ctx, base, archive);
+      });
+    }
     const int cpu = CpuSide(base);
     uint32_t block = 0;
     if (cpu >= 0 && Fighters(base, block)) {

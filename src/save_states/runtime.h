@@ -9,7 +9,7 @@
 namespace ssf2t::save_states {
 
 enum class Request : uint8_t { kList, kSave, kLoad, kCancel };
-enum class Phase : uint8_t { kUnavailable, kIdle, kRecording, kSaving, kReading, kReturning, kNavigating, kReplaying, kCancelling };
+enum class Phase : uint8_t { kUnavailable, kIdle, kRecording, kSaving, kReading, kReturning, kNavigating, kRestoring, kCancelling };
 struct View {
   Phase phase = Phase::kUnavailable;
   bool offline = false, can_save = false, can_load = false;
@@ -29,6 +29,8 @@ void ReadView(View& destination);
 // Guest thread only. UI and storage workers never apply guest memory.
 void Pump(uint8_t* base);
 void EnterCampaign(uint8_t* base);
+void PrepareMatch(uint8_t* base, const std::function<bool(const Archive&)>& initialize);
+bool ReadInitializationPad(const uint8_t* base, int32_t user, uint8_t* state);
 void MenuInitialization(uint8_t* base, bool prepare, const std::function<bool()>& task);
 bool WantsFrames();
 struct FrameAccess {
@@ -36,6 +38,8 @@ struct FrameAccess {
   void* opaque = nullptr;
   bool (*hash)(void*, Digest&) = nullptr;
   bool (*start_owner)(void*, uint32_t&) = nullptr;
+  bool (*capture)(void*, std::vector<uint8_t>&) = nullptr;
+  bool (*restore)(void*, const Archive&) = nullptr;
 };
 enum class FrameAction { kLive, kReplay, kHold };
 FrameAction BeforeFrame(const FrameAccess& frame);

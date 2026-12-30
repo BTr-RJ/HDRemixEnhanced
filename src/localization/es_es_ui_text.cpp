@@ -1113,7 +1113,10 @@ Invalid state	Estado no válido
 Load	Cargar
 Cancel loading	Cancelar carga
 Stage %d - Campaign %d - Difficulty %d	Escenario %d - Campaña %d - Dificultad %d
-Arcade only. Loading reconstructs the campaign and may take as long as the saved play time.	Solo Arcade. La carga reconstruye la campaña y puede durar tanto como el tiempo de juego guardado.
+Arcade only.	Solo Arcade.
+Loading state...	Cargando estado...
+Could not initialize the saved fight resources.	No se pudieron inicializar los recursos del combate guardado.
+Could not restore the saved fight state.	No se pudo restaurar el estado del combate guardado.
 Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.	Arcade sin conexión: F4 abre las ranuras. Con mando, usa Back + Start.
 Open the save-state slots.	Abre las ranuras de estados guardados.
 Saves to the Quick Save slot.	Guarda en la ranura de guardado rápido.

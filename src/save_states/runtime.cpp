@@ -1,4 +1,5 @@
 #include "save_states/runtime.h"
+#include "save_states/ui.h"
 #include "save_states/guest_input.h"
 #include "save_states/menu_flow.h"
 #include "save_states/native_entry.h"
@@ -12,8 +13,10 @@
 #include "updater/sha256.h"
 #include <rex/cvar.h>
 #include <rex/logging.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <exception>
 #include <memory>
 #include <mutex>
@@ -39,16 +42,16 @@ std::atomic<uint32_t> mailbox{0};
 std::mutex view_mutex;
 View view;
 std::unique_ptr<StorageWorker> storage;
-std::unique_ptr<Recorder> recorder;
-std::unique_ptr<Reconstruction> replay;
+bool direct_resources_started = false;
+uint32_t direct_frame = 0;
+uint8_t last_cpu_side = 1;
 std::unique_ptr<ReplayReservation> reservation;
 Metadata identity;
 std::optional<Archive> pending;
 std::optional<uint32_t> save_slot;
-struct Capture { Metadata metadata; Digest digest; };
-std::optional<Capture> capture;
 Phase phase = Phase::kUnavailable;
 bool main_menu = false, recording = false;
+bool capture_ready = false;
 bool record_begin = false;
 bool entry_valid = false;
 bool list_requested = false;
@@ -90,15 +93,14 @@ void Publish(std::string message = {}) {
     if (message != view.message) REXLOG_INFO("Save States: {}", message);
     view.message = std::move(message);
   }
-  view.frame = replay ? replay->frame() : recorder ? recorder->frames() : 0;
+  view.frame = direct_frame;
   view.total = replay_total;
-  view.can_save = view.offline && recording && !record_begin && !save_slot && phase == Phase::kRecording;
+  view.can_save = view.offline && recording && capture_ready && !record_begin && !save_slot && phase == Phase::kRecording;
   view.can_load = view.offline && (main_menu || recording) &&
       (phase == Phase::kIdle || phase == Phase::kRecording);
 }
 void Cancel(std::string message) {
-  if (replay) replay->Cancel();
-  recording = false; save_slot.reset(); capture.reset();
+  recording = false; save_slot.reset();
   if (reservation) {
     phase = Phase::kCancelling;
     navigation_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -108,6 +110,12 @@ void Cancel(std::string message) {
 Metadata Describe(const uint8_t* base) {
   auto out = identity;
   const auto work = LoadBE32(base, G::kFightWork), block = LoadBE32(base, G::kFighterBlockPointer);
+  const int cpu = character::CpuPaletteSide(0, netplay::GuestMemory{base}, block);
+  out.cpu_side = cpu >= 0 ? uint8_t(cpu) : last_cpu_side;
+  // Bind references in the guest callback state to the local 32-bit title
+  // layout. Host virtual addresses and ASLR bases never enter this identity.
+  out.initial_state = Hash(std::to_string(LoadBE32(base, G::kArenaPointer)) + ":" +
+                           std::to_string(work) + ":" + std::to_string(block));
   out.style = base[0x83A387E5];
   out.difficulty = *GuestHost(base, work + 901);
   out.stage = uint8_t(LoadBE16(GuestHost(base, work + 1152), 0));
@@ -131,7 +139,7 @@ bool Menu(MenuQuery query, const uint8_t* base) {
     // This query also runs on the single-player submenu, where returning to
     // the native menu is already complete and no fight state remains active.
     if (phase == Phase::kCancelling) {
-      pending.reset(); replay.reset(); reservation.reset(); main_menu = true;
+      pending.reset(); reservation.reset(); main_menu = true;
       phase = Phase::kIdle; Publish(); return false;
     }
     main_menu = true;
@@ -160,7 +168,8 @@ bool Menu(MenuQuery query, const uint8_t* base) {
 void Configure(const std::filesystem::path& root, const std::filesystem::path& game) {
   if (enabled.load()) return;
   main_menu = recording = record_begin = list_requested = false; replay_total = 0; mailbox.store(0);
-  ClearNativeEntry(); entry_valid = false;
+  last_cpu_side = 1; capture_ready = false;
+  entry_valid = false;
   { std::lock_guard lock(view_mutex); view = {}; }
   std::string error;
   const auto executable = trg::update::Sha256FileHex(game / "default.xex", error);
@@ -171,12 +180,12 @@ void Configure(const std::filesystem::path& root, const std::filesystem::path& g
   identity.architecture = Architecture::kArm64;
 #endif
   identity.mode = Mode::kArcade;
-  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-journal-3-native-start");
+  identity.implementation = Hash("HDRemixEnhanced-0.70.0-Arcade-direct-state-4-tu023-layout-1");
   identity.game = Hash(executable + ":" + update);
   identity.configuration = Configuration();
   timer_revision = InfiniteTimeRevision();
   storage = std::make_unique<StorageWorker>(root);
-  recorder = std::make_unique<Recorder>();
+  direct_resources_started = false; direct_frame = 0;
   phase = Phase::kIdle;
   g_menu_query_handler.store(Menu, std::memory_order_release);
   enabled.store(true, std::memory_order_release);
@@ -189,9 +198,8 @@ void Shutdown() {
   for (auto active = callbacks.load(std::memory_order_acquire); active;
        active = callbacks.load(std::memory_order_acquire)) callbacks.wait(active, std::memory_order_acquire);
   if (storage) storage->Stop();
-  reservation.reset(); replay.reset(); pending.reset(); save_slot.reset(); capture.reset();
-  storage.reset(); recorder.reset(); recording = false; phase = Phase::kUnavailable;
-  ClearNativeEntry();
+  reservation.reset(); pending.reset(); save_slot.reset();
+  storage.reset(); recording = false; phase = Phase::kUnavailable;
   { std::lock_guard lock(view_mutex); view.offline = false; }
   Publish();
 }
@@ -206,6 +214,8 @@ void ReadView(View& destination) { std::lock_guard lock(view_mutex); destination
 void Pump(uint8_t* base) {
   GuestUse use; if (!use) return;
   const bool safe = Safe(base);
+  capture_ready = safe && base[G::kGameMode] == 0 &&
+                  LoadBE32(base, 0x83A2130C) == 0 && !base[G::kLoadRunning];
   { std::lock_guard lock(view_mutex); view.offline = safe; }
   if (!safe && reservation && phase != Phase::kCancelling) Cancel("Loading cancelled because an online session became active.");
   if (!safe && recording) { recording = false; phase = Phase::kIdle; save_slot.reset(); }
@@ -218,7 +228,7 @@ void Pump(uint8_t* base) {
     } else if (!result->success || !result->archive) {
       reservation.reset(); phase = recording ? Phase::kRecording : Phase::kIdle;
       Publish(result->error);
-    } else if (!safe || !Compatible(result->archive->metadata, identity) || result->archive->metadata.difficulty > 3) {
+    } else if (!safe || result->archive->guest_snapshot.empty() || !Compatible(result->archive->metadata, identity) || result->archive->metadata.difficulty > 3) {
       reservation.reset(); phase = recording ? Phase::kRecording : Phase::kIdle;
       Publish("This state is incompatible with the current game, architecture or gameplay settings.");
     } else {
@@ -229,13 +239,21 @@ void Pump(uint8_t* base) {
       }
       pending = std::move(result->archive); recording = false;
       timer_revision = InfiniteTimeRevision();
-      replay_total = pending->metadata.frames;
+      replay_total = 0; direct_resources_started = false;
       phase = Phase::kReturning;
       navigation_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+      if (!main_menu && LoadBE32(base, 0x83A2130C) == 0 && !base[G::kLoadRunning]) {
+        const auto current = Describe(base);
+        if (current.style == pending->metadata.style && current.stage == pending->metadata.stage &&
+            current.character == pending->metadata.character) {
+          direct_resources_started = true;
+          phase = Phase::kRestoring;
+        }
+      }
       Publish("Preparing Arcade...");
     }
   }
-  if ((phase == Phase::kReturning || phase == Phase::kNavigating) &&
+  if ((phase == Phase::kReturning || phase == Phase::kNavigating || phase == Phase::kRestoring) &&
       std::chrono::steady_clock::now() > navigation_deadline) Cancel("The game did not reach Arcade in time.");
   const auto command = mailbox.exchange(0, std::memory_order_acq_rel);
   if (command) {
@@ -270,130 +288,113 @@ void MenuInitialization(uint8_t* base, bool prepare, const std::function<bool()>
 void EnterCampaign(uint8_t* base) {
   GuestUse use; if (!use) return;
   // Native Continue can revisit selection within the same campaign. Preserve
-  // its entire journal and campaign progress; only menu entry starts a new one.
+  // its campaign progress; only menu entry starts a new one.
   if (!main_menu && phase != Phase::kNavigating) return;
-  main_menu = false; recording = false; save_slot.reset(); capture.reset();
+  main_menu = false; recording = false; save_slot.reset();
   if (base[G::kGameMode] != 0 || !Safe(base)) { if (reservation) Cancel("Arcade initialization was interrupted."); return; }
   if (!entry_valid) { Cancel("Could not initialize a repeatable Arcade campaign."); return; }
   if (phase == Phase::kNavigating && pending) {
-    replay = std::make_unique<Reconstruction>(std::move(*pending)); pending.reset();
-    if (!replay->Start(identity, CurrentContext(base))) { Cancel("This state cannot be reconstructed."); return; }
-    phase = Phase::kReplaying;
-    Publish("Restoring Arcade...");
+    phase = Phase::kRestoring;
+    direct_resources_started = false;
+    Publish("Loading state...");
   } else if (!reservation) {
     identity.configuration = Configuration(); timer_revision = InfiniteTimeRevision();
-    record_begin = true; recording = true; phase = Phase::kRecording;
-    Publish("Arcade campaign recording started.");
+    record_begin = false; recording = true; phase = Phase::kRecording;
+    Publish("Save States are available in Arcade.");
   }
 }
+
 bool WantsFrames() { GuestUse use; return use && (recording || reservation != nullptr); }
+void PrepareMatch(uint8_t* base, const std::function<bool(const Archive&)>& initialize) {
+  GuestUse use;
+  if (!use || phase != Phase::kRestoring || !pending || direct_resources_started || !Safe(base)) return;
+  if (!initialize(*pending)) Cancel("Could not initialize the saved fight resources.");
+  else direct_resources_started = true;
+}
+bool ReadInitializationPad(const uint8_t* base, int32_t user, uint8_t* state) {
+  GuestUse use;
+  if (!use || user != 0 || !state || phase != Phase::kRestoring || !pending ||
+      direct_resources_started || LoadBE32(base, 0x83A2130C) != 2 || !Safe(base)) return false;
+  const auto frame = LoadBE32(base, G::kFrameCounter);
+  std::memset(state, 0, 16);
+  StoreBE32(state, 0, frame + 1);
+  StoreBE16(state, 4, frame % 20 < 2 ? 0x1000 : 0);
+  return true;
+}
 FrameAction BeforeFrame(const FrameAccess& f) {
-  GuestUse use; if (!use || (!recording && !reservation)) return FrameAction::kLive;
-  if (timer_revision != InfiniteTimeRevision()) {
-    Cancel("Gameplay settings changed. Start a new campaign before saving.");
+  GuestUse use;
+  if (!use || (!recording && !reservation)) return FrameAction::kLive;
+  if (!Safe(f.base) || f.base[G::kGameMode] != 0) {
+    if (reservation) Cancel("Loading cancelled because an online session became active.");
+    else { recording = false; save_slot.reset(); }
     return reservation ? FrameAction::kHold : FrameAction::kLive;
   }
-  if (!Safe(f.base) || f.base[G::kGameMode] != 0) {
-    if (reservation) { Cancel("Reconstruction interrupted."); return FrameAction::kHold; }
-    recording = false; return FrameAction::kLive;
-  }
-  if (phase == Phase::kCancelling || phase == Phase::kReturning || phase == Phase::kNavigating) return FrameAction::kHold;
-  // The native menu queries inputs after AfterReplayFrame. Keep the final
-  // semantic edge and exclusive reservation until the next frame boundary.
-  if (phase == Phase::kReplaying && replay && replay->state() == Reconstruction::State::kComplete) {
-    auto complete = replay->ReleaseCompleted();
-    if (!complete || !recorder->Resume(*complete, identity, CurrentContext(f.base))) { Cancel("Could not resume the restored campaign."); return FrameAction::kHold; }
-    // Palette policy remains draw-only. It is not written into the guest's
-    // deterministic state when restoring the last displayed colours.
-    character::offline_palette.displayed = complete->metadata.colour;
-    const auto block = LoadBE32(f.base, G::kFighterBlockPointer);
-    const int cpu = character::CpuPaletteSide(0, netplay::GuestMemory{f.base}, block);
-    if (cpu >= 0) character::offline_palette.choice = complete->metadata.colour[size_t(cpu)];
-    replay.reset(); reservation.reset(); recording = true; phase = Phase::kRecording;
+  if (phase == Phase::kCancelling || phase == Phase::kReturning || phase == Phase::kNavigating)
+    return FrameAction::kHold;
+  const auto native_phase = LoadBE32(f.base, 0x83A2130C);
+  if (phase == Phase::kRestoring && pending) {
+    if (!direct_resources_started) {
+      // Initialization polls a short native confirm pulse. The normal
+      // LoadMatch transition then initializes the requested local resources.
+      return FrameAction::kLive;
+    }
+    if (native_phase != 0 || f.base[G::kLoadRunning]) {
+      // Loading may skip the remaining VS presentation once the title has
+      // completed its asynchronous resource load. Ordinary fights keep TU023 timings.
+      if (native_phase == 3 && f.base[G::kLoadReady]) {
+        const auto work = LoadBE32(f.base, G::kFightWork);
+        if (LoadBE16(GuestHost(f.base, work + 12), 0) == netplay::kVsPhase)
+          GuestStoreBE16(f.base, work + 14, 1);
+      }
+      return FrameAction::kLive;
+    }
+    if (Describe(f.base).initial_state != pending->metadata.initial_state ||
+        !f.restore || !f.restore(f.opaque, *pending)) {
+      Cancel("Could not restore the saved fight state.");
+      return FrameAction::kHold;
+    }
+    character::offline_palette.displayed = pending->metadata.colour;
+    last_cpu_side = pending->metadata.cpu_side;
+    character::offline_palette.choice = pending->metadata.colour[last_cpu_side];
+    direct_frame = pending->metadata.frames;
+    pending.reset(); reservation.reset(); recording = true; record_begin = false;
+    phase = Phase::kRecording;
     Publish("State loaded.");
-    REXLOG_INFO("Save state reconstructed and verified frames={}", recorder->frames());
+    REXLOG_INFO("Direct save state restored and verified frame={}", direct_frame);
   }
-  FrameInput input{};
-  const bool restoring = phase == Phase::kReplaying;
-  if (restoring) {
-    if (replay->frame() == 0) {
-      for (uint32_t i = 0; i < replay->random_state().size(); ++i)
-        StoreBE32(f.base, G::kRngState + i * 4, replay->random_state()[i]);
-    }
-    if (replay->NextBarrier() == replay->frame() + 1 && LoadBE32(f.base, 0x83A2130C) == 3) {
-      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-      while (!f.base[G::kLoadReady] && std::chrono::steady_clock::now() < deadline && enabled.load())
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-      if (!f.base[G::kLoadReady]) { Cancel("The game assets could not be loaded in time."); return FrameAction::kHold; }
-    }
-    if (!replay->BeginFrame(CurrentContext(f.base), input) || !ApplyInput(f.base, input)) {
-      Cancel("The state contains invalid inputs."); return FrameAction::kHold;
-    }
-  } else if (recording) {
-    if (record_begin) {
-      std::array<uint32_t, 33> random{};
-      for (uint32_t i = 0; i < random.size(); ++i) random[i] = LoadBE32(f.base, G::kRngState + i * 4);
-      recorder->Begin(identity, random); record_begin = false;
-    }
-    if (!CaptureInput(f.base, input) || !f.start_owner ||
-        !f.start_owner(f.opaque, input[kStartOwnerField]) || !recorder->Input(input, CurrentContext(f.base))) {
-      recording = false; phase = Phase::kIdle; Publish("This campaign can no longer be saved."); return FrameAction::kLive;
-    }
+  direct_frame = LoadBE32(f.base, G::kFrameCounter);
+  const int cpu = character::CpuPaletteSide(0, netplay::GuestMemory{f.base}, LoadBE32(f.base, G::kFighterBlockPointer));
+  if (cpu >= 0) last_cpu_side = uint8_t(cpu);
+  if (native_phase != 0 || f.base[G::kLoadRunning]) {
+    save_slot.reset();
+    return FrameAction::kLive;
   }
-  const bool check = restoring ? replay->NeedsVerification() : recording &&
-      (recorder->frames() == 1 || recorder->frames() % 60 == 0 || save_slot.has_value());
-  if (check) {
-    Digest digest{};
-    if (!f.hash || !f.hash(f.opaque, digest)) { Cancel("Could not verify the game state."); return restoring ? FrameAction::kHold : FrameAction::kLive; }
-    if (restoring && !replay->Verify(digest)) {
-      REXLOG_ERROR("Save state checkpoint mismatch frame={} phase={}", replay->frame(), LoadBE32(f.base, 0x83A2130C));
-      Cancel("The restored state did not match. Loading was stopped."); return FrameAction::kHold;
-    }
-    if (!restoring) {
-      if (!recorder->Check(digest)) { recording = false; phase = Phase::kIdle; Publish("The campaign journal is full."); }
-      else if (save_slot) capture = Capture{Describe(f.base), digest};
-    }
-  }
-  return restoring ? FrameAction::kReplay : FrameAction::kLive;
-}
-void AfterLiveFrame(uint8_t* base) {
-  GuestUse use; if (!use || !capture || !save_slot) return;
+  if (!save_slot) return SlotsOpen() ? FrameAction::kHold : FrameAction::kLive;
   const auto slot = *save_slot; save_slot.reset();
-  auto completed = std::move(*capture); capture.reset();
-  if (!recording || !Safe(base)) { Publish("Could not capture this state."); return; }
-  // The final step may accept an asynchronous asset barrier. Include that
-  // event before handing the immutable journal to the storage worker.
-  try {
-    auto saved = recorder->Capture(completed.metadata, completed.digest, CurrentContext(base));
-    if (saved && storage->Save(slot, std::move(*saved), CurrentContext(base))) {
-      phase = Phase::kSaving; Publish("Saving state...");
-    } else Publish("Could not capture this state.");
-  } catch (const std::exception&) { Publish("Could not capture this state."); }
-}
-void AfterReplayFrame(uint8_t* base) {
-  GuestUse use; if (!use) return;
-  if (!replay || phase != Phase::kReplaying) return;
-  if (!reservation || !reservation->Valid(CurrentContext(base)) || !replay->EndFrame(CurrentContext(base))) {
-    Cancel("Reconstruction interrupted."); return;
+  // Keep matchmaking excluded from capture until the immutable data belongs
+  // to the storage worker. This lease does not change the simulation.
+  ReplayReservation operation(Online(), CurrentContext(f.base));
+  if (!operation || !f.capture) { Publish("Could not capture this state."); return FrameAction::kLive; }
+  Archive archive;
+  archive.metadata = Describe(f.base);
+  archive.metadata.configuration = Configuration();
+  archive.metadata.frames = std::max(1u, direct_frame);
+  if (!f.capture(f.opaque, archive.guest_snapshot)) {
+    Publish("Could not capture this state."); return FrameAction::kLive;
   }
-
+  trg::update::Sha256 hash;
+  hash.Update(archive.guest_snapshot.data(), archive.guest_snapshot.size());
+  archive.metadata.final_state = hash.Final();
+  if (storage->Save(slot, std::move(archive), CurrentContext(f.base))) {
+    phase = Phase::kSaving; Publish("Saving state...");
+  } else Publish("Could not capture this state.");
+  return FrameAction::kLive;
 }
-std::optional<uint32_t> BarrierTarget() {
-  GuestUse use;
-  return use && replay && phase == Phase::kReplaying ? replay->NextBarrier() : std::nullopt;
-}
-bool Replaying() { GuestUse use; return use && replay && phase == Phase::kReplaying; }
-std::optional<int32_t> ReplayStartOwner() {
-  GuestUse use;
-  return use && replay && reservation && phase == Phase::kReplaying ? replay->StartOwner() : std::nullopt;
-}
-uint32_t CurrentFrame() { GuestUse use; return !use ? 0 : replay ? replay->frame() : recorder ? recorder->frames() : 0; }
-void AcceptedBarrier() {
-  GuestUse use; if (!use) return;
-  if (replay && phase == Phase::kReplaying) {
-    if (!replay->AcceptBarrier()) Cancel("The asset load sequence did not match the state.");
-  } else if (recording && !recorder->AcceptedBarrier()) {
-    recording = false; phase = Phase::kIdle; Publish("The campaign journal is full.");
-  }
-}
+void AfterLiveFrame(uint8_t*) {}
+void AfterReplayFrame(uint8_t*) {}
+std::optional<uint32_t> BarrierTarget() { return std::nullopt; }
+bool Replaying() { return false; }
+std::optional<int32_t> ReplayStartOwner() { return std::nullopt; }
+uint32_t CurrentFrame() { GuestUse use; return use ? direct_frame : 0; }
+void AcceptedBarrier() {}
 }  // namespace ssf2t::save_states

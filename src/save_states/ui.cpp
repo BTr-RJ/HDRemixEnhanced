@@ -27,11 +27,16 @@ REXCVAR_DEFINE_STRING(ssf2t_quick_load_key, "F12", "SSF2T", "Quick Load (offline
 namespace ssf2t::save_states {
 namespace {
 std::atomic<bool> open_requested{false};
+std::atomic<bool> slots_open{false};
 rex::ui::Window* window = nullptr;
 const char* Name(uint8_t id) { return online::IsCharacterId(id) ? online::CharacterName(id) : "?"; }
 class Slots final : public ModalDialog {
  public:
-  explicit Slots(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) { Submit(Request::kList); }
+  explicit Slots(rex::ui::ImGuiDrawer* drawer) : ModalDialog(drawer) {
+    slots_open.store(true, std::memory_order_release);
+    Submit(Request::kList);
+  }
+  ~Slots() override { slots_open.store(false, std::memory_order_release); }
  protected:
   void DrawContent(ImGuiIO& io) override {
     ReadView(state_);
@@ -39,10 +44,9 @@ class Slots final : public ModalDialog {
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * .5f, io.DisplaySize.y * .5f), ImGuiCond_Always, ImVec2(.5f,.5f));
     ImGui::SetNextWindowSize(ImVec2(std::min(650.f, io.DisplaySize.x * .95f), std::min(580.f, io.DisplaySize.y * .92f)));
     if (ImGui::Begin(Tr("Save States"), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
-      ImGui::TextWrapped("%s", Tr("Arcade only. Loading reconstructs the campaign and may take as long as the saved play time."));
+      ImGui::TextWrapped("%s", Tr("Arcade only."));
       if (!state.message.empty()) ImGui::TextWrapped("%s", Tr(state.message.c_str()));
-      if (state.total && (state.phase == Phase::kReplaying || state.phase == Phase::kNavigating || state.phase == Phase::kReturning)) {
-        ImGui::ProgressBar(float(state.frame) / state.total, ImVec2(-1, 0));
+      if (state.phase == Phase::kRestoring || state.phase == Phase::kNavigating || state.phase == Phase::kReturning) {
         if (ImGui::Button(Tr("Cancel loading"))) Submit(Request::kCancel);
       }
       ImGui::Separator();
@@ -108,12 +112,11 @@ class Access final : public rex::ui::ImGuiDialog {
     if (!ModalDialog::AnyOpen() && !state.message.empty() && state.message != last_) {
       last_ = state.message; until_ = ImGui::GetTime() + 4;
     }
-    if (!ModalDialog::AnyOpen() && (ImGui::GetTime() < until_ || state.phase == Phase::kReplaying)) {
+    if (!ModalDialog::AnyOpen() && (ImGui::GetTime() < until_ || state.phase == Phase::kRestoring)) {
       ImGui::SetNextWindowPos(ImVec2(12, io.DisplaySize.y - 12), ImGuiCond_Always, ImVec2(0,1));
       if (ImGui::Begin("##save_state_status", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
           ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::TextUnformatted(Tr(state.message.c_str()));
-        if (state.phase == Phase::kReplaying) ImGui::Text("%u / %u", state.frame, state.total);
       }
       ImGui::End();
     }
@@ -128,6 +131,7 @@ class Access final : public rex::ui::ImGuiDialog {
 };
 }
 void RequestOpen() { open_requested.store(true); }
+bool SlotsOpen() { return slots_open.load(std::memory_order_acquire); }
 void CreateUi(rex::ui::ImGuiDrawer* drawer, rex::ui::Window* target) {
   DetachUi(); window = target; window->AddInputListener(&keys, 1001); new Access(drawer);
   REXLOG_DEBUG("Save States UI attached keys={}/{}/{}", REXCVAR_GET(ssf2t_save_states_key), REXCVAR_GET(ssf2t_quick_save_key), REXCVAR_GET(ssf2t_quick_load_key));
