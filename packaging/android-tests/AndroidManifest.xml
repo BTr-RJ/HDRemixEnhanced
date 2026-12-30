@@ -20,4 +20,6 @@
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".ActivityFinishInstrumentation"
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
+    <instrumentation android:name=".AudioEvidenceInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
 </manifest>

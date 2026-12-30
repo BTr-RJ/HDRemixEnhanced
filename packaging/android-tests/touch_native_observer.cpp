@@ -16,8 +16,41 @@
 namespace {
 uint8_t* core = nullptr;
 void Fail(JNIEnv* env, const char* text) {
-  env->ThrowNew(env->FindClass("java/lang/AssertionError"), text);
+  env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), text);
 }
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_org_ssf2t_hdremix_touchtest_AudioEvidenceInstrumentation_counters(JNIEnv* env, jclass, jstring directory, jlong rva) {
+  const char* chars=env->GetStringUTFChars(directory,nullptr);
+  const std::string path=std::string(chars)+"/librexruntime.so";
+  env->ReleaseStringUTFChars(directory,chars);
+  void* handle=dlopen(path.c_str(),RTLD_NOW|RTLD_NOLOAD);
+  using Read=int (*)(uint64_t*,size_t);
+  auto read=handle ? reinterpret_cast<Read>(dlsym(handle,"hdr_audio_diagnostic_read")) : nullptr;
+  if (!read) {
+    // Android isolates the instrumentation linker namespace. The caller has
+    // verified this one diagnostic ELF's SHA-256 before using its exported RVA.
+    std::ifstream maps("/proc/self/maps"); std::string line;
+    uintptr_t image=0; bool executable=false;
+    while (std::getline(maps,line)) {
+      if (line.find(path)==std::string::npos) continue;
+      unsigned long start=0,end=0,offset=0; char permissions[5]{};
+      if (sscanf(line.c_str(),"%lx-%lx %4s %lx",&start,&end,permissions,&offset)!=4) continue;
+      if (!offset) image=start;
+      if (image && rva>=4096 && rva<=32000000 && permissions[2]=='x' && image+rva>=start && image+rva+128<=end)
+        executable=true;
+    }
+    if (image && executable) read=reinterpret_cast<Read>(image+rva);
+  }
+  uint64_t values[6]{};
+  const bool ok=read && read(values,6);
+  if (handle) dlclose(handle);
+  if (!ok) { Fail(env,"Diagnostic counter API absent"); return nullptr; }
+  jlong copy[6];
+  for (size_t i=0;i<6;++i) copy[i]=static_cast<jlong>(values[i]);
+  auto result=env->NewLongArray(6);
+  env->SetLongArrayRegion(result,0,6,copy);
+  return result;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_ssf2t_hdremix_touchtest_TouchNativeInstrumentation_attach(JNIEnv* env, jclass, jclass activity, jstring directory) {
