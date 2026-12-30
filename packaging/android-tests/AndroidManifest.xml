@@ -10,6 +10,8 @@
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".SaveStateEvidenceInstrumentation"
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
+    <instrumentation android:name=".SaveStateRestoreInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".NetplayEvidenceInstrumentation"
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".ProfileEvidenceInstrumentation"
