@@ -1,0 +1,110 @@
+{
+  "status": "PRIVATE CANDIDATE; acoustic latency/user acceptance pending; overall v0.70 NO-GO",
+  "date": "2026-12-30",
+  "device": "Moto Edge 50 Pro",
+  "serial": "0089096303",
+  "scenario": "Original title music, default stereo endpoint, menu then HD Remix Training Ryu vs Chun-Li with ordinary touch attacks. No audio recording.",
+  "cause": "Runtime inserts silence when producer delivery gaps exceed the audio queue budget. Android track underruns remain zero.",
+  "change": {
+    "android_default_blocks_before": 8,
+    "android_default_blocks_after": 20,
+    "samples_per_block_per_channel": 256,
+    "rate_hz": 48000,
+    "queue_budget_before_ms": 42.666666666666664,
+    "queue_budget_after_ms": 106.66666666666667,
+    "added_maximum_queue_budget_ms": 64.0,
+    "explicit_override_preserved": true,
+    "desktop_defaults_unchanged": true
+  },
+  "windows": {
+    "priority_only": {
+      "path": "moto-audio-observe/steady.csv",
+      "sha256": "1c7fc022dffac13a297a76323282558f4685fbf097630caa8e8b20723db75c6c",
+      "samples": 31,
+      "duration_ms": 30298,
+      "submitted_delta": 5400,
+      "consumed_delta": 5398,
+      "silent_blocks_delta": 283
+    },
+    "queue16": {
+      "path": "moto-audio-observe16/steady.csv",
+      "sha256": "0de5292b2274c8273c931ab1e65858c493267180aedf2102324ee621c3bdfac9",
+      "samples": 31,
+      "duration_ms": 30303,
+      "submitted_delta": 5672,
+      "consumed_delta": 5672,
+      "silent_blocks_delta": 9
+    },
+    "queue20_menu": {
+      "path": "moto-audio-observe20/steady.csv",
+      "sha256": "0005fc5282db42872657722bf6295448a8d8685af4776b1527f9958950a5e0ec",
+      "samples": 31,
+      "duration_ms": 30270,
+      "submitted_delta": 5675,
+      "consumed_delta": 5674,
+      "silent_blocks_delta": 0
+    },
+    "queue20_training": {
+      "path": "moto-audio-observe20/fight.csv",
+      "sha256": "5fed85bc81b05a0cde0acd80e5538818eea16f367dcdf57424be2e6a329162d1",
+      "samples": 31,
+      "duration_ms": 30344,
+      "submitted_delta": 5680,
+      "consumed_delta": 5692,
+      "silent_blocks_delta": 0
+    }
+  },
+  "whole_diagnostic_run": {
+    "elapsed_ms": 374176,
+    "submitted": 70162,
+    "consumed": 70142,
+    "silent_blocks_after_initial_two_seconds": 2,
+    "max_submit_gap_us": 102084,
+    "limitation": "The two blocks outside the measured steady windows are not localized precisely; do not claim zero silence throughout startup/transitions/shutdown."
+  },
+  "native_exit": {
+    "pid": 2582,
+    "at": "2026-12-30 19:10:52.751",
+    "guest_sdl_gpu_threads_absent": true,
+    "evidence": "moto-audio-observe20-final/measured-exit"
+  },
+  "clean_runtime": {
+    "baseline_allocated_sections_equal": true,
+    "trial": "final20",
+    "changed_objects": [
+      "src/audio/CMakeFiles/rexaudio.dir/audio_system.cpp.o"
+    ],
+    "runtime_sha256": "c7e11d1ce61d428e1305fbc1efa0a535b21a81db49312453263fa9720153f3f5",
+    "scope": "Counters aggregated after stream shutdown. Current runtime inputs and stereo conversion retained.",
+    "adopted": false
+  },
+  "profile_preservation": {
+    "apk_sha256": "f54e97138f517c2de43f1359dbbee03d05563f8debe01d8c12cca7b13f3e6c0d",
+    "runtime_sha256": "c7e11d1ce61d428e1305fbc1efa0a535b21a81db49312453263fa9720153f3f5",
+    "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+    "files_before": 57,
+    "files_after": 57,
+    "missing": [],
+    "added": [],
+    "changed": [],
+    "unchanged_files": 57,
+    "diagnostic_api_removed": true,
+    "guest_and_audio_clocks_unchanged": true
+  },
+  "clean_apk_started": true,
+  "clean_apk_screenshot": "touch-tests/audio-clean-candidate-ready.png",
+  "presentation_observation": {
+    "rate": 58.90603877612755,
+    "median_interval_ms": 16.706719,
+    "maximum_interval_ms": 50.120209,
+    "mean_process_cpu_percent_one_core": 158.13955555555555,
+    "note": "Physical presentations during a short scene, not a new 60 FPS or determinism acceptance."
+  },
+  "limitations": [
+    "No end-to-end acoustic latency measurement.",
+    "User must assess perceived music continuity and attack/audio alignment.",
+    "Short directed regressions do not cover every scene, audio route, or Android device.",
+    "No online match repeated; GGPO, game core, and input code unchanged by this audio adjustment.",
+    "The earlier private v0.70 packages and feeds remain stale and are not publication candidates."
+  ]
+}
