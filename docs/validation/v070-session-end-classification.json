@@ -1,0 +1,92 @@
+{
+  "status": "PASS for targeted membership termination; overall v0.70 NO-GO",
+  "date": "2026-12-30",
+  "base": {
+    "desktop": "47a8642",
+    "android": "8b1b5a1"
+  },
+  "change": "Authoritative EOS membership reason reaches the exact active assignment or waiting room; existing Bye is sent before normal transport teardown. Native popup text changes without changing its error code or transition.",
+  "protocol": "Existing match.ended and Bye only; no new network message, GGPO change or disabled verification.",
+  "contracts": {
+    "windows_service": 500,
+    "linux_service": 500,
+    "windows_session": 1227,
+    "failures": 0,
+    "note": "Windows Session checks ran before presentation-only follow-ups; service checks were repeated after waiting-room lifetime changes."
+  },
+  "physical": [
+    {
+      "case": "A",
+      "devices": "Windows3308 / Moto13547",
+      "result": "Guest voluntary_leave, same-room rejoin and host session_closed; no timeout. Initial generic closure popup prompted the presentation follow-up."
+    },
+    {
+      "case": "B",
+      "devices": "Linux3796 host / Windows32736 combatant / Moto19567 spectator",
+      "result": "Spectator leave/rejoin preserved combatant connection; Windows closure popup passed; spectator generic popup reproduced and fixed in r4."
+    },
+    {
+      "case": "C",
+      "devices": "Windows19220 host / Linux5161 combatant / Moto25028 spectator",
+      "result": "Both receiving platforms displayed SESSION ENDED; spectator waiting-room closure reason consumed; native return to main menu passed."
+    }
+  ],
+  "native_exit": {
+    "windows": "11:30:18.202 clean exit",
+    "linux": "11:30:16.650 clean exit, code0",
+    "android": "11:30:20.698 clean exit, same PID25028, no XThread/MainXThread/SDLThread/GPUCommands in subsequent collection",
+    "note": "EOS and Android host threads remain for the launcher; this is not proof of full process teardown or POCO F6 resolution."
+  },
+  "build": {
+    "linux_max_glibc": {
+      "core": "2.29",
+      "bridge": "2.14"
+    },
+    "android": {
+      "sha256": "d9594303a4b2ce8a262a737e224f7bf01db23224dd98f49ab2daa547a1cde945",
+      "bytes": 50186887,
+      "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+      "runtime_sha256": "11a5dc3b65c31e3638c31af9158003ad93f5d7da5081621965470ced02e9d1a0",
+      "baseline_sha256": "1bb32160f5a3cca99c80b962fbc7fd36fd789e8155a5f97da1a3fa6ce5b34148",
+      "changed_entries": [
+        "lib/arm64-v8a/libssf2t_hd_remix.so",
+        "lib/arm64-v8a/libssf2t_eos_bridge.so"
+      ],
+      "status": "PRIVATE EXPERIMENT, not adopted or published"
+    },
+    "linux_core_sha256": "3016eede1307c66959c37eafb3592669b862ab8658edd62b353615ad96d5e219",
+    "linux_bridge_sha256": "0b269148b9650ca72eb49726b6740fba5fd91795b02a70eb2691e0a6aa289924"
+  },
+  "preservation": {
+    "profile_files": 55,
+    "identical_after_signed_candidate_updates": true,
+    "ggpo_and_pr67_unchanged": true,
+    "approved_fights_reused": "Android x Linux: 6538 frames, 215 checksums, zero divergence; no fight repeated in this membership-only regression."
+  },
+  "limits": [
+    "This run stayed in the lobby, before first fight input; it does not extend rollback/performance acceptance.",
+    "Involuntary disconnect and real communication timeout labels are covered by contracts, not a new physical outage in this run.",
+    "No true Android 65000-to-70000 upgrade was performed. No soundtrack pack payload is installed in the inventoried Moto profile; only its selection exists.",
+    "The final Linux popup was inspected live; the capture helper later reused its path. The scoped log preserves kind=2.",
+    "Campaign, full palette/controller matrix, remaining topology/performance checks and storage target remain separate gates. No publication or remote PR update."
+  ],
+  "files": {
+    "online-session-end-a/game.log": "9a7fca0e66d810480a0bb98b55c7724ac9d33383a237097ad9ae1a3c3d82fc0d",
+    "online-session-end-b/game.log": "71bdeea6df84537afc8e2415ec342acb1444b01630c35c02022dc051ac49b19c",
+    "online-session-end-c/game.log": "ba527429968fce2e70e4aa636a05bc9d09a704c4dfe1408bbd5b75fcd023cde8",
+    "session-end-bridge/linux-lobby-b.log": "4820d579a3b96c3d2ffe13ac8c97673875e1259fb27bdcd91817a347adf1fdd6",
+    "session-end-bridge/linux-lobby-c.log": "f19054e5f8485082f4424b2759d43d7945818407ed504a7524ab33dd3ebdc9b6",
+    "session-end-bridge/linux-lobby-c-exit-code": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "session-end-bridge/linux-build-r4.log": "3a0920886dc63c204efa1ee1507ac8c11bdd00d8bdc8f490a28d192739b3337c",
+    "session-end-bridge/profile-before-r4.json": "52ee079f9164dba9451495bfaebbf631046bc21138d12e48ee1a28aee8c0e022",
+    "session-end-bridge/profile-after-r4.json": "52ee079f9164dba9451495bfaebbf631046bc21138d12e48ee1a28aee8c0e022",
+    "session-end-bridge/apk-r4/result.json": "fa4883108a84082484f0be29d9400c284cbddf5bcbb9e3395b0d7609589688bc",
+    "session-end-bridge/moto-r4-after-exit/boot-filtered.log": "27e5925b5cf2bbec11dcb147dc9d3e00ea6a3a6e4003c4dd5f42202428056de5",
+    "session-end-bridge/moto-r4-after-exit/maps.txt": "8c3230c751f85835219cb8c40edef34c267e9860baaee86a4c90e427ab9120f3",
+    "session-end-bridge/moto-r4-after-exit/native-frames.txt": "463190c4b52a7649deb81624f68d6b747024f6a950b480bd6bbb33a70e6714d0",
+    "session-end-bridge/moto-r4-after-exit/threads.txt": "3fd99aaec545b17f93660130226fcf2fe587b9faea0675420a6429595008c553",
+    "touch-tests/session-end-r4-closed.png": "24e7bcadce3ab1fc9ad4184301468f8e2b7d83b9411d2f996b377365a1f84a6b",
+    "online-session-end-b/host-closed-popup.png": "f4ed6de9d190c4eb14d7f0867a76810d511adc2b497c5bd6e6332c7dc2836487",
+    "online-session-end-c/profile/online/sessions/20261230-112642/eos/eos.log": "64a75a87acfbdcc2f0a0413a87be6ec11a778f0d3fc6bfcb180893cd9889e413"
+  }
+}

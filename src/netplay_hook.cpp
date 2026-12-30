@@ -1297,6 +1297,19 @@ class FightRuntime {
       Shutdown(now_ms, "new_match");
       retry_at_ms_ = now_ms;
     }
+    if (session_ && online_driven_ && wanted && plan.online && plan.generation == generation_) {
+      const auto ended = ssf2t::Online().AssignmentEndReason(generation_);
+      if (!ended.empty()) {
+        const char* reason = ended == "left" ? "voluntary_leave" : ended == "closed" ? "session_closed"
+                                             : "peer_disconnected";
+        REXLOG_INFO("netplay disconnect reason={} source=eos_membership", reason);
+        // Preserve host room membership before publishing the link-down edge.
+        ssf2t::Online().LeaveMatch(plan.host);
+        ssf2t::EndMatchInput(reason);
+        Shutdown(now_ms, reason);
+        return false;
+      }
+    }
     if (session_) {
       const bool unfinished = session_->state() != np::SessionState::kRunning;
       if (!wanted && (!online_driven_ || unfinished)) {
@@ -1309,11 +1322,11 @@ class FightRuntime {
         if (peer_seen_) {
           REXLOG_INFO("player_match disconnect cleanup reason={} rollback=stopped lobby_mux=closed "
                       "socket=closed handoff=cleared guest={}",
-                      state == np::SessionState::kTimedOut ? "timeout" : "closed", G::kName);
+                      session_->disconnect_reason(), G::kName);
           ssf2t::Online().LeaveMatch(plan.host);
-          ssf2t::EndMatchInput("peer_timeout");
+          ssf2t::EndMatchInput(session_->disconnect_reason());
         }
-        Shutdown(now_ms, state == np::SessionState::kTimedOut ? "timeout" : "closed");
+        Shutdown(now_ms, session_->disconnect_reason());
         return false;
       }
       return true;
@@ -1898,6 +1911,8 @@ class FightRuntime {
       REXLOG_INFO("netplay match cleanup generation={} reason={} frame={} rollback=reset guest={}",
                   generation_, reason, session_->core() ? session_->core()->current_frame() : 0, G::kName);
     }
+    // Stop while the mux/socket still exist. Uses the existing Bye packet.
+    if (session_ && std::string_view(reason) == "match_ended") session_->Stop(now_ms);
     online_driven_ = false;
     generation_ = 0;
     frames_outside_fight_ = 0;
@@ -1935,9 +1950,7 @@ class FightRuntime {
       } else if (state == np::SessionState::kTimedOut || state == np::SessionState::kClosed ||
                 state == np::SessionState::kRejected) {
         REXLOG_INFO("netplay disconnect reason={}",
-                    state == np::SessionState::kTimedOut ? "timeout"
-                    : state == np::SessionState::kRejected ? "rejected"
-                                                            : "closed");
+                    session_->disconnect_reason());
       }
       logged_state_ = state;
     }

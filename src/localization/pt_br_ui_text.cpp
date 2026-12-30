@@ -518,6 +518,12 @@ Connected with 	Conectado com
  left the match.	 saiu da partida.
 The connection to 	A conexão com 
  was lost.	 foi perdida.
+SESSION ENDED	SESSÃO ENCERRADA
+NETWORK ERROR	ERRO DE REDE
+The other player left the lobby.	O outro jogador saiu da sala.
+The online session has ended.	A sessão online foi encerrada.
+The connection to the other player was lost.	A conexão com o outro jogador foi perdida.
+Communication timed out.	O tempo de comunicação se esgotou.
 Connection lost. Reconnecting...	Conexão perdida. Reconectando...
 A selected fighter is unavailable to one of the players.	Um lutador selecionado está indisponível para um dos jogadores.
 The match lost synchronization. Please join a new match.	A partida perdeu a sincronia. Entre em outra partida.

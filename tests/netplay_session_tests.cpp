@@ -310,6 +310,7 @@ void TestTimeouts() {
     rig.hub.now = 20000;
     rig.join.Poll(rig.hub.now);
     CHECK(rig.join.state() == SessionState::kTimedOut);
+    CHECK(std::string_view(rig.join.disconnect_reason()) == "timeout");
     CHECK(rig.host.state() == SessionState::kWaiting);
   }
   {
@@ -321,6 +322,7 @@ void TestTimeouts() {
     rig.Run(400);
     CHECK(rig.host.state() == SessionState::kTimedOut);
     CHECK(rig.join.state() == SessionState::kTimedOut);
+    CHECK(std::string_view(rig.join.disconnect_reason()) == "timeout");
     CHECK(rig.host.RunFrame(0, rig.hub.now) == TickStatus::kStalled);
   }
 }
@@ -334,6 +336,8 @@ void TestByeEndsThePeer() {
   rig.Run(5);
   CHECK(rig.join.state() == SessionState::kClosed);
   CHECK(rig.join.peer_bye() && *rig.join.peer_bye() == ByeReason::kQuit);
+  CHECK(std::string_view(rig.join.disconnect_reason()) == "voluntary_leave");
+  CHECK(std::string_view(rig.host.disconnect_reason()) == "session_closed");
 }
 
 void TestKeepaliveHoldsAnIdleMatch() {
