@@ -257,6 +257,11 @@ class OnlineService {
   std::pair<NetplayLink, std::optional<int>> netplay_info() const;
   std::vector<std::string> TakeNotices();
   std::optional<NetplayAssignment> Assignment() const;
+  // Authoritative EOS membership termination for this exact assignment.
+  // Temporary signaling/P2P loss is deliberately not terminal here.
+  std::string AssignmentEndReason(uint32_t generation) const;
+  // One-shot presentation reason for a spectator/waiting room without a duel.
+  std::string TakeRoomEndReason();
   const std::string& url() const { return config_.url; }
 
   // Excludes session creation for an offline reconstruction. Sign-in/presence
@@ -401,6 +406,7 @@ class OnlineService {
   uint32_t accepted_generation_ = 0;
   bool joining_ = false;
   bool in_waiting_room_ = false;
+  std::string waiting_session_, room_end_reason_;
   std::string notice_;
   double notice_at_ = 0;
   std::vector<std::string> notices_;
@@ -435,6 +441,7 @@ class OnlineService {
   uint32_t match_generation_ = 0;
   bool peer_lost_ = false;
   bool signaling_ended_ = false;
+  std::string assignment_end_reason_;
   NetplayLink link_ = NetplayLink::kNone;
   std::optional<int> rtt_ms_;
 

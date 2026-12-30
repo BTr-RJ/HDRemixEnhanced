@@ -3254,7 +3254,63 @@ void TestOfflineOperationExcludesSessionCreation() {
   }
 }
 
+void TestWaitingRoomEndIsScopedAndOneShot() {
+  Rig rig; rig.SignIn();
+  PlayerMatchAd ad; ad.session = kSession; ad.player = "host";
+  rig.service->AddKnownRoom(ad);
+  CHECK(rig.service->JoinPlayerMatch(kSession));
+  rig.Reply("pm.join", {}, "room_member");
+  CHECK(rig.service->WaitingInPlayerMatch() && !rig.service->Assignment());
+  rig.Feed("{\"ev\":\"match.ended\",\"match\":\"old\",\"reason\":\"closed\"}");
+  CHECK(rig.service->TakeRoomEndReason().empty());
+  const std::string event = std::string("{\"ev\":\"match.ended\",\"match\":\"") + kSession + "\",\"reason\":\"closed\"}";
+  rig.Feed(event);
+  CHECK(rig.service->WaitingInPlayerMatch()); // Native menu owns room teardown.
+  rig.service->CancelPlayerMatch();
+  CHECK(rig.service->TakeRoomEndReason() == "closed"); // Survives native SessionDelete before popup.
+  CHECK(rig.service->TakeRoomEndReason().empty());
+  rig.Feed(event); // Late event after leaving cannot label another error.
+  CHECK(rig.service->TakeRoomEndReason().empty());
+  rig.Reply("pm.cancel");
+  CHECK(rig.service->JoinPlayerMatch(kSession));
+  rig.Reply("pm.join", {}, "room_member");
+  rig.Feed(event);
+  rig.service->CancelPlayerMatch(); rig.Reply("pm.cancel");
+  CHECK(rig.service->JoinPlayerMatch(kSession));
+  CHECK(rig.service->TakeRoomEndReason().empty()); // New attempt clears an unshown notice.
+}
+
+void TestAuthoritativeEndIsScopedToAssignment() {
+  for (const char* reason : {"left", "closed", "member_disconnected", "kicked", "disconnect", "unknown"}) {
+    Rig rig; rig.SignIn(); rig.Created("host"); rig.Peer("join");
+    const auto assignment = rig.service->Assignment(); CHECK(assignment.has_value());
+    rig.service->SetNetplayLink(NetplayLink::kFighting, 40);
+    rig.Feed(std::string("{\"ev\":\"match.ended\",\"match\":\"old\",\"reason\":\"") + reason + "\"}");
+    CHECK(rig.service->AssignmentEndReason(assignment->generation).empty());
+    rig.Feed(std::string("{\"ev\":\"match.ended\",\"match\":\"m1\",\"reason\":\"") + reason + "\"}");
+    const bool terminal = std::string(reason) != "disconnect" && std::string(reason) != "unknown";
+    CHECK(rig.service->AssignmentEndReason(assignment->generation) == (terminal ? reason : ""));
+    CHECK(rig.service->AssignmentEndReason(assignment->generation + 1).empty());
+    CHECK(rig.service->Peer()); // Runtime owns ordered teardown, not the service worker.
+    rig.service->LeaveMatch(true);
+    CHECK(rig.service->AssignmentEndReason(assignment->generation).empty());
+    CHECK(rig.service->WaitingInPlayerMatch()); // Host retains its six-seat room.
+  }
+  Rig rig; rig.SignIn(); rig.Created("host"); rig.Peer("join");
+  const auto generation = rig.service->Assignment()->generation;
+  rig.service->SetNetplayLink(NetplayLink::kConnected, 40);
+  rig.Feed("{\"ev\":\"match.peer_lost\",\"match\":\"m1\"}");
+  CHECK(rig.service->AssignmentEndReason(generation).empty() && rig.service->Assignment());
+  rig.Feed("{\"ev\":\"match.peer_back\",\"match\":\"m1\"}");
+  CHECK(rig.service->AssignmentEndReason(generation).empty() && rig.service->Assignment());
+  rig.Feed("{\"ev\":\"match.ended\",\"match\":\"m1\",\"reason\":\"native_rotation\"}");
+  CHECK(!rig.service->Assignment() && rig.service->WaitingInPlayerMatch());
+  CHECK(rig.service->AssignmentEndReason(generation).empty());
+}
+
 int main() {
+  TestAuthoritativeEndIsScopedToAssignment();
+  TestWaitingRoomEndIsScopedAndOneShot();
   TestRetainedCasualRoomCanStillBeCancelled();
   TestExternalSessionReservations();
   TestLateTransportInvalidatesOfflineOperation();

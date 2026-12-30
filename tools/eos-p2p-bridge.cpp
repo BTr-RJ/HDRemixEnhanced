@@ -486,6 +486,8 @@ class EosBridge {
       events_.Write(own_ / "bridge-events.csv");
       probe_.Write(own_ / "net-probe.csv");
     }
+    if (member_status_notify_ != EOS_INVALID_NOTIFICATIONID)
+      EOS_Lobby_RemoveNotifyLobbyMemberStatusReceived(lobby_, member_status_notify_);
     RankedLeave();
     ClosePeer();
     if (offered_room_.details) EOS_LobbyDetails_Release(offered_room_.details);
@@ -1227,9 +1229,31 @@ class EosBridge {
     return true;
   }
 
+  static void EOS_CALL OnMemberStatus(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo* info) {
+    auto& self = *static_cast<EosBridge*>(info->ClientData);
+    if (!info->LobbyId || self.lobby_id_ != info->LobbyId) return;
+    // Ignore spectators, unrelated rooms, promotions and our own leave.
+    if ((!self.remote_ || info->TargetUserId != self.remote_) &&
+        !(info->TargetUserId == self.local_ && info->CurrentStatus == EOS_ELobbyMemberStatus::EOS_LMS_CLOSED)) return;
+    const char* reason = nullptr;
+    switch (info->CurrentStatus) {
+      case EOS_ELobbyMemberStatus::EOS_LMS_LEFT: reason = "left"; break;
+      case EOS_ELobbyMemberStatus::EOS_LMS_CLOSED: reason = "closed"; break;
+      case EOS_ELobbyMemberStatus::EOS_LMS_DISCONNECTED: reason = "member_disconnected"; break;
+      case EOS_ELobbyMemberStatus::EOS_LMS_KICKED: reason = "kicked"; break;
+      default: return;
+    }
+    self.member_end_match_ = GuestSessionId(self.lobby_id_);
+    self.member_end_reason_ = reason;
+  }
+
   bool RunMenu(uint16_t bridge_port) {
     lobby_ = EOS_Platform_GetLobbyInterface(platform_);
     if (!lobby_) return Fail("EOS Lobby interface missing");
+    const EOS_Lobby_AddNotifyLobbyMemberStatusReceivedOptions member_status{
+        EOS_LOBBY_ADDNOTIFYLOBBYMEMBERSTATUSRECEIVED_API_LATEST};
+    member_status_notify_ = EOS_Lobby_AddNotifyLobbyMemberStatusReceived(lobby_, &member_status, this, OnMemberStatus);
+    if (member_status_notify_ == EOS_INVALID_NOTIFICATIONID) return Fail("subscribe lobby member status");
     if (!ConfigureRoute(Env("SSF2T_EOS_ROUTE"))) return false;
     menu_ggpo_port_ = ssf2t::online::EosMenuPort(Env("SSF2T_EOS_GGPO_PORT"));
     const auto ggpo_bridge = ssf2t::online::EosMenuPort(Env("SSF2T_EOS_GGPO_BRIDGE"));
@@ -1296,6 +1320,16 @@ class EosBridge {
       const auto woke = BridgeStats() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
       TickPlatform();
       if (failed_) return false;
+      if (!member_end_reason_.empty()) {
+        const auto reason = std::exchange(member_end_reason_, {});
+        const auto match = std::exchange(member_end_match_, {});
+        if (!lobby_id_.empty() && match == GuestSessionId(lobby_id_)) {
+          log_ << "peer_membership_end=" << reason << '\n' << std::flush;
+          if (!MenuEvent(mailbox, "{\"ev\":\"match.ended\",\"match\":" +
+              ssf2t::online::social_wire::Quote(match) + ",\"reason\":" +
+              ssf2t::online::social_wire::Quote(reason) + "}")) return false;
+        }
+      }
       std::string request;
       if (ranked_ui_ || tournament_.enabled()) {
         while (mailbox.Take("match-mode", request, menu_mode_received_)) {
@@ -3805,6 +3839,8 @@ class EosBridge {
   bool tournament_report_pending_ = false;
   int tournament_game_number_ = 0;
   unsigned tournament_results_ = 1;
+  EOS_NotificationId member_status_notify_ = EOS_INVALID_NOTIFICATIONID;
+  std::string member_end_match_, member_end_reason_;
   bool peer_gone_ = false;
   bool rotation_waiting_ = false, rotation_confirmed_ = false;
   uint32_t rotation_token_ = 0;

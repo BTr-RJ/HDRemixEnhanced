@@ -157,6 +157,10 @@ std::atomic<bool> g_in_online_zone{false};
 std::mutex g_owner_mutex;
 ssf2t::InputActivity g_activity;
 ssf2t::MatchInputOwner g_owner;
+// Presentation only, consumed by the guest's next network-error popup.
+// A new input owner or leaving the online menus clears stale notices.
+enum class EndNotice { kNone, kLeft, kClosed, kDisconnected, kTimeout };
+EndNotice g_end_notice = EndNotice::kNone;
 double g_invite_owner_at = -1.0;
 constexpr double kInviteOwnerSeconds = 60.0;
 
@@ -164,6 +168,7 @@ void SetMatchInputOwner(ssf2t::OwnerChoice choice) {
   {
     std::lock_guard<std::mutex> lock(g_owner_mutex);
     g_owner.Set(choice);
+    g_end_notice = EndNotice::kNone;
   }
   REXLOG_INFO("player_match input owner set user={} source={}", choice.user, choice.source);
 }
@@ -463,6 +468,30 @@ struct PlayerMatchHooks {
       REXLOG_INFO("player_match Results transition caller={:08X} guest={}", caller, G::kName);
       return;
     }
+    if (shown && code == ssf2t::kNetErrorCode && REXCVAR_GET(ssf2t_online_enabled)) {
+      EndNotice notice;
+      {
+        std::lock_guard<std::mutex> lock(g_owner_mutex);
+        notice = g_end_notice;
+        g_end_notice = EndNotice::kNone;
+      }
+      const auto room_end = ssf2t::Online().TakeRoomEndReason();
+      if (notice == EndNotice::kNone && room_end == "closed") notice = EndNotice::kClosed;
+      const char* message = notice == EndNotice::kLeft ? "The other player left the lobby."
+          : notice == EndNotice::kClosed ? "The online session has ended."
+          : notice == EndNotice::kDisconnected ? "The connection to the other player was lost."
+          : notice == EndNotice::kTimeout ? "Communication timed out." : nullptr;
+      if (message) {
+        const char* title = notice == EndNotice::kLeft || notice == EndNotice::kClosed
+            ? "SESSION ENDED" : "NETWORK ERROR";
+        // Keep the original error code, priority and menu transition; replace text only.
+        std::memset(base + G::kErrorTitle, 0, ssf2t::kErrorTitleBytes);
+        std::memset(base + G::kErrorMessage, 0, ssf2t::kErrorMessageBytes);
+        CopyPopupText(base + G::kErrorTitle, ssf2t::kErrorTitleBytes, ssf2t::Tr(title));
+        CopyPopupText(base + G::kErrorMessage, ssf2t::kErrorMessageBytes, ssf2t::Tr(message));
+        REXLOG_INFO("player_match session-end popup kind={} guest={}", int(notice), G::kName);
+      }
+    }
     if (shown && REXCVAR_GET(ssf2t_online_enabled)) {
       const int32_t owner = ssf2t::MatchInputUser();
       if (OnlineErrorPopup(code) && ssf2t::ValidUser(owner)) GiveMenusTo(base, owner);
@@ -495,7 +524,12 @@ struct PlayerMatchHooks {
       ctx.r3.u64 = 0;
       return;
     }
-    if (!entering) ssf2t::Online().ObserveExternalSession(Source::kGuestMenu, false);
+    if (!entering) {
+      ssf2t::Online().ObserveExternalSession(Source::kGuestMenu, false);
+      (void)ssf2t::Online().TakeRoomEndReason();
+      std::lock_guard<std::mutex> lock(g_owner_mutex);
+      g_end_notice = EndNotice::kNone;
+    }
     bool ranked = false;
     const bool tournament = ctx.r3.u32 == ssf2t::kTournamentZone && std::string_view(G::kName) == "tu023";
     ssf2t::SetTournamentMenuActive(tournament);
@@ -789,6 +823,11 @@ void EndMatchInput(const char* reason) {
   int32_t user = -1;
   {
     std::lock_guard<std::mutex> lock(g_owner_mutex);
+    const std::string_view end = reason;
+    if (end == "voluntary_leave") g_end_notice = EndNotice::kLeft;
+    else if (end == "session_closed") g_end_notice = EndNotice::kClosed;
+    else if (end == "peer_disconnected") g_end_notice = EndNotice::kDisconnected;
+    else if (end == "timeout") g_end_notice = EndNotice::kTimeout;
     if (!g_owner.active()) return;
     g_owner.End();
     g_invite_owner_at = -1.0;

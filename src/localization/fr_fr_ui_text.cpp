@@ -509,6 +509,12 @@ Connected with 	Connecté avec\x20
  left the match.	 a quitté le match.
 The connection to 	La connexion avec\x20
  was lost.	 a été perdue.
+SESSION ENDED	SESSION TERMINÉE
+NETWORK ERROR	ERREUR RÉSEAU
+The other player left the lobby.	L’autre joueur a quitté le salon.
+The online session has ended.	La session en ligne est terminée.
+The connection to the other player was lost.	La connexion avec l’autre joueur a été perdue.
+Communication timed out.	Le délai de communication a expiré.
 Connection lost. Reconnecting...	Connexion perdue. Reconnexion...
 A selected fighter is unavailable to one of the players.	Un personnage sélectionné est indisponible pour l’un des joueurs.
 The match lost synchronization. Please join a new match.	La partie a perdu la synchronisation. Rejoignez une autre partie.

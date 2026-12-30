@@ -125,6 +125,13 @@ class Session {
   void Stop(uint64_t now_ms);
 
   SessionState state() const { return state_; }
+  const char* disconnect_reason() const {
+    if (state_ == SessionState::kTimedOut) return "timeout";
+    if (state_ == SessionState::kRejected) return "rejected";
+    if (peer_bye_ == ByeReason::kQuit) return "voluntary_leave";
+    if (peer_bye_) return "peer_disconnected";
+    return "session_closed";
+  }
   RejectReason reject_reason() const { return reject_reason_; }
   std::optional<ByeReason> peer_bye() const { return peer_bye_; }
   RollbackCore* core() { return core_.get(); }

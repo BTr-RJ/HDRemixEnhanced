@@ -380,6 +380,7 @@ void OnlineService::OnResponse(const ServerMessage& message, double now) {
       if (!joining_) break;
       joining_ = false;
       in_waiting_room_ = message.code == "room_member";
+      waiting_session_ = in_waiting_room_ ? pending.player : std::string{};
       if (in_waiting_room_) {
         Log("player_match joined waiting seat");
         break;
@@ -565,6 +566,11 @@ void OnlineService::OnServerEvent(const ServerMessage& message, double now) {
       break;
     case Kind::kMatchEnded:
       if (match_ && match_->match == message.match_id) OnMatchEnded(message.reason);
+      else if (in_waiting_room_ && !waiting_session_.empty() && waiting_session_ == message.match_id &&
+               message.reason == "closed") {
+        room_end_reason_ = "closed";
+        Log("online waiting room ended reason=closed");
+      }
       break;
     case Kind::kMatchPeerLost:
       if (match_ && match_->match == message.match_id) {
@@ -639,6 +645,7 @@ void OnlineService::HostPlayerMatch(const PlayerMatchRules& rules, PlayerMatchSl
   std::lock_guard<std::mutex> lock(mutex_);
   if (offline_operation_ || match_) return;
   const bool fresh = !hosting_;
+  if (fresh) room_end_reason_.clear();
   hosting_ = rules;
   hosting_slots_ = slots;
   if (fresh) Log("player_match create begin");
@@ -649,6 +656,7 @@ void OnlineService::CancelPlayerMatch() {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!hosting_ && !in_waiting_room_ && !joining_) return;
   in_waiting_room_ = joining_ = false;
+  waiting_session_.clear();
   hosting_.reset();
   hosting_session_.clear();
   hosting_qos_.clear();
@@ -758,6 +766,7 @@ bool OnlineService::JoinPlayerMatch(const std::string& session) {
     }
   }
   joining_ = true;
+  room_end_reason_.clear();
   StopPlayerMatchSearch();
   Log("player_match join begin session=" + session);
   Send(Purpose::kPlayerMatchJoin, [&session](int seq) { return EncodePlayerMatchJoin(seq, session); }, session);
@@ -916,6 +925,8 @@ void OnlineService::OnMatchStarted(const MatchInfo& info) {
     return;
   }
   match_ = info;
+  waiting_session_.clear();
+  room_end_reason_.clear();
   ++match_generation_;
   match_secret_ = info.secret;
   PublishSecret();
@@ -951,6 +962,7 @@ void OnlineService::OnMatchStarted(const MatchInfo& info) {
     DropAcceptedInvite("superseded");
   }
   signaling_ended_ = false;
+  assignment_end_reason_.clear();
   guest_wait_logged_ = false;
   if (config_.game_socket) {
     establishment_.Begin(now_);
@@ -1009,11 +1021,16 @@ void OnlineService::OnPeer(const PeerInfo& peer) {
 void OnlineService::OnMatchEnded(const std::string& reason) {
   Log("online match ended reason=" + reason);
   if (reason == "native_rotation" && match_ && !match_->tournament && !match_->casual_duel) {
+    waiting_session_ = match_->match;
     ClearMatch();
     in_waiting_room_ = true;
     return;
   }
   if (link_ == NetplayLink::kConnected || link_ == NetplayLink::kFighting) {
+    // Existing signaling messages can also describe a failed signaling path.
+    // Only explicit authoritative membership reasons terminate live gameplay.
+    if (reason == "left" || reason == "closed" || reason == "member_disconnected" || reason == "kicked")
+      assignment_end_reason_ = reason;
     signaling_ended_ = true;
     return;
   }
@@ -1035,6 +1052,7 @@ void OnlineService::ClearMatch() {
   assignment_.reset();
   peer_lost_ = false;
   signaling_ended_ = false;
+  assignment_end_reason_.clear();
   if (config_.game_socket && udp_setup_ != UdpSetup::kNone) {
     config_.game_socket->Use([this](netplay::Transport&) { rendezvous_.Stop(); });
   }
@@ -1920,6 +1938,18 @@ std::vector<std::string> OnlineService::TakeNotices() {
   std::vector<std::string> out;
   out.swap(notices_);
   return out;
+}
+
+std::string OnlineService::TakeRoomEndReason() {
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::string result;
+  result.swap(room_end_reason_);
+  return result;
+}
+
+std::string OnlineService::AssignmentEndReason(uint32_t generation) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return assignment_ && assignment_->generation == generation ? assignment_end_reason_ : std::string{};
 }
 
 std::optional<NetplayAssignment> OnlineService::Assignment() const {
