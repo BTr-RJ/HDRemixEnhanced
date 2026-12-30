@@ -97,6 +97,30 @@ int main(int argc, char** argv) {
   // A new Store object reads only persistent data, without a cached Archive.
   Store reopened(folder);
   for (uint32_t slot = 0; slot < kSlotCount; ++slot) assert(reopened.Load(slot, offline, error) == a);
+  auto direct = a;
+  direct.input_journal.clear(); direct.asset_barriers.clear(); direct.checkpoints.clear();
+  direct.guest_snapshot.resize(237252, 0x52);
+  trg::update::Sha256 state_hash;
+  state_hash.Update(direct.guest_snapshot.data(), direct.guest_snapshot.size());
+  direct.metadata.final_state = state_hash.Final();
+  auto direct_bytes = Encode(direct, error);
+  assert(error.empty() && direct_bytes[11] == kDirectFormatVersion);
+  assert(Decode(direct_bytes, error) == direct);
+  auto left_cpu = direct; left_cpu.metadata.cpu_side = 0;
+  assert(Decode(Encode(left_cpu, error), error) == left_cpu);
+  for (auto length : {size_t(0), size_t(343), direct_bytes.size() - 1})
+    assert(!Decode(std::span(direct_bytes).first(length), error));
+  auto broken_direct = direct_bytes; broken_direct[400] ^= 1;
+  assert(!Decode(broken_direct, error));
+  Resign(broken_direct); // outer integrity alone cannot validate a changed snapshot
+  assert(!Decode(broken_direct, error));
+  auto mixed = direct; mixed.input_journal = a.input_journal;
+  assert(Encode(mixed, error).empty());
+  assert(store.Save(9, direct, offline, error));
+  assert(Store(folder).Load(9, offline, error) == direct);
+  auto direct_online = offline; direct_online.spectator = true;
+  assert(!store.Save(9, direct, direct_online, error));
+  assert(store.Load(9, offline, error) == direct);
   auto updated = a; updated.metadata.score = 999;
 #ifdef _WIN32
   HANDLE locked = CreateFileW(store.Path(0).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);

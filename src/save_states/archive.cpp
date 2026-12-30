@@ -50,7 +50,14 @@ bool Valid(const Archive& a) {
   if ((m.architecture != Architecture::kX64 && m.architecture != Architecture::kArm64) ||
       uint8_t(m.mode) > uint8_t(Mode::kLocalVersus) || m.style > 1 || m.difficulty > 7 ||
       m.character[0] > 18 || m.character[1] > 18 || m.colour[0] > 10 || m.colour[1] > 10 ||
-      m.stage > 15 || m.campaign > 16 || !m.frames || m.frames > kMaxFrames ||
+      m.stage > 15 || m.campaign > 16 || m.cpu_side > 1 || !m.frames || m.frames > kMaxFrames) return false;
+  if (!a.guest_snapshot.empty()) {
+    return a.guest_snapshot.size() <= 1024 * 1024 &&
+           a.guest_snapshot.size() >= 0x39a00 && a.input_journal.empty() &&
+           a.asset_barriers.empty() && a.checkpoints.empty() &&
+           Hash(a.guest_snapshot) == m.final_state;
+  }
+  if (
       a.input_journal.size() > kMaxFileBytes || !ValidJournal(a.input_journal, m.frames) ||
       a.asset_barriers.size() > m.frames || a.checkpoints.empty() || a.checkpoints.size() > m.frames ||
       a.checkpoints.back().frame != m.frames || a.checkpoints.back().state != m.final_state) return false;
@@ -128,21 +135,24 @@ bool WriteAtomic(const std::filesystem::path& destination, std::span<const uint8
 std::vector<uint8_t> Encode(const Archive& a, std::string& error) {
   error.clear();
   if (!Valid(a)) { error = "Invalid save-state journal"; return {}; }
-  const uint64_t size = 344 + a.input_journal.size() + uint64_t(a.asset_barriers.size()) * 4 +
+  const bool direct = !a.guest_snapshot.empty();
+  const auto& payload = direct ? a.guest_snapshot : a.input_journal;
+  const uint64_t size = 344 + payload.size() + uint64_t(a.asset_barriers.size()) * 4 +
                         uint64_t(a.checkpoints.size()) * 36 + 32;
   if (size > kMaxFileBytes) { error = "Save-state journal exceeds the size limit"; return {}; }
   Writer w;
   w.bytes.reserve(size_t(size));
-  w.Data(kMagic); w.U32(kFormatVersion);
+  w.Data(kMagic); w.U32(direct ? kDirectFormatVersion : kFormatVersion);
   const auto& m = a.metadata;
   w.U8(uint8_t(m.architecture)); w.U8(uint8_t(m.mode)); w.U8(m.style); w.U8(m.difficulty);
-  w.Data(m.character); w.Data(m.colour); w.U8(m.stage); w.U8(m.campaign); w.U16(0);
+  w.Data(m.character); w.Data(m.colour); w.U8(m.stage); w.U8(m.campaign);
+  w.U16(direct ? uint16_t(m.cpu_side + 1) : 0);
   w.U32(m.score); w.U64(m.utc_seconds); w.U32(m.frames);
   for (const auto* digest : {&m.implementation, &m.game, &m.configuration, &m.initial_state, &m.final_state}) w.Data(*digest);
   for (auto value : a.random_state) w.U32(value);
-  w.U32(uint32_t(a.input_journal.size()));
+  w.U32(uint32_t(payload.size()));
   w.U32(uint32_t(a.asset_barriers.size())); w.U32(uint32_t(a.checkpoints.size()));
-  w.Data(a.input_journal);
+  w.Data(payload);
   for (auto frame : a.asset_barriers) w.U32(frame);
   for (const auto& x : a.checkpoints) { w.U32(x.frame); w.Data(x.state); }
   w.Data(Hash(w.bytes));
@@ -157,12 +167,17 @@ std::optional<Archive> Decode(std::span<const uint8_t> bytes, std::string& error
   if (!std::equal(hash.begin(), hash.end(), bytes.end() - 32)) { error = "Save-state integrity check failed"; return {}; }
   Reader r{payload};
   for (auto byte : kMagic) if (r.U8() != byte) { error = "Not an Enhanced save state"; return {}; }
-  if (r.U32() != kFormatVersion) { error = "Unsupported save-state format"; return {}; }
+  const auto version = r.U32();
+  if (version != kFormatVersion && version != kDirectFormatVersion) { error = "Unsupported save-state format"; return {}; }
   Archive a;
   auto& m = a.metadata;
   m.architecture = Architecture(r.U8()); m.mode = Mode(r.U8()); m.style = r.U8(); m.difficulty = r.U8();
   r.Data(m.character); r.Data(m.colour); m.stage = r.U8(); m.campaign = r.U8();
-  if (r.U16()) { error = "Unsupported save-state flags"; return {}; }
+  const auto flags = r.U16();
+  if ((version == kFormatVersion && flags) || flags > 2) {
+    error = "Unsupported save-state flags"; return {};
+  }
+  if (version == kDirectFormatVersion && flags) m.cpu_side = uint8_t(flags - 1);
   m.score = r.U32(); m.utc_seconds = r.U64(); m.frames = r.U32();
   for (auto* digest : {&m.implementation, &m.game, &m.configuration, &m.initial_state, &m.final_state}) r.Data(*digest);
   for (auto& value : a.random_state) value = r.U32();
@@ -172,8 +187,12 @@ std::optional<Archive> Decode(std::span<const uint8_t> bytes, std::string& error
       barriers > m.frames || checks > m.frames || remaining != payload.size() - r.at) {
     error = "Invalid save-state record lengths"; return {};
   }
-  a.input_journal.resize(input_bytes); a.asset_barriers.resize(barriers); a.checkpoints.resize(checks);
-  r.Data(a.input_journal);
+  if (version == kDirectFormatVersion && (barriers || checks)) {
+    error = "Invalid direct save-state sections"; return {};
+  }
+  auto& state = version == kDirectFormatVersion ? a.guest_snapshot : a.input_journal;
+  state.resize(input_bytes); a.asset_barriers.resize(barriers); a.checkpoints.resize(checks);
+  r.Data(state);
   for (auto& frame : a.asset_barriers) frame = r.U32();
   for (auto& x : a.checkpoints) { x.frame = r.U32(); r.Data(x.state); }
   if (!r.good || !Valid(a)) { error = "Invalid save-state journal"; return {}; }
