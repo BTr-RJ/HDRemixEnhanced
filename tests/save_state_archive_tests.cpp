@@ -106,6 +106,16 @@ int main(int argc, char** argv) {
   auto direct_bytes = Encode(direct, error);
   assert(error.empty() && direct_bytes[11] == kDirectFormatVersion);
   assert(Decode(direct_bytes, error) == direct);
+  // A direct snapshot has no six-hour input timeline. The native title's
+  // unsigned frame counter may already exceed that limit when Arcade starts.
+  for (auto frame : {kMaxFrames + 1, UINT32_MAX}) {
+    auto long_running = direct; long_running.metadata.frames = frame;
+    const auto encoded = Encode(long_running, error);
+    assert(encoded.size() == direct_bytes.size());
+    assert(Decode(encoded, error) == long_running);
+  }
+  auto legacy_too_long = a; legacy_too_long.metadata.frames = kMaxFrames + 1;
+  assert(Encode(legacy_too_long, error).empty());
   auto left_cpu = direct; left_cpu.metadata.cpu_side = 0;
   assert(Decode(Encode(left_cpu, error), error) == left_cpu);
   for (auto length : {size_t(0), size_t(343), direct_bytes.size() - 1})
