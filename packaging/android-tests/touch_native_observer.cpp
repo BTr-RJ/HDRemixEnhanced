@@ -12,6 +12,8 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <ucontext.h>
+#include <sys/prctl.h>
+#include <cerrno>
 
 namespace {
 uint8_t* core = nullptr;
@@ -20,7 +22,8 @@ void Fail(JNIEnv* env, const char* text) {
 }
 }
 extern "C" JNIEXPORT jlongArray JNICALL
-Java_org_ssf2t_hdremix_touchtest_AudioEvidenceInstrumentation_counters(JNIEnv* env, jclass, jstring directory, jlong rva) {
+Java_org_ssf2t_hdremix_touchtest_AudioEvidenceInstrumentation_counters(JNIEnv* env, jclass, jstring directory, jlong rva, jint count) {
+  if(count!=6 && count!=18) { Fail(env,"Invalid counter schema"); return nullptr; }
   const char* chars=env->GetStringUTFChars(directory,nullptr);
   const std::string path=std::string(chars)+"/librexruntime.so";
   env->ReleaseStringUTFChars(directory,chars);
@@ -42,14 +45,14 @@ Java_org_ssf2t_hdremix_touchtest_AudioEvidenceInstrumentation_counters(JNIEnv* e
     }
     if (image && executable) read=reinterpret_cast<Read>(image+rva);
   }
-  uint64_t values[6]{};
-  const bool ok=read && read(values,6);
+  uint64_t values[18]{};
+  const bool ok=read && read(values,static_cast<size_t>(count));
   if (handle) dlclose(handle);
   if (!ok) { Fail(env,"Diagnostic counter API absent"); return nullptr; }
-  jlong copy[6];
-  for (size_t i=0;i<6;++i) copy[i]=static_cast<jlong>(values[i]);
-  auto result=env->NewLongArray(6);
-  env->SetLongArrayRegion(result,0,6,copy);
+  jlong copy[18];
+  for (int i=0;i<count;++i) copy[i]=static_cast<jlong>(values[i]);
+  auto result=env->NewLongArray(count);
+  env->SetLongArrayRegion(result,0,count,copy);
   return result;
 }
 extern "C" JNIEXPORT void JNICALL
@@ -82,8 +85,11 @@ struct Range { uintptr_t begin, end; } readable[8192];
 size_t range_count;
 uintptr_t frames[40];
 std::atomic<int> frame_count{0};
+std::atomic<long> sampled_timer_slack{0};
 static_assert(std::atomic<int>::is_always_lock_free);
 void Sample(int, siginfo_t*, void* raw) {
+  const int saved_errno=errno;
+  sampled_timer_slack.store(syscall(SYS_prctl,PR_GET_TIMERSLACK,0,0,0),std::memory_order_relaxed);
   auto& context = static_cast<ucontext_t*>(raw)->uc_mcontext;
   constexpr uintptr_t address_mask = 0x0000FFFFFFFFFFFFULL;
   frames[0] = context.pc & address_mask;
@@ -100,6 +106,7 @@ void Sample(int, siginfo_t*, void* raw) {
     if (next <= fp) break;
     fp = next;
   }
+  errno=saved_errno;
   frame_count.store(count, std::memory_order_release);
 }
 }
@@ -134,6 +141,7 @@ Java_org_ssf2t_hdremix_touchtest_LiveThreadEvidenceInstrumentation_nativeThreadF
   if (!count) return env->NewStringUTF("Sampling timed out; handler retained");
   sigaction(signal, &old, nullptr);
   std::ostringstream out;
+  out<<"thread="<<tid<<" timer_slack_ns="<<sampled_timer_slack.load()<<'\n';
   for (int i = 0; i < count; ++i) {
     Dl_info module{};
     if (dladdr(reinterpret_cast<void*>(frames[i]), &module))
