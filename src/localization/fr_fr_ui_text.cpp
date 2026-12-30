@@ -1136,7 +1136,10 @@ Invalid state	État invalide
 Load	Charger
 Cancel loading	Annuler le chargement
 Stage %d - Campaign %d - Difficulty %d	Stage %d - Campagne %d - Difficulté %d
-Arcade only. Loading reconstructs the campaign and may take as long as the saved play time.	Arcade uniquement. Le chargement reconstruit la campagne et peut durer autant que le temps de jeu sauvegardé.
+Arcade only.	Arcade uniquement.
+Loading state...	Chargement de l’état...
+Could not initialize the saved fight resources.	Impossible de préparer les ressources du combat sauvegardé.
+Could not restore the saved fight state.	Impossible de restaurer le combat sauvegardé.
 Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.	Arcade hors ligne : F4 ouvre les emplacements. À la manette, utilisez Back + Start.
 Open the save-state slots.	Ouvre les emplacements de sauvegarde.
 Saves to the Quick Save slot.	Enregistre dans l’emplacement de sauvegarde rapide.

@@ -39,6 +39,7 @@
 #include "log_filter.h"
 #include "netplay/determinism.h"
 #include "netplay/fight_snapshot.h"
+#include "save_states/native_entry.h"
 #include "netplay/frame_stats.h"
 #include "netplay/frame_zero.h"
 #include "netplay/guest_netplay.h"
@@ -2271,6 +2272,32 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
         if (user < -1 || user > 3) return false;
         owner = uint32_t(user + 1);
         return true;
+      }, [](void* opaque, std::vector<uint8_t>& state) {
+        auto& a = *static_cast<Access*>(opaque);
+        const auto saved = a.ctx;
+        GuestSimulation<G> simulation(a.ctx, a.base, a.calls, np::FrameKind::kRollbackFrame);
+        const bool ok = simulation.Save(state);
+        a.ctx = saved;
+        return ok;
+      }, [](void* opaque, const ssf2t::save_states::Archive& archive) {
+        auto& a = *static_cast<Access*>(opaque);
+        const auto saved = a.ctx;
+        const auto block = ssf2t::LoadBE32(a.base, G::kFighterBlockPointer);
+        const auto work = ssf2t::LoadBE32(a.base, G::kFightWork);
+        bool ok = np::PointerUsable(block) && np::PointerUsable(work);
+        for (auto offset : np::kFighterOffsets)
+          ok = ok && *ssf2t::GuestHost(a.base, block + offset + 0x39d) == archive.guest_snapshot[offset + 0x39d];
+        ok = ok && ssf2t::LoadBE16(ssf2t::GuestHost(a.base, work + 1152), 0) == archive.metadata.stage;
+        GuestSimulation<G> simulation(a.ctx, a.base, a.calls, np::FrameKind::kRollbackFrame);
+        std::vector<uint8_t> before, readback;
+        if (ok) ok = simulation.Save(before) && before.size() == archive.guest_snapshot.size();
+        if (ok) {
+          ok = simulation.Load(archive.guest_snapshot) && simulation.Save(readback) && readback == archive.guest_snapshot;
+          if (!ok) simulation.Load(before);
+        }
+        if (ok) ssf2t::StoreBE32(a.base, G::kFrameCounter, archive.metadata.frames);
+        a.ctx = saved;
+        return ok;
       }});
       if (action == ssf2t::save_states::FrameAction::kReplay) {
         calls.step(ctx, base);

@@ -1133,7 +1133,10 @@ Invalid state	Estado inválido
 Load	Carregar
 Cancel loading	Cancelar carregamento
 Stage %d - Campaign %d - Difficulty %d	Cenário %d - Campanha %d - Dificuldade %d
-Arcade only. Loading reconstructs the campaign and may take as long as the saved play time.	Somente Arcade. O carregamento reconstrói a campanha e pode levar o mesmo tempo de jogo salvo.
+Arcade only.	Somente Arcade.
+Loading state...	Carregando estado...
+Could not initialize the saved fight resources.	Não foi possível inicializar os recursos da luta salva.
+Could not restore the saved fight state.	Não foi possível restaurar o estado da luta salva.
 Offline Arcade: F4 opens slots. Back + Start opens slots with a controller.	Arcade offline: F4 abre os slots. No controle, use Back + Start.
 Open the save-state slots.	Abre os slots de estados salvos.
 Saves to the Quick Save slot.	Grava no slot de salvamento rápido.

@@ -21,6 +21,7 @@
 #include "invite_lifecycle.h"
 #include "localization/ui_text.h"
 #include "match_input.h"
+#include "save_states/runtime.h"
 #if defined(_WIN32)
 #include "character/select_activity.h"
 #include "netplay/guest_netplay.h"
@@ -403,7 +404,8 @@ struct PlayerMatchHooks {
   static void PadPoll(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
     const int32_t user = ctx.r3.s32;
     const uint32_t state = ctx.r4.u32;
-    if (state && ssf2t::ReadPhase1bMenuPad(base, user, GuestPtr(base, state))) {
+    if (state && (ssf2t::save_states::ReadInitializationPad(base, user, GuestPtr(base, state)) ||
+                  ssf2t::ReadPhase1bMenuPad(base, user, GuestPtr(base, state)))) {
       ctx.r3.u64 = 0;
       return;
     }

@@ -433,7 +433,6 @@ struct NetHooks {
     const int32_t slot = ctx.r3.s32;
     if (std::string_view(G::kName) == "tu023") {
       if (const auto answer = ssf2t::save_states::QueryMenu(uint32_t(slot), base)) {
-        if (slot == 80) ssf2t::save_states::CaptureNativeEntry(ctx, base);
         ctx.r3.u64 = *answer;
         return;
       }
