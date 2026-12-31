@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "character/evil_ryu_actions.h"
+#include "character/ultra_move_storage.h"
 #include "character/evil_ryu_sprites.h"
 #include "guest_memory.h"
 
@@ -671,9 +672,43 @@ void TestRealData() {
   }
 }
 
+void TestPersistentWalkRows() {
+  std::vector<uint8_t> native(512, 0x52), encoded = native;
+  PersistentWalkRows rows, decoded;
+  Check(rows.Append(encoded) && encoded == native, "no movement references keep the native payload unchanged");
+  Check(PersistentWalkRows::Read(encoded, native.size(), decoded) && !decoded.mask,
+        "older native-only states decode without invented movement rows");
+  rows.mask = 9;
+  for (int slot : {0, 3}) {
+    rows.row[slot][0] = 3; rows.row[slot][1] = 0x98;
+    rows.row[slot][4] = 0xfd; rows.row[slot][5] = 0x98;
+    rows.row[slot][12] = uint8_t(slot + 1);
+  }
+  Check(rows.Append(encoded) && encoded.size() == native.size() + PersistentWalkRows::kEncodedBytes,
+        "referenced movement scalars have a fixed bounded tail");
+  Check(PersistentWalkRows::Read(encoded, native.size(), decoded) && decoded.mask == rows.mask && decoded.row == rows.row,
+        "movement rows round trip without host pointers");
+  Check(std::equal(native.begin(), native.end(), encoded.begin()), "resource tail never modifies native state bytes");
+  auto invalid = encoded; invalid[native.size()] ^= 1;
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "unknown resource tag refused");
+  invalid = encoded; invalid[native.size() + 11] = 2;
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "unknown resource version refused");
+  invalid = encoded; invalid[native.size() + 15] = 16;
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "unknown row-mask bits refused");
+  invalid = encoded; invalid[native.size() + 16 + 16] = 1;
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "unreferenced row payload refused");
+  invalid = encoded; invalid.pop_back();
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "truncated movement row refused");
+  invalid = encoded; invalid[native.size() + 16] = invalid[native.size() + 17] = 0;
+  Check(!PersistentWalkRows::Read(invalid, native.size(), decoded), "missing movement speeds refused");
+  invalid = native; auto bad = rows; bad.mask = 16;
+  Check(!bad.Append(invalid) && invalid == native, "invalid resources leave the capture unchanged");
+}
+
 }  // namespace
 
 int main() {
+  TestPersistentWalkRows();
   TestActions();
   TestPack();
   TestWalk();

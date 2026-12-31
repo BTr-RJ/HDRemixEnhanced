@@ -348,6 +348,14 @@ FrameAction BeforeFrame(const FrameAccess& f) {
       }
       return FrameAction::kLive;
     }
+    // Asset completion precedes the first native fighter-initialization tick.
+    // Let that tick establish local sprite/collision ownership before applying
+    // references from a persistent snapshot.
+    const auto block = LoadBE32(f.base, G::kFighterBlockPointer);
+    for (auto offset : netplay::kFighterOffsets)
+      if (!*GuestHost(f.base, block + offset) ||
+          !netplay::PlausibleGuestPointer(LoadBE32(GuestHost(f.base, block + offset + 0x34), 0)))
+        return FrameAction::kLive;
     if (Describe(f.base).initial_state != pending->metadata.initial_state ||
         !f.restore || !f.restore(f.opaque, *pending)) {
       Cancel("Could not restore the saved fight state.");
