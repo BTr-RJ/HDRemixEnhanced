@@ -349,7 +349,8 @@ if(WIN32)
     add_executable(ssf2t_hd_remix WIN32 ${SSF2T_SOURCES})
 elseif(ANDROID)
     add_library(ssf2t_hd_remix SHARED ${SSF2T_SOURCES}
-        packaging/android/sdl_main.cpp packaging/android/touch_input.cpp)
+        packaging/android/sdl_main.cpp packaging/android/touch_input.cpp
+        src/android/audio_barrier_hook.cpp)
     set_source_files_properties("${REXGLUE_SHARE_DIR}/windowed_app_main_sdl.cpp" PROPERTIES
         COMPILE_DEFINITIONS "main=ssf2t_rex_main;REXGLUE_ANDROID_APP_ID=\"ssf2t_hd_remix\"")
     target_link_libraries(ssf2t_hd_remix PRIVATE android log)

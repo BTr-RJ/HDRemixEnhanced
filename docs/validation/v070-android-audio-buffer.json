@@ -1,5 +1,5 @@
 {
-  "status": "PRIVATE CANDIDATE; acoustic latency/user acceptance pending; overall v0.70 NO-GO",
+  "status": "SUPERSEDED by v070-android-audio-barrier.json; queue20 alone did not eliminate user-reported cuts",
   "date": "2026-12-30",
   "device": "Moto Edge 50 Pro",
   "serial": "0089096303",

@@ -1,4 +1,42 @@
-# Musica original no Android: fila de reproducao
+# Áudio original no Android — revisão de 31/12
+
+A barreira dos workers XACT TU023 (`839CBC70`) continha uma espera ativa cuja
+instrução `db16cyc` foi traduzida como uma operação vazia. As pilhas preservadas
+mostram os dois renderers nessa barreira; a captura do escalonador registra
+alternância de cerca de 16 ms na mesma CPU durante um corte.
+
+O hook Android conserva os acessos voláteis, sinais, condições de liberação e
+efeitos nos registros da tradução. Apenas a cada 64 consultas sem progresso
+cede a CPU por uma espera de 1 µs. Não altera relógio guest, simulação, inputs
+ou GGPO. O contrato com PPCContext e hook reais passou 1.026 verificações,
+incluindo as 63 máscaras válidas e 64 encontros atrasados.
+
+O primeiro ensaio físico manteve fila28/SDL256 do controle: cinco minutos sem
+silêncio; execução completa de452s também sem silêncio e saída pelo menu sem
+threads guest/SDL/GPU. Fila8/SDL960 ainda teve um bloco silencioso em cinco
+minutos e intervalo máximo de50,8ms. A configuração atual usa fila12 (64ms)
+e pedidoSDL256, preservando overrides. O Moto aceitou buffer512 e reportou29ms;
+isso não é medição de latência acústica total.
+
+A janela de303,402s incluiu menu, luta com comandos e transições:56886blocos,
+zero silêncio e intervalo máximo de36,1ms. O CSV completo foi recuperado após
+desconexãoADB:301amostras, mesmoPID, nenhuma janela sem progresso. Não foi
+necessário repetir essa medição. O agregado prolongado inclui longa suspensão
+em segundo plano e135blocos silenciosos fora da janela; não é aceito como
+desempenho em primeiro plano. A retomada exige verificação direcionada.
+
+O APK limpo não contém API/contadores privados de áudio. Sua instalação
+preservou os57arquivos de perfil porSHA256 e o certificado original. Os patches
+0030/0031 foram aplicados a fontes canônicos; somente AudioSystem eSDL foram
+religados sobre os demais objetos preservados. Não há captura de música.
+
+Evidência: [validação atual](validation/v070-android-audio-barrier.json).
+Não é homologação doPOCOF6 nem aprovação geral de publicação da v0.70.
+
+## Histórico supersedido — fila20, 30/12
+
+A seção abaixo registra a mitigação anterior. A fila20 isolada não eliminou
+os cortes relatados pelo usuário e foi substituída pela revisão acima.
 
 Candidata privada em validacao. Nao e homologacao geral da v0.70.
 

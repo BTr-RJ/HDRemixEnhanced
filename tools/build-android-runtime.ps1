@@ -74,6 +74,7 @@ $platformPatches += Join-Path $patchRoot 'rexglue-android\0027-android-stereo-ou
 $platformPatches += Join-Path $patchRoot 'rexglue-android\0028-android-bounded-swapchain-acquire.patch'
 $platformPatches += Join-Path $patchRoot 'rexglue-android\0029-android-cooperative-guest-exit.patch'
 $platformPatches += Join-Path $patchRoot 'rexglue-android\0030-android-audio-queue-margin.patch'
+$platformPatches += Join-Path $patchRoot 'rexglue-android\0031-android-audio-output-blocks.patch'
 
 # Unwind overlapping patches in a temporary index to identify missing patches
 # without touching the SDK worktree or its real index.

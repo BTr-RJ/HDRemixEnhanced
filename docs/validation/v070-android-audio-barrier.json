@@ -1,0 +1,58 @@
+{
+  "status": "TARGETED FOREGROUND ACCEPTANCE PASSED; complete release and focused resume qualification pending",
+  "date": "2026-12-31",
+  "device": "Moto Edge 50 Pro",
+  "cause_evidence": [
+    "Both XACT renderers sampled inside TU023 barrier 839CBC70.",
+    "Existing scheduler trace shows roughly 16ms alternating execution on CPU7 during the captured cut.",
+    "The translated db16cyc pause was empty; the hook preserves guest flag/register semantics and sleeps 1us after 64 unsuccessful polls."
+  ],
+  "hook_contract": {
+    "hook_sha256": "6a8564106e18c22cd3041083106ff6de69061d875598cb3d4b4d422d51bb2d36",
+    "binary_sha256": "560718c5d2edfff27f8644143fdff5d7e35b8fb952231df347c3cb95a570fc58",
+    "result": "PASS checks=1026 masks=63 delayed_rendezvous=64 host_sleeps=967",
+    "scope": "Actual PPCContext and hook; literal original barrier oracle for all valid 6-worker masks and 64 delayed two-worker rendezvous. Sleep is supplied by the harness."
+  },
+  "foreground_window": {
+    "rows": 301,
+    "seconds": 303.402,
+    "submitted": 56886,
+    "silent": 0,
+    "max_gap_us": 36062.239,
+    "final_submitted": "88840",
+    "no_progress_windows": []
+  },
+  "window_sha256": "566a9a85b980ffce589b564d5210bd38dda5e9dff693a86fc3fadbc1f6d9d513",
+  "window_recovered_after_adb_disconnect": true,
+  "verified_pid_before_after": 2592,
+  "configuration": {
+    "queue_blocks": 12,
+    "samples_per_block": 256,
+    "rate_hz": 48000,
+    "queue_budget_ms": 64,
+    "sdl_requested_sample_frames": 256,
+    "device_buffer_sample_frames": 512,
+    "device_reported_latency_ms": 29.0,
+    "acoustic_latency_measured": false,
+    "explicit_overrides_preserved": true
+  },
+  "clean_install": {
+    "apk_sha256": "c9f90a64903dab79eacfa7997458f184766f72887e38bf6d5093e73d9f22a8f9",
+    "runtime_sha256": "a05635577950709d270f01e74d68cb7d22d0f18b3e51b957214b1701e88533f6",
+    "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+    "files_before": 57,
+    "files_after": 57,
+    "missing": [],
+    "added": [],
+    "changed": [],
+    "unchanged_files": 57,
+    "diagnostic_api_removed": true,
+    "guest_and_audio_clocks_unchanged": true
+  },
+  "limits": [
+    "Foreground window only; no universal silence-free or acoustic-latency claim.",
+    "The prolonged session included a long background/disconnected interval and recorded 135 silent blocks outside the accepted window; that aggregate is not foreground performance evidence. A targeted resume check remains required.",
+    "The POCO F6-specific exit report is not reproduced."
+  ],
+  "published": false
+}
