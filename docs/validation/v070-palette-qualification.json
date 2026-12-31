@@ -1,0 +1,53 @@
+{
+  "status": "PASS combined contract coverage and reviewed physical regressions",
+  "coverage": {
+    "platforms": [
+      "Windows x64",
+      "Linux x64",
+      "Android ARM64"
+    ],
+    "styles": [
+      "Classic Arcade",
+      "HD Remix"
+    ],
+    "screens": [
+      "selection",
+      "VS",
+      "fight",
+      "post-fight"
+    ],
+    "policies": [
+      "classic",
+      "alternate/remix",
+      "random"
+    ],
+    "characters": [
+      "normal roster",
+      "Akuma",
+      "Evil Ryu",
+      "Violent Ken"
+    ],
+    "indices": 10,
+    "random_colour": "Selected once and retained across rounds of the same fight"
+  },
+  "contracts": {
+    "palette-win-tests.log": "9a58aa15fa9df3778ce936b7bf7a562fe9cb64d757e33d31a27a5d1d9466f030",
+    "palette-linux-tests.log": "523484e1f830f0b04d589382a2980a0437b459b5f0eccdf2480210d727499660",
+    "palette-moto-tests.log": "a220be204d39fdce18b38be879a06df022e3353e4f3d2159d8589af4c5f8984f",
+    "palette-outro-adapter-after.log": "b8c4a9678cceaeb3abab3cbb67aeef31751c6f2fea882cb2ac441d8bf9a41f8f",
+    "palette-outro-adapter-focal.log": "6f3abf306c5f8d3b510b2502a55b47db134d894e13de98ad374cee18d980f9c6",
+    "palette-outro-adapter-moto.log": "891dc81199114bdac31e816fe57635a30c4e19ccd627c98df9d51b40ee5a9e8d"
+  },
+  "physical_indices": {
+    "v070-palette-mirrors.json": "694c1d4b0541e64c270c31e31b67b485a0f5aee809daa8f86242eca40a4139f1",
+    "v070-moto-palette-sequences.json": "e2cb62a521d782e6b7ea83ceadacbc482e0daf6823d9750958e7fa29402a7396",
+    "v070-moto-mirrors.json": "6d73d1daa45e5a14f1950f14ebb70297c840f1f1256387e8e08fb779346e2810",
+    "v070-linux-mirror-current.json": "89a681b659233e1a8df61fd2ba58de2485ea18f83f28516ae8cb0bf6eb0c51f0",
+    "v070-linux-arcade-palettes.json": "7bfbf839f44364f70055ca861cbd0ede097e12b95f14356b847d5df00f49d575",
+    "v070-palette-ko-tail.json": "df4c5534acf1266c5da49934c00032763c01885e2aea8698104009421dac8ea7"
+  },
+  "scope": "Exhaustive palette-policy/index contracts on each architecture, actual draw adapter page-restoration contracts and the already reviewed physical screen sequences. This is not a claim of physically playing every Cartesian combination.",
+  "preservation": "Effective colours are borrowed only during drawing and all touched guest pages are restored, including exceptions. No game assets or deterministic simulation bytes were modified to recolour portraits.",
+  "exclusions": "Old mislabeled navigation and stale Linux captures remain in history and do not count as acceptance. Later confirmed captures are indexed separately.",
+  "publication": false
+}
