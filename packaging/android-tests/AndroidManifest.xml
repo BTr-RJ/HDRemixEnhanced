@@ -26,4 +26,6 @@
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
     <instrumentation android:name=".AudioSchedulingTrialInstrumentation"
         android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
+    <instrumentation android:name=".SignedUpdateInstrumentation"
+        android:targetPackage="org.ssf2t.hdremix.dev" android:functionalTest="true" />
 </manifest>
