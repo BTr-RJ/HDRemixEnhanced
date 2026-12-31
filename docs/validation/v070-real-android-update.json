@@ -1,0 +1,56 @@
+{
+  "status": "PASS real signed Android 65000 -> 70000 and bounded launcher preservation checks",
+  "date": "2026-12-31",
+  "device": "Moto Edge 50 Pro",
+  "package": "org.ssf2t.hdremix.dev",
+  "certificate_sha256": "d17878776a791c9850464767579531f9c8994486bd4f0f8144ed49063ecd46d6",
+  "before": {
+    "uid": 10533,
+    "version_code": 65000,
+    "debuggable": false,
+    "apk_sha256": "36e191e0d467cbfb982b629f02501a35264b7c7e9538bdec6c3db9d16ce501b5"
+  },
+  "after": {
+    "uid": 10533,
+    "version_code": 70000,
+    "debuggable": false,
+    "apk_sha256": "3d4bf4ca1e89e4cab8fadc6b201eb8d222a32f51fb3619084d4f31beb7c7941b"
+  },
+  "unchanged_files": 59,
+  "data_cleared": false,
+  "app_uninstalled": false,
+  "baseline_preparation": "Same-certificate private debuggable predecessor allowed installing the official 65000 APK without removing data. That bridge is not a release artifact.",
+  "retained": {
+    "settings_and_controls": true,
+    "epic_keychain_preferences": true,
+    "epic_account_files": true,
+    "save_slots": [
+      0,
+      1,
+      4,
+      6
+    ],
+    "original_game_files": true,
+    "additional_characters": true,
+    "soundtrack_selection": true,
+    "inactive_silent_test_pack": true
+  },
+  "launcher_checks": {
+    "epic": "Connected again with retained account without browser authentication",
+    "controls": "Saved controls shown: size 110%, edge distance 44%, stick height 0%",
+    "soundtrack": "Original Soundtrack selection retained; inactive fixture listed after update"
+  },
+  "direct_state_evidence_reused": "v070-save-state-extra-resources.json: identical native game image 28f5992e; only classes.dex changed for the Activity resume fix.",
+  "screenshot_sha256": {
+    "touch-tests/update-real065-launcher-20261231.png": "580996e0039af57dad837a827d42b850d1328a665c67bec578ef8d49ae9d52a3",
+    "touch-tests/update-real070-controls-20261231.png": "97294de21ea63a641365dd9a2415e3eb53560475dafde44836892ac317cf9790",
+    "touch-tests/update-real070-epic-20261231.png": "2f199c9a675f85000f7c1c05badcec34bbe5c7e4fc09db492348547cdb13ad3c",
+    "touch-tests/update-real070-pack-list-20261231.png": "2830e29dbb6241f147164957563502e4a46a75fda23cb0d9064bc9c7e0de3ac3"
+  },
+  "limits": [
+    "ADB exercised a real signed OS update, not the public network updater feed. Public feed/download installation remains a separate release verification.",
+    "Existing unreleased input-journal save files remain preserved but are incompatible with direct format 4.",
+    "The test pack contains only silence and was never selected. No user music was copied or recorded."
+  ],
+  "published": false
+}
