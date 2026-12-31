@@ -37,7 +37,7 @@ are gated while restoration initializes resources; normal account records are
 not rolled back. Cross-platform/version save portability is not advertised.
 
 Direct restart loads passed on Windows x64, Linux x64 and Moto ARM64. Multiple
-slots and Quick Save/Quick Load were exercised. A Windows Arcade campaign saved
+slots and Quick Save/Quick Load were exercised. Classic Arcade also passed a format-4 cold load in a new Windows process, followed by normal menu exit. A Windows Arcade campaign saved
 at its second opponent resumed in a new process and reached the ending credits.
 See [the bounded evidence and remaining limits](validation/v070-save-state-direct.json).
 The overall release remains NO-GO pending the other release gates.

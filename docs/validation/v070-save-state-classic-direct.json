@@ -1,0 +1,46 @@
+{
+  "status": "PASS direct Classic Arcade cold load and subsequent native menu exit",
+  "format": 4,
+  "source_pid": 32716,
+  "restart_pid": 3288,
+  "saved_frame": 5439,
+  "file_bytes": 237628,
+  "sha256": "c0d09f535be848e5f6c9f37e4633670bee6c7b0665d9be0192dcc4c45bad2003",
+  "style": 0,
+  "difficulty": 1,
+  "readback": "Production load verified the complete snapshot before resuming simulation",
+  "live_offline_observations": [
+    {
+      "time": 1798738768.6933641,
+      "phase": 0,
+      "frame": 6893,
+      "mode": 0,
+      "net_active": 0,
+      "work": "0xfc2a0000",
+      "fighter_block": "0xfc2a0000",
+      "difficulty": 1,
+      "difficulty_option": 1,
+      "style": 0,
+      "stage_word": 917504,
+      "ladder_word": 1,
+      "characters": [
+        0,
+        14
+      ],
+      "wins": [
+        0,
+        1
+      ]
+    }
+  ],
+  "original_file_retained": true,
+  "source_process_end": "Existing Windows close-window path; not used as a native teardown acceptance",
+  "restored_process_end": "Native menu, clean exit 2026-12-31 14:41:51.526",
+  "inputs": "Ordinary controller mailbox and guarded F5/F12 shortcuts; game memory observed read-only",
+  "files": {
+    "state-probe\\direct-classic-final-a\\offline\\save_states\\slot-0.hdrstate": "c0d09f535be848e5f6c9f37e4633670bee6c7b0665d9be0192dcc4c45bad2003",
+    "state-probe\\direct-classic-final-a\\game.log": "a3ba43323df595c44847aeaef3e99aa027ecb74c8026babe29dd4811b083ffb3",
+    "state-probe\\direct-classic-final-restart-a\\game.log": "87a66846d1c1a2b719fac0cb904c351ada68516db0c78ec219d9bf9f220fcfa1",
+    "state-probe\\direct-classic-final-restart-a\\progress-observer.jsonl": "bf8207923c6bf45585565a2c1b1d225fec57fa0e048ccb041303bb37dd6fcac0"
+  }
+}

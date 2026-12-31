@@ -105,8 +105,8 @@
   "limits": [
     "Arcade only; Training/local Versus persistent state has not been validated.",
     "No general cross-architecture or cross-version portability claim.",
-    "Score is contained in the title state; a separate numerical score observation is still pending.",
-    "Cold resource initialization is not instantaneous.",
-    "The complete GGPO/profile/topology and palette matrices, real Android 65000-to-70000 update and external RecompLauncher acceptance remain open."
-  ]
+    "No separate numerical score field has been identified or verified. Metadata.score is reserved and is not displayed as a preserved score.",
+    "Cold resource initialization is not instantaneous."
+  ],
+  "classic_direct": "v070-save-state-classic-direct.json"
 }
