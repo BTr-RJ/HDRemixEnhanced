@@ -278,6 +278,13 @@ public final class MainActivity extends SDLActivity {
 
     @Override
     protected void onResume() {
+        // Marquee can edit the layout while this paused SDL instance remains
+        // alive. Refresh it before native execution resumes, including a
+        // settings icon that the player enabled again from the launcher.
+        if (gameOptions != null) {
+            if (touchPad != null) gameOptions.applyTouch(touchPad);
+            updateTouchVisibility();
+        }
         super.onResume();
         EosBridgeHost.setForeground(true);
         preferGameRefreshRate();

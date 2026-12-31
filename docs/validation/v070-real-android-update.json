@@ -14,7 +14,7 @@
     "uid": 10533,
     "version_code": 70000,
     "debuggable": false,
-    "apk_sha256": "3d4bf4ca1e89e4cab8fadc6b201eb8d222a32f51fb3619084d4f31beb7c7941b"
+    "apk_sha256": "384d57e6c84688f13cf0afcdae84e1e2a80125510130aaef47a484cb95f03c4d"
   },
   "unchanged_files": 59,
   "data_cleared": false,
@@ -52,5 +52,9 @@
     "Existing unreleased input-journal save files remain preserved but are incompatible with direct format 4.",
     "The test pack contains only silence and was never selected. No user music was copied or recorded."
   ],
-  "published": false
+  "published": false,
+  "final_payload_revalidated": true,
+  "final_evidence": "real-android-update-final/real-upgrade.json",
+  "final_touch_resume": "v070-android-resume-settings.json",
+  "prior_payload_evidence_retained": "real-android-update/real-upgrade.json"
 }

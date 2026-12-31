@@ -1,0 +1,47 @@
+{
+  "status": "PASS directed launcher control-setting resume and native exit",
+  "date": "2026-12-31",
+  "apk_sha256": "384d57e6c84688f13cf0afcdae84e1e2a80125510130aaef47a484cb95f03c4d",
+  "changed_apk_entries": [
+    "classes.dex"
+  ],
+  "native_game_and_runtime_unchanged": true,
+  "pid": 13484,
+  "same_activity_process_for_each_resume": true,
+  "checks": [
+    {
+      "state": "initial",
+      "settings_visible": true,
+      "xml_sha256": "9a5843c3ca3bd783eda97e67605b4e03747f13a7206ae16f4274360a73f6bffd"
+    },
+    {
+      "state": "hidden",
+      "settings_visible": false,
+      "xml_sha256": "78d4957a989ef9b3b077f0b00eaa69c98b30afd722fc041dd43a4449676e93d4"
+    },
+    {
+      "state": "enabled",
+      "settings_visible": true,
+      "xml_sha256": "9a5843c3ca3bd783eda97e67605b4e03747f13a7206ae16f4274360a73f6bffd"
+    }
+  ],
+  "preferences_restored": true,
+  "original_preferences": {
+    "touch_size": 110,
+    "touch_inset": 44,
+    "stick_lift": 0,
+    "button_lift": 0,
+    "touch_opacity": 100,
+    "left_handed": false,
+    "hide_with_gamepad": true,
+    "show_settings_icon": null,
+    "touch_layout_v1": null
+  },
+  "native_exit": {
+    "time": "2026-12-31 14:04:52.925",
+    "guest_sdl_gpu_audio_threads_remaining": false
+  },
+  "test_infrastructure_note": "The first cleanup attempt was correctly rejected while the native exit dialog still selected No. The existing successful hide/show assertions were retained; a normal confirmation completed exit. The failed observation is preserved separately.",
+  "scope": "Reapply existing touch layout and settings icon before SDL resumes; no per-frame allocation or simulation/rollback changes.",
+  "published": false
+}
