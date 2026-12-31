@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "save_states/runtime.h"
+#include "character/ultra_move_storage.h"
 #include "updater/sha256.h"
 #include <chrono>
 #include <cstdlib>
@@ -2263,7 +2264,8 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
         auto& a = *static_cast<Access*>(opaque);
         const auto saved = a.ctx;
         GuestSimulation<G> simulation(a.ctx, a.base, a.calls, np::FrameKind::kRollbackFrame);
-        const bool ok = simulation.Save(state);
+        bool ok = simulation.Save(state);
+        if (ok) ok = ssf2t::character::CapturePersistentUltraResources(a.base, state);
         a.ctx = saved;
         return ok;
       }, [](void* opaque, const ssf2t::save_states::Archive& archive) {
@@ -2276,11 +2278,27 @@ void FightStep(PPCContext& ctx, uint8_t* base, const GuestCalls& calls) {
           ok = ok && *ssf2t::GuestHost(a.base, block + offset + 0x39d) == archive.guest_snapshot[offset + 0x39d];
         ok = ok && ssf2t::LoadBE16(ssf2t::GuestHost(a.base, work + 1152), 0) == archive.metadata.stage;
         GuestSimulation<G> simulation(a.ctx, a.base, a.calls, np::FrameKind::kRollbackFrame);
-        std::vector<uint8_t> before, readback;
-        if (ok) ok = simulation.Save(before) && before.size() == archive.guest_snapshot.size();
+        std::vector<uint8_t> before, before_full, readback, restored = archive.guest_snapshot;
+        if (ok) ok = simulation.Save(before);
+        if (ok) { before_full = before; ok = ssf2t::character::CapturePersistentUltraResources(a.base, before_full); }
         if (ok) {
-          ok = simulation.Load(archive.guest_snapshot) && simulation.Save(readback) && readback == archive.guest_snapshot;
-          if (!ok) simulation.Load(before);
+          ok = ssf2t::character::PreparePersistentUltraResources(
+              a.base, archive.metadata.character, restored, before.size());
+          if (!ok) REXLOG_INFO("Direct state resource preparation refused native={} stored={}", before.size(), archive.guest_snapshot.size());
+        }
+        if (ok) {
+          ok = simulation.Load(restored) && simulation.Save(readback) &&
+               ssf2t::character::CapturePersistentUltraResources(a.base, readback) && readback == archive.guest_snapshot;
+          if (!ok) {
+            const auto count = std::min(readback.size(), archive.guest_snapshot.size());
+            size_t at = 0;
+            while (at < count && readback[at] == archive.guest_snapshot[at]) ++at;
+            REXLOG_INFO("Direct state readback mismatch offset={} actual={} expected={}", at, readback.size(), archive.guest_snapshot.size());
+            auto rollback = before_full;
+            if (ssf2t::character::PreparePersistentUltraResources(
+                    a.base, archive.metadata.character, rollback, before.size())) simulation.Load(rollback);
+            else simulation.Load(before);
+          }
         }
         if (ok) ssf2t::StoreBE32(a.base, G::kFrameCounter, archive.metadata.frames);
         a.ctx = saved;

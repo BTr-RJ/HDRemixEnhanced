@@ -1,0 +1,44 @@
+{
+  "status": "IMPLEMENTED; Windows/Linux targeted acceptance passed; Moto cold extra-fighter restore pending hardware access",
+  "format": 4,
+  "scope": "Offline direct state restore only. Recreate existing fixed derived animation/collision banks and persist only referenced movement scalars. No input replay or native host pointers.",
+  "optional_resource_tail": {
+    "tag": "ULTROW01",
+    "version": 1,
+    "bytes": 80,
+    "maximum_rows": 4,
+    "scalars_per_row": 8,
+    "scalar_bits": 16
+  },
+  "evidence": {
+    "windows": {
+      "case": "direct-ultra-native-ready-win-c",
+      "character": 17,
+      "saved_frame": 1303,
+      "resaved_frame": 4150,
+      "cold_load": true
+    },
+    "linux": {
+      "pid": 22888,
+      "character": 17,
+      "saved_frame": 906,
+      "resaved_frame": 1203,
+      "file_bytes": 237708,
+      "cold_load": true,
+      "ordinary_inputs": true,
+      "hot_load": true,
+      "guest_fault": false
+    },
+    "android": {
+      "slot": 6,
+      "character": 17,
+      "saved_frame": 7846,
+      "sha256": "ddd6fb151522a44c9beba90b0ffcb98c1a274bd5b519db7e30237b47a3d9f8e2",
+      "cold_load": "PENDING"
+    }
+  },
+  "limitations": [
+    "This checkpoint is not release approval.",
+    "Physical Violent Ken cases and remaining release gates must be checked separately."
+  ]
+}

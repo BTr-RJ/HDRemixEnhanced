@@ -1,5 +1,6 @@
 #include <array>
 #include <cstdint>
+#include <cstring>
 
 #include <rex/hook.h>
 #include <rex/system/kernel_state.h>
@@ -335,14 +336,15 @@ void UseWalkRow(uint8_t* base, uint32_t fighter, WalkRows& rows, Storage::Offset
   GuestStoreBE32(base, fighter + kWalkRow, rows.memory[slot]);
 }
 
+WalkRows& EvilWalkRows() { static WalkRows rows; return rows; }
+WalkRows& ViolentWalkRows() { static WalkRows rows; return rows; }
+
 void UseEvilWalk(uint8_t* base, uint32_t fighter) {
-  static WalkRows rows;
-  UseWalkRow(base, fighter, rows, Storage::kEvilWalk, kEvilWalkForward, kEvilWalkBack);
+  UseWalkRow(base, fighter, EvilWalkRows(), Storage::kEvilWalk, kEvilWalkForward, kEvilWalkBack);
 }
 
 void UseViolentWalk(uint8_t* base, uint32_t fighter) {
-  static WalkRows rows;
-  UseWalkRow(base, fighter, rows, Storage::kViolentWalk, kViolentWalkForward, kViolentWalkBack);
+  UseWalkRow(base, fighter, ViolentWalkRows(), Storage::kViolentWalk, kViolentWalkForward, kViolentWalkBack);
 }
 
 template <typename H>
@@ -1081,6 +1083,97 @@ void LoadGrabRange(PPCContext& ctx, uint8_t* base, PPCFunc* original) {
 }
 
 }  // namespace
+
+namespace {
+uint32_t PersistentWalkAddress(unsigned slot) {
+  return Storage::Address(slot >= 2, slot % 2 ? Storage::kViolentWalk : Storage::kEvilWalk);
+}
+int PersistentWalkSlot(uint32_t address) {
+  for (unsigned slot = 0; slot < PersistentWalkRows::kCount; ++slot)
+    if (address == PersistentWalkAddress(slot)) return int(slot);
+  return -1;
+}
+}
+
+bool CapturePersistentUltraResources(uint8_t* base, std::vector<uint8_t>& state) {
+#if SSF2T_TITLE_UPDATE_IMAGE
+  using G = TitleUpdate023Moves::Netplay;
+  if (!base || base[G::kNetActive] || base[G::kGameMode] != 0) return false;
+  const auto block = LoadBE32(base, G::kFighterBlockPointer);
+  if (!netplay::PlausibleGuestPointer(block)) return false;
+  PersistentWalkRows rows;
+  for (auto offset : netplay::kFighterOffsets) {
+    const auto pointer = LoadBE32(GuestHost(base, block + offset + kWalkRow), 0);
+    const int slot = PersistentWalkSlot(pointer);
+    if (slot < 0) continue;
+    rows.mask |= uint8_t(1u << slot);
+    std::memcpy(rows.row[slot].data(), GuestHost(base, pointer), PersistentWalkRows::kRowBytes);
+  }
+  return rows.Append(state);
+#else
+  (void)base; (void)state; return false;
+#endif
+}
+
+bool PreparePersistentUltraResources(uint8_t* base, const std::array<uint8_t, 2>& characters,
+                                     std::vector<uint8_t>& state, size_t native_bytes) {
+#if SSF2T_TITLE_UPDATE_IMAGE
+  using H = TitleUpdate023Moves;
+  using G = H::Netplay;
+  PersistentWalkRows rows;
+  if (!base || base[G::kNetActive] || base[G::kGameMode] != 0 ||
+      native_bytes < netplay::kArenaSaveSize || !PersistentWalkRows::Read(state, native_bytes, rows)) return false;
+  const auto block = LoadBE32(base, G::kFighterBlockPointer);
+  if (!netplay::PlausibleGuestPointer(block)) return false;
+  uint8_t needed = 0;
+  for (unsigned side = 0; side < characters.size(); ++side) {
+    const auto offset = netplay::kFighterOffsets[side];
+    const int slot = PersistentWalkSlot(LoadBE32(state.data(), offset + kWalkRow));
+    if (slot < 0) continue;
+    if (characters[side] != (slot % 2 ? 18 : 17)) return false;
+    needed |= uint8_t(1u << slot);
+  }
+  // Older private snapshots without a required movement row are refused.
+  // Missing resource state must never be silently replaced by zero bytes.
+  if (rows.mask != needed) return false;
+  for (unsigned side = 0; side < characters.size(); ++side) {
+    const bool evil = characters[side] == 17, violent = characters[side] == 18;
+    if (!evil && !violent) continue;
+    const auto fighter = block + netplay::kFighterOffsets[side];
+    if (U8(base, fighter + kCharacterSlot) != (evil ? kRyuGuestCharacter : kKenGuestCharacter)) return false;
+    const auto pack = LoadBE32(GuestHost(base, fighter + kBoxPack), 0);
+    const auto walk = LoadBE32(GuestHost(base, fighter + kWalkRow), 0);
+    const bool classic = ClassicTable(base, fighter);
+    struct References {
+      uint8_t* base; uint32_t fighter, pack, walk;
+      ~References() {
+        GuestStoreBE32(base, fighter + kBoxPack, pack);
+        GuestStoreBE32(base, fighter + kWalkRow, walk);
+      }
+    } restore{base, fighter, pack, walk};
+    if (evil) {
+      if (!TableFor<H>(base, fighter)) return false;
+      UseEvilPack(base, fighter); UseEvilWalk(base, fighter);
+    } else {
+      if (!ViolentTableFor<H>(base, fighter)) return false;
+      UseViolentPack(base, fighter); UseViolentWalk(base, fighter);
+    }
+    if (LoadBE32(GuestHost(base, fighter + kBoxPack), 0) !=
+        Storage::Address(classic, evil ? Storage::kEvilPack : Storage::kViolentPack)) return false;
+  }
+  for (unsigned slot = 0; slot < PersistentWalkRows::kCount; ++slot) {
+    if (!(needed & (1u << slot))) continue;
+    const auto address = PersistentWalkAddress(slot);
+    std::memcpy(GuestHost(base, address), rows.row[slot].data(), PersistentWalkRows::kRowBytes);
+    auto& cache = slot % 2 ? ViolentWalkRows() : EvilWalkRows();
+    cache.memory[slot / 2] = cache.source[slot / 2] = address;
+  }
+  state.resize(native_bytes);
+  return true;
+#else
+  (void)base; (void)characters; (void)state; (void)native_bytes; return false;
+#endif
+}
 }  // namespace ssf2t::character
 
 REX_HOOK_RAW(base013_sub_82264F78) {
