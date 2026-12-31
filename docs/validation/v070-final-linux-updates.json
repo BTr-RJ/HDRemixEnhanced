@@ -1,0 +1,57 @@
+{
+  "status": "PASS final signed package Standard/Portable updates, SDK preparation and automatic repair",
+  "package_sha256": "22aea1e8265308147f15f2a7f043400ddd31efe14691a4600ebc074ff2240a51",
+  "evidence": {
+    "final-linux-standard-update-result.json": {
+      "mode": "Standard",
+      "from_version": "0.65.0",
+      "to_version": "0.70.0",
+      "protected_files": 60,
+      "protected_files_unchanged": true,
+      "characters_verified": 16,
+      "updater_signature_verified": true,
+      "package_sha256": "22aea1e8265308147f15f2a7f043400ddd31efe14691a4600ebc074ff2240a51",
+      "native_close_verified": true,
+      "scope": "Final signed loopback feed, isolated desktop; public download verification is separate"
+    },
+    "final-linux-portable-result.json": {
+      "mode": "Portable",
+      "from_version": "0.65.0",
+      "to_version": "0.70.0",
+      "protected_files": 60,
+      "protected_files_unchanged": true,
+      "characters_verified": 16,
+      "package_sha256": "22aea1e8265308147f15f2a7f043400ddd31efe14691a4600ebc074ff2240a51",
+      "signature_checks_enforced": true
+    },
+    "final-linux-portable-sdk-result.json": {
+      "mode": "Portable",
+      "from_version": "0.65.0",
+      "to_version": "0.70.0",
+      "protected_files": 60,
+      "protected_files_unchanged": true,
+      "characters_verified": 16,
+      "package_sha256": "22aea1e8265308147f15f2a7f043400ddd31efe14691a4600ebc074ff2240a51",
+      "signature_checks_enforced": true,
+      "sdk_prepare_exit": 0,
+      "sdk_ready_marker": true,
+      "sdk_seconds": 12.117697963999944
+    },
+    "final-linux-sdk-repair-result.json": {
+      "launcher_pid": 18015,
+      "package_sha256": "22aea1e8265308147f15f2a7f043400ddd31efe14691a4600ebc074ff2240a51",
+      "repaired_automatically": true,
+      "file": "evil_ryu_hd_palette.bin",
+      "sha256": "8ff6e5e1284f50659cce0a9e68113ad1588b7e4dfa972022a8fcfa9ee2c255dc",
+      "original_preserved": "/home/deck/.cache/hdremix-v070/update-final/repair-original-evil-ryu-hd-palette.bin",
+      "sdk_selected_data": "/home/deck/.cache/hdremix-v063/final065/install/HDRemixEnhanced.Data",
+      "scope": "Main official bootstrap, managed environment and existing imported game. External RecompLauncher GUI is separate."
+    }
+  },
+  "source_inputs": 660,
+  "characters": 16,
+  "maximum_glibc": "2.30",
+  "required_compatibility": "2.31",
+  "infrastructure": "Host reboot interrupted the first activation after compilation succeeded. Activation reused the completed cache; the virtual QA desktop was recreated. No clean build or product change was required.",
+  "scope": "Original Ed25519 checks, own loopback TLS fixture. Public downloads and external RecompLauncher GUI are separate checks."
+}

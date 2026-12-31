@@ -1,0 +1,50 @@
+{
+  "status": "PASS final signed package: Standard, Portable, payload integrity, SDK and repair",
+  "package_sha256": "90b3712daf4bbea04ed982ec0d615d3fb3240d512de0db985a002e46c52f97be",
+  "from_version": "0.65.0",
+  "to_version": "0.70.0",
+  "standard_protected_files": 36,
+  "standard_close": {
+    "exited": true,
+    "before": {
+      "handle": 262348,
+      "pid": 8052,
+      "responding": true
+    },
+    "close_request_sent": true
+  },
+  "portable": {
+    "version": "0.70.0",
+    "protected_files": 36,
+    "characters": 16,
+    "previous_observer_failure": "Immediate root hash read; later recorded hashes and full ZIP payload validation verify final state. No product code changed.",
+    "root_launcher_sha256": "25C2535B709DDAB8BCAFB5E30C44CE8AF2AF54A04D2B885A1F276F0CCD9087D4",
+    "unchanged": true
+  },
+  "payload_integrity": {
+    "source_files": 1842,
+    "root_files": 6,
+    "characters": 16,
+    "sha256_verified": true
+  },
+  "sdk": {
+    "protected_files": 36,
+    "prepare_exit_code": 0,
+    "preserved": true,
+    "seconds": 74.2136697,
+    "ready": "runtime/0.70.0.ready"
+  },
+  "repair": {
+    "sha256": "8FF6E5E1284F50659CCE0A9E68113AD1588B7E4DFA972022A8FCFA9EE2C255DC",
+    "original_preserved": "C:\\Results\\repair-original-evil-ryu-hd-palette.bin",
+    "file": "evil_ryu_hd_palette.bin",
+    "repaired_automatically": true
+  },
+  "infrastructure": "Offline disposable Sandbox; one warm build cache moved between the two modes; toolchains mapped read-only. Original Ed25519 verification retained.",
+  "observer_notes": [
+    "Standard close observer initially read an unrefreshed window handle; refreshed handle and explicit close request passed.",
+    "Portable observer initially rejected root launcher hash. Recorded settled root payload subsequently matched all six ZIP entries and all source hashes. No product code changed; initial failure retained."
+  ],
+  "scope": "Signed local feed and managed SDK contract. Public downloads and external RecompLauncher GUI are separate checks.",
+  "published": false
+}
