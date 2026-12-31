@@ -1,5 +1,5 @@
 {
-  "status": "IMPLEMENTED; Windows/Linux targeted acceptance passed; Moto cold extra-fighter restore pending hardware access",
+  "status": "TARGETED PASS: Windows/Linux Evil Ryu, Linux Violent Ken and Moto cold Evil Ryu; complete release gates remain separate",
   "format": 4,
   "scope": "Offline direct state restore only. Recreate existing fixed derived animation/collision banks and persist only referenced movement scalars. No input replay or native host pointers.",
   "optional_resource_tail": {
@@ -34,11 +34,28 @@
       "character": 17,
       "saved_frame": 7846,
       "sha256": "ddd6fb151522a44c9beba90b0ffcb98c1a274bd5b519db7e30237b47a3d9f8e2",
-      "cold_load": "PENDING"
+      "cold_load": true,
+      "restored_pid": 21592,
+      "loaded_at": "2026-12-31 12:29:51.012",
+      "apk_sha256": "c9f90a64903dab79eacfa7997458f184766f72887e38bf6d5093e73d9f22a8f9",
+      "file_unchanged_after_load": true,
+      "evidence": "direct-state-probe-build/moto-clean-evil-cold-20261231"
+    },
+    "linux_violent": {
+      "pid": 20805,
+      "source_pid": 19358,
+      "character": 18,
+      "saved_frame": 953,
+      "resaved_frame": 1047,
+      "file_bytes": 237708,
+      "cold_load": true,
+      "ordinary_inputs": true,
+      "sha256": "c320f901ba31bc860ca671ab00a39f532960f010e337843df4190cbb9127505a",
+      "native_exit_code": 0
     }
   },
   "limitations": [
-    "This checkpoint is not release approval.",
-    "Physical Violent Ken cases and remaining release gates must be checked separately."
+    "Directed coverage; cross-architecture save portability is not established.",
+    "This evidence does not close the palette, audio-resume or POCO-specific gates."
   ]
 }
