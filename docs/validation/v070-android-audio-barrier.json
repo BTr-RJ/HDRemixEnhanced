@@ -1,5 +1,5 @@
 {
-  "status": "TARGETED FOREGROUND ACCEPTANCE PASSED; complete release and focused resume qualification pending",
+  "status": "PASS within measured foreground and directed Home/launcher resume scope; general release gates separate",
   "date": "2026-12-31",
   "device": "Moto Edge 50 Pro",
   "cause_evidence": [
@@ -51,8 +51,14 @@
   },
   "limits": [
     "Foreground window only; no universal silence-free or acoustic-latency claim.",
-    "The prolonged session included a long background/disconnected interval and recorded 135 silent blocks outside the accepted window; that aggregate is not foreground performance evidence. A targeted resume check remains required.",
+    "The prolonged earlier aggregate includes background time and 135 silent blocks outside the foreground window. The directed follow-up resumed in the same PID with zero silent blocks; see v070-android-launcher-resume.json.",
     "The POCO F6-specific exit report is not reproduced."
   ],
-  "published": false
+  "published": false,
+  "user_feedback": {
+    "apk_sha256": "c9f90a64903dab79eacfa7997458f184766f72887e38bf6d5093e73d9f22a8f9",
+    "original_music": "Sem cortes e sincronizada",
+    "scope": "Menus and one fight; original music and hit effects"
+  },
+  "resume_evidence": "v070-android-launcher-resume.json"
 }

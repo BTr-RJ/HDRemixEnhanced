@@ -894,6 +894,10 @@ public final class MarqueeActivity extends Activity {
         }
         if (busy || openingGame || gameState != AndroidLauncherFiles.READY) return;
         Intent game = new Intent(this, MainActivity.class);
+        // The launcher can be brought forward while the SDL activity is still
+        // alive behind it. Resume that instance: a second SDL onCreate would
+        // hit SDL's recreation guard and terminate the existing game process.
+        game.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         game.putExtra(OPEN_SOCIAL, social);
         openingGame = true;
         startActivity(game);

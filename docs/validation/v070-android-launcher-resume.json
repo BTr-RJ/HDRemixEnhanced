@@ -1,0 +1,66 @@
+{
+  "status": "PASS: Home, launcher, Play resume the existing native game and audio",
+  "date": "2026-12-31",
+  "pid": 28758,
+  "measurement": {
+    "pid": 28758,
+    "seconds": 91.022,
+    "submitted": 13986,
+    "silent_blocks": 0,
+    "maximum_gap_us": 16383615.618,
+    "runtime_sha256": "a0a02ad8bbbf6746479e4e2f2fa55fee22d6483313f9b7c5dc7baeb3abcf97ea"
+  },
+  "events": [
+    {
+      "event": "foreground-start",
+      "uptime_ms": 325856760,
+      "pid": 28758
+    },
+    {
+      "event": "home-request",
+      "uptime_ms": 325879080
+    },
+    {
+      "event": "resume-request",
+      "uptime_ms": 325891250,
+      "focus": "mCurrentFocus=Window{41a1f13 u0 com.motorola.launcher3/com.android.launcher3.CustomizationPanelLauncher}"
+    },
+    {
+      "event": "resume-focus",
+      "uptime_ms": 325912360,
+      "focus": "mCurrentFocus=Window{1e85eeb u0 org.ssf2t.hdremix.dev/org.ssf2t.hdremix.dev.MainActivity}"
+    },
+    {
+      "event": "measurement-complete",
+      "uptime_ms": 325949260,
+      "pid": 28758,
+      "focus": "mCurrentFocus=Window{1e85eeb u0 org.ssf2t.hdremix.dev/org.ssf2t.hdremix.dev.MainActivity}"
+    }
+  ],
+  "csv_sha256": "fb80c0a75fce2f216eeddce82a121e05251a64aafabf924d13490d5c590cd2eb",
+  "post_resume_samples": 36,
+  "counter_reset": false,
+  "user_feedback": {
+    "apk_sha256": "c9f90a64903dab79eacfa7997458f184766f72887e38bf6d5093e73d9f22a8f9",
+    "original_music": "Sem cortes e sincronizada",
+    "scope": "Menus and one fight; original music and hit effects"
+  },
+  "prior_failure": {
+    "pid": 26946,
+    "exit_reason": "EXIT_SELF status 0",
+    "cause": "Marquee Play created a second live SDL Activity and triggered the existing SDL onCreate recreation guard.",
+    "fix": "Reorder the existing MainActivity to front with SINGLE_TOP; no forced termination or runtime timeout change."
+  },
+  "native_exit": {
+    "time": "2026-12-31 13:03:19.942",
+    "pid": 28758,
+    "guest_sdl_gpu_audio_threads_remaining": false,
+    "submitted_total": 38358,
+    "silent_total": 0
+  },
+  "limits": [
+    "The 16.38-second maximum submission gap includes the intentional background pause; it is not foreground audio latency.",
+    "No acoustic latency measurement or POCO-specific claim."
+  ],
+  "published": false
+}

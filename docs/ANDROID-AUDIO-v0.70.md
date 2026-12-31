@@ -23,7 +23,18 @@ zero silêncio e intervalo máximo de36,1ms. O CSV completo foi recuperado após
 desconexãoADB:301amostras, mesmoPID, nenhuma janela sem progresso. Não foi
 necessário repetir essa medição. O agregado prolongado inclui longa suspensão
 em segundo plano e135blocos silenciosos fora da janela; não é aceito como
-desempenho em primeiro plano. A retomada exige verificação direcionada.
+desempenho em primeiro plano. O seguimento direcionado passou: 91,022 s,
+13.986 blocos e zero silêncio, incluindo Home e retorno pelo launcher no mesmo
+PID 28758. Os contadores continuaram crescentes, sem reiniciar a luta. O intervalo
+máximo de 16,38 s inclui a pausa intencional, não é latência em primeiro plano.
+
+Esse teste revelou um caminho separado: Play criava outra Activity SDL quando
+o jogo permanecia aberto atrás do Marquee. A proteção preexistente do SDL então
+encerrava o processo. Play agora traz a instância existente à frente. Após a
+retomada corrigida, a saída pelo menu finalizou normalmente no mesmo PID, sem
+threads guest/SDL/GPU/áudio remanescentes; 38.358 blocos, zero silêncio no total.
+O usuário também confirmou música original sem cortes e efeitos sincronizados
+nos menus e em uma luta com o APK limpo anterior à alteração do launcher.
 
 O APK limpo não contém API/contadores privados de áudio. Sua instalação
 preservou os57arquivos de perfil porSHA256 e o certificado original. Os patches
