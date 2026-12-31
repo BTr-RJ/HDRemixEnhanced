@@ -1,6 +1,6 @@
 <div align="center">
 
-**0.65 beta.** Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
+**0.70 beta.** GGPO-Next 1.1.0, direct offline Arcade Save States and Android control/audio improvements. [Release notes](docs/RELEASE-NOTES-v0.70.0.md). Edit one song in Marquee, preview a replacement and share a pack. Choose CPU colors for the VS screen and the fight, or enable the classic player color in Classic Arcade. Thanks to [flefevre59200-cloud](https://github.com/saulob/ssf2t-hd-remix-recompiled/issues/27) for suggesting custom music.
 
 # HD Remix Enhanced
 
@@ -21,9 +21,9 @@ RecompLauncher SDK support for Windows and Linux.
 
 **Availability**
 
-**v0.65 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.65.0).
+**v0.70 Public Beta is available for Windows x64, Linux x64 and Android ARM64.** Get the signed packages from the [official download page](https://btr-recomps.com.br/hdremixenhanced/downloads/), with the terms for their Epic components. [Release notes and checksums](https://github.com/BTr-RJ/HDRemixEnhanced/releases/tag/v0.70.0).
 
-See the [0.65 release notes](docs/RELEASE-NOTES-v0.65.0.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.65.0.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
+See the [0.70 release notes](docs/RELEASE-NOTES-v0.70.0.md) and [bilingual announcement](docs/ANNOUNCEMENT-v0.70.0.md). For Windows support, use the [local diagnostic exporter](tools/online-build/export-online-evidence.ps1) after closing the game. Select the affected game log from Marquee → About → Open logs folder with the `-GameLog` option and share only the generated `online-*.txt`.
 
 The [v0.63 announcement in English and Portuguese](docs/ANNOUNCEMENT-v0.63.0.md) covers soundtrack packs and spectator fixes. Update everyone in a Casual room for spectator rotation. Pack selection stays local and takes effect at the next game launch.
 
@@ -33,7 +33,7 @@ Fresh independent installs default to Portable. Standard keeps its existing loca
 
 **Installation → Build files** estimates how much space is recoverable. Clean generated files and objects after a successful installation. **Include build tools** saves more space. The next repair or update may download tools and compile again. Keep the launcher, game and user data. Under RecompLauncher, use its managed installation and updater.
 
-**0.65 includes Evil Ryu and Violent Ken on all three platforms.** Supply only XBLA and TU023. Enable each fighter in **Enhanced**. Installation and repair validate the bundled resources by SHA-256 automatically. See the [fighter guide](docs/ULTRA-PLAYER-SETUP.md). Online play requires the fighter to be enabled and available for both players. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs.
+**0.70 retains Evil Ryu and Violent Ken on all three platforms.** Supply only XBLA and TU023. Enable each fighter in **Enhanced**. Installation and repair validate the bundled resources by SHA-256 automatically. See the [fighter guide](docs/ULTRA-PLAYER-SETUP.md). Online play requires the fighter to be enabled and available for both players. **About → File logging** applies on the next launch. Off disables project file logging. Essential keeps failure and setup reports. Detailed adds session logs.
 
 ## Custom Soundtrack
 
@@ -86,7 +86,7 @@ The Windows ZIP and Linux AppImage include the setup, launch, and language setti
 | Area | SauloB's 0.4.0 | HD Remix Enhanced 0.63 |
 | --- | --- | --- |
 | **Platforms** | Windows x64 and an experimental Linux AppImage. | Adds Android ARM64. Crossplay was tested between every Windows, Linux, and Android pair on EOS Live. |
-| **Online play** | Friend-code matches, a public lobby for finding players, rollback, direct UDP, and relay fallback. | Uses GGPO-Next 1.0 and EOS for crossplay, with direct P2P, Relay, and automatic fallback. Adds three connection profiles, persistent Epic sign-in, Epic friends and invites, and text and voice chat. Windows uses the official Epic overlay. |
+| **Online play** | Friend-code matches, a public lobby for finding players, rollback, direct UDP, and relay fallback. | Uses GGPO-Next 1.1.0 and EOS for crossplay, with direct P2P, Relay, and automatic fallback. Adds three connection profiles, persistent Epic sign-in, Epic friends and invites, and text and voice chat. Windows uses the official Epic overlay. |
 | **Match modes** | Online matches between friends. | Casual lobbies for 2-6 players with match rotation and spectators, Ranked and Tournament. Ranked matches use ELO and ping for matchmaking, with shared ratings and leaderboards across all three platforms. |
 | **Game revision** | Base013 and TU023, with Title Update #1 optional. | TU023 is required for local and online play. Enhanced preserves its original simulation timing and includes a Results fix used for Linux crossplay. |
 | **Launcher and controls** | TRG launcher with game and graphics settings, keyboard and gamepad support. | Marquee has six launcher languages and a separate game language selector. Android adds a customizable floating arcade stick, multitouch, graphics presets, and a persistent Vulkan cache. |
@@ -138,7 +138,11 @@ Ranked relies on player clients to report results and has no independent anti-ch
 
 - **SauloB — SSF2T-HDREMIX-RECOMPILED 0.4.0**
   Thank you for the original native recompilation that laid the foundation for this project. [Project on GitHub](https://github.com/saulob/ssf2t-hd-remix-recompiled/)
-- **irregularthanis — GGPO-NEXT 1.0**
+- **irregularthanis — GGPO-NEXT 1.1.0**
   Thank you for GGPO-Next and its contribution to rollback netcode and cross-platform online play. [Project on GitHub](https://github.com/irregularthanis/ggpo-next/)
 
 Thanks also to Tony Cannon and GroundStorm Studios, the ReXGlue contributors, TekRantGaming, Epic Online Services, the RecompLauncher team, and the original developers and rights holders. See [Credits and technical revisions](CREDITS.md).
+
+### Offline Arcade Save States in 0.70
+
+Ten persistent slots, configurable Quick Save/Quick Load, controller shortcuts and Android touch access. Loads restore the native state directly after local assets initialize; no campaign input replay. Save States are unavailable throughout online activity. Training/local Versus and save portability are not advertised. [Usage and limits](docs/save-states.md). Update all participants for online play: v0.65 and v0.70 simulation builds are incompatible.

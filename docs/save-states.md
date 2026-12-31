@@ -1,4 +1,4 @@
-# Save States (v0.70 private development candidate)
+# Save States (v0.70)
 
 F4 opens ten offline Arcade slots. Slot 0 is Quick Save: F5 saves and F12
 loads it. The launcher can change these keys. Back + Start opens slots with
@@ -40,4 +40,4 @@ Direct restart loads passed on Windows x64, Linux x64 and Moto ARM64. Multiple
 slots and Quick Save/Quick Load were exercised. Classic Arcade also passed a format-4 cold load in a new Windows process, followed by normal menu exit. A Windows Arcade campaign saved
 at its second opponent resumed in a new process and reached the ending credits.
 See [the bounded evidence and remaining limits](validation/v070-save-state-direct.json).
-The overall release remains NO-GO pending the other release gates.
+Public release qualification is recorded separately from these bounded Save State results. The TU023 UI did not provide a separate numerical Arcade score observation; no online score or account record is restored from a slot.
