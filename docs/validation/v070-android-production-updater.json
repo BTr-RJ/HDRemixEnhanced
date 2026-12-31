@@ -1,0 +1,24 @@
+{
+  "status": "PASS real official 65000 to final 70000 through installed production updater",
+  "uid": 10533,
+  "debuggable": false,
+  "apk_sha256": "384d57e6c84688f13cf0afcdae84e1e2a80125510130aaef47a484cb95f03c4d",
+  "protected_files": 59,
+  "all_protected_files_byte_identical": true,
+  "release_selection": "Production selectRelease with signed final release fixture",
+  "authentication": "Installed v0.65 executed original Ed25519, SHA-256, package name, candidate version and original Android certificate checks",
+  "installation": "Production PackageInstaller session 938554666, normal Android confirmation. No ADB install for this 65000-to-70000 upgrade.",
+  "play_protect": "The device requested its ordinary Google Play Protect scan. The scan was requested and installation completed; protection was not disabled.",
+  "transport": "Only HTTPS transport replaced by a bounded URL handler serving the exact signed private files; public HTTPS downloads remain a post-publication check.",
+  "data_cleared": false,
+  "app_uninstalled": false,
+  "published": false,
+  "evidence": {
+    "flow.log": "96ba436b8dd2425d294957fbb2889af54e6c5d1e68ac99d0ef80929629bf1815",
+    "installer-confirmation.xml": "26c6e54320f93b5c0e9d0f1788f25b702f24c41cd1402e92a336c95d6a930b54",
+    "play-protect.xml": "c9a214a5991ea5312c796f350b8d746029cfe00b34406a5639ed7dd40ac8e135",
+    "installer-after-scan.xml": "dc449de585e9baf8e01f8568caf924c926382a21335efb16609a9d249cf14c0f",
+    "official065-profile.json": "acf250b4fabaff7cb67dbb9e13349b0c95bc868f947f71c8d3869371c11e4fec",
+    "after-production-updater-profile.json": "acf250b4fabaff7cb67dbb9e13349b0c95bc868f947f71c8d3869371c11e4fec"
+  }
+}

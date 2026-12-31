@@ -55,5 +55,11 @@
     "scope.json": "41b5d4cff972b3cc70bc46b6257a9dd6040f2178ac75a98d01f4f1b90466e554",
     "thermal-after.txt": "dd66e80f59343bdc456b851c84160c85e86ce2811ea8738804b0857eec3755d6",
     "thermal-before.txt": "eaa7dc5708fd3698b922a141c8200618f1c3babc8712812cd5fb966772a1e4fc"
+  },
+  "native_exit": {
+    "pid": 24596,
+    "time": "2026-12-31 15:04:37.011",
+    "guest_sdl_gpu_audio_threads_remaining": false,
+    "evidence_sha256": "23b631f86b5ec64ac0456800b823005fb736e2adda2bae90b7a113ed9a61ce51"
   }
 }
