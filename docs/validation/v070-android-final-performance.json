@@ -1,0 +1,59 @@
+{
+  "status": "PASS directed final Android audio/runtime performance observation",
+  "apk_sha256": "384d57e6c84688f13cf0afcdae84e1e2a80125510130aaef47a484cb95f03c4d",
+  "scenario": "HD Remix Training Ryu/Ken, orange/green, Ryu stage, idle controls. Same visible scene as the retained v0.65 reference.",
+  "seconds": 119.11644,
+  "cpu_one_core_percent_mean": 119.92843243243243,
+  "rss_peak_bytes": 1007845376,
+  "presentations": 7252,
+  "presentation_rate": 59.85613629251605,
+  "interval_ms": {
+    "median": 16.706719,
+    "p95": 16.706979,
+    "p99": 16.707188,
+    "maximum": 16.709271
+  },
+  "thermal_status": {
+    "before": 0,
+    "after": 0
+  },
+  "baseline": {
+    "folder": "moto-perf065-training-b",
+    "pid": 21520,
+    "samples": 110,
+    "seconds": 119.590957,
+    "cpu_one_core_percent_mean": 155.1288818181818,
+    "rss_peak_bytes": 1003180032,
+    "unique_presentations": 7211,
+    "presentation_rate": 59.2887406108979,
+    "presentation_interval_ms": {
+      "median": 16.706719,
+      "p95": 16.70698,
+      "p99": 16.707396,
+      "maximum": 50.120313
+    },
+    "thermal_status": {
+      "before": 0,
+      "after": 0
+    },
+    "files": {
+      "presentation.csv": "ce1962cac47ac08f31ef767314bafb928ce5d515736392774762b3830cdd9856",
+      "process.csv": "fc374ed25006e57c41e59ce3e7b5590350497ea635b06e1fd7dfcf0d4c0b896c",
+      "scope.json": "3f3ea9c3270a8b6ce669bad9dc198f9812d56dd6c8eb80092222109e78737729",
+      "thermal-after.txt": "8eee249f2ca6ef3e1a7bd13e855d2410be247d81621621190ff61fd6862325b5",
+      "thermal-before.txt": "3bb3f95fc3c8c6029a2141794dd4f782514bbfb011e45469bbc4f85ae62f5c25"
+    }
+  },
+  "limitations": [
+    "Reference reused; this is not a new randomized paired benchmark. Ambient load and authentication background work are not independently controlled.",
+    "SurfaceFlinger measures physical presentations, not logical simulation frames. Refresh interval on this device is approximately 16.707 ms.",
+    "Whole-process CPU includes background services. This offline observation does not isolate rollback CPU or network traffic. No statistical gain is claimed."
+  ],
+  "files": {
+    "presentation.csv": "738c11ca89839b48f143a26ac7f032957711b07ccf3c8c5e47d58f6dc563253c",
+    "process.csv": "f9fee1af41cfb363a40efe2b4fc0f9a6c0205b417b3edaa39d8192b2cbaaa3a8",
+    "scope.json": "41b5d4cff972b3cc70bc46b6257a9dd6040f2178ac75a98d01f4f1b90466e554",
+    "thermal-after.txt": "dd66e80f59343bdc456b851c84160c85e86ce2811ea8738804b0857eec3755d6",
+    "thermal-before.txt": "eaa7dc5708fd3698b922a141c8200618f1c3babc8712812cd5fb966772a1e4fc"
+  }
+}
