@@ -4,14 +4,14 @@ Previous library base: `f060cb0ce4421efbd518530f86d656ec2795d7db` (1.0.0). Upstr
 
 | Upstream change | Enhanced integration |
 | --- | --- |
-| Player/input validation | Upstream P2P supports 1?4 players and 1?18 bytes/player; SyncTest/native spectator aggregate limit is 18 bytes. Enhanced uses two combatants and two bytes/player. The confirmed-input callback contract handles all 72 aggregate bytes. |
-| Delay limits | Default maximum 30, absolute maximum 60; local handles only. Enhanced fixes the session ceiling to its selected delay, 0?3. No dynamic delay. |
-| Buffers | Send queue 64 ? 128, full-queue and malformed-input checks retained. |
+| Player/input validation | Upstream P2P supports 1-4 players and 1-18 bytes/player; SyncTest/native spectator aggregate limit is 18 bytes. Enhanced uses two combatants and two bytes/player. The confirmed-input callback contract handles all 72 aggregate bytes. |
+| Delay limits | Default maximum 30, absolute maximum 60; local handles only. Enhanced fixes the session ceiling to its selected delay, 0-3. No dynamic delay. |
+| Buffers | Send queue 64 to 128, full-queue and malformed-input checks retained. |
 | Rollback | Local default 8, maximum 12, fourteen snapshots. Full-ring oldest-snapshot retention and release accounting passed. Profiles remain Competitive 1/8 (manual 0), Balanced 2/8, High Latency 3/12. |
 | Session closure | Existing Input-format goodbye and pre-first-input disconnect handling retained. Enhanced separately uses authoritative EOS membership reasons for voluntary leave and normal room closure. No new message type. |
 | Spectators | Native timeout 5 s and warning 750 ms, validated sizes/indices. Enhanced room capacity stays six: two fighters, four spectators. Original late-spectator work remains in history. |
 | Diagnostics | Official diagnostic callback feeds existing Off/Essential/Detailed policy. Fatal assertions and determinism checks remain active; no blocking error dialog. |
-| SyncTest | Official results queried before closing; any mismatch fails the test. Upstream depth 1?9 is preserved. No per-frame release logging. |
+| SyncTest | Official results queried before closing; any mismatch fails the test. Upstream depth 1-9 is preserved. No per-frame release logging. |
 | Transport | EOS matchmaking, direct P2P, Relay, official Epic overlay, text/voice and session negotiation retained. No demo server, automatic-delay mode or new GGPO message API enabled. |
 | Build | Static PIC, configurable MSVC runtime and distinct GNU-Clang MSVC-target static/import outputs. Built from source for Windows x64, Focal Linux x64 and Android ARM64; upstream Linux binaries requiring glibc 2.35 were not substituted. |
 
